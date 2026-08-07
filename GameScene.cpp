@@ -178,7 +178,7 @@ void GameScene::Update(float dt)
         {
             if (e.CheckHit(bullets[i].position, bulletRadius))
             {
-                e.isDestroyed = true;
+                e.TakeDamage(bullets[i].damage); // isDestroyed’¼Ú‘€ì‚ğ‚â‚ß‚ÄTakeDamageŒo—R‚É
                 weapon.RemoveBulletAt(i);
                 break;
             }

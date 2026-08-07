@@ -9,6 +9,7 @@ struct Bullet
     XMFLOAT3 position;
     XMFLOAT3 velocity;  // 方向×速度
     float lifeTime = 0.0f;
+    int damage = 1;
 };
 
 class Weapon
@@ -31,7 +32,7 @@ private:
     float fireInterval = 0.12f;
     float bulletSpeed = 60.0f;
     float bulletLifeTime = 3.0f;
-
+    int bulletDamage = 1;
     // ===== ホーミング関連パラメータ =====
     float homingRadius = 15.0f;            // この距離以内の敵をロックオン対象にする
     float homingTurnRate = XM_PI * 1.0f;   // 1秒あたり最大何ラジアン曲がれるか(大きいほど強くホーミングする)

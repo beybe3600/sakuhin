@@ -32,6 +32,7 @@ void Weapon::Fire(const std::vector<XMFLOAT3>& origins, XMVECTOR forwardDir)
         b.position = origin;
         b.velocity = { dir.x * bulletSpeed, dir.y * bulletSpeed, dir.z * bulletSpeed };
         b.lifeTime = 0.0f;
+        b.damage = bulletDamage; // ’Ç‰Á
         bullets.push_back(b);
     }
 }
