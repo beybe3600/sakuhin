@@ -1,10 +1,10 @@
 #include "Window.h"
 #include <windowsx.h>
-#include "Game.h"
+#include "SceneManager.h"
 
-bool Window::Create(HINSTANCE hInstance, int nCmdShow, int width, int height, const wchar_t* title, Game* gamePtr)
+bool Window::Create(HINSTANCE hInstance, int nCmdShow, int width, int height, const wchar_t* title, SceneManager* scenePtr)
 {
-    game = gamePtr;
+    sceneManager = scenePtr;
 
     WNDCLASSEX wc{};
     wc.cbSize = sizeof(WNDCLASSEX);
@@ -20,9 +20,8 @@ bool Window::Create(HINSTANCE hInstance, int nCmdShow, int width, int height, co
         WS_OVERLAPPEDWINDOW,
         CW_USEDEFAULT, CW_USEDEFAULT,
         width, height,
-        nullptr, nullptr, hInstance, this // Åö this ÇìnÇ∑
+        nullptr, nullptr, hInstance, this
     );
-
     if (!hwnd) return false;
 
     ShowWindow(hwnd, nCmdShow);
@@ -36,7 +35,6 @@ bool Window::ProcessMessage()
     {
         if (msg.message == WM_QUIT)
             return false;
-
         TranslateMessage(&msg);
         DispatchMessage(&msg);
     }
@@ -46,7 +44,6 @@ bool Window::ProcessMessage()
 LRESULT CALLBACK Window::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     Window* window = nullptr;
-
     if (msg == WM_NCCREATE)
     {
         CREATESTRUCT* cs = reinterpret_cast<CREATESTRUCT*>(lParam);
@@ -58,25 +55,29 @@ LRESULT CALLBACK Window::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         window = reinterpret_cast<Window*>(GetWindowLongPtr(hwnd, GWLP_USERDATA));
     }
 
-    if (window && window->game)
+    if (window && window->sceneManager)
     {
         switch (msg)
         {
-
         case WM_DESTROY:
             PostQuitMessage(0);
             return 0;
+
         case WM_MOUSEMOVE:
         {
             int x = LOWORD(lParam);
             int y = HIWORD(lParam);
-            window->game->OnMouseMove(x, y);
+            window->sceneManager->OnMouseMove(x, y);
             break;
         }
 
+        case WM_MOUSEWHEEL: // Åöí«â¡Åiç°Ç‹Ç≈åƒÇŒÇÍÇƒÇ¢Ç»Ç©Ç¡ÇΩÅj
+        {
+            int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+            window->sceneManager->OnMouseWheel(delta);
+            break;
         }
-
+        }
     }
-
     return DefWindowProc(hwnd, msg, wParam, lParam);
 }

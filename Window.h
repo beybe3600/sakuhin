@@ -1,17 +1,14 @@
 #pragma once
 #include <Windows.h>
-
-class Game; // 前方宣言
+class SceneManager; // ★Gameから差し替え
 
 class Window
 {
 public:
-    Window() : hwnd(nullptr), game(nullptr) {}
-
-    bool Create(HINSTANCE hInstance, int nCmdShow, int width, int height, const wchar_t* title, Game* gamePtr);
-
+    Window() : hwnd(nullptr), sceneManager(nullptr) {}
+    bool Create(HINSTANCE hInstance, int nCmdShow, int width, int height, const wchar_t* title, SceneManager* scenePtr);
+    void BindSceneManager(SceneManager* scenePtr) { sceneManager = scenePtr; } // ★追加
     bool ProcessMessage();
-
     HWND GetHWND() const { return hwnd; }
 
 private:
@@ -19,5 +16,5 @@ private:
 
 private:
     HWND hwnd;
-    Game* game; // ★ Game へのポインタを保持
+    SceneManager* sceneManager; // ★Game*から差し替え
 };

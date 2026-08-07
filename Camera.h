@@ -8,8 +8,8 @@ public:
     XMFLOAT3 position;
     XMMATRIX viewMatrix;
     float distance = 9.0f;              // 手動ズーム(Zoom())で操作する基準距離
-    float boostExtraDistance = 4.0f;     // ブースト中に追加で離れる距離
-    float boostSmoothSpeed = 5.0f;       // 距離変化の滑らかさ
+    float boostExtraDistance = 7.0f;     // ブースト中に追加で離れる距離
+    float boostSmoothSpeed = 8.0f;       // 距離変化の滑らかさ
 
 
     // カメラ自身の追従の遅れ具合（小さいほど遅れが大きく、動いている感が強い）

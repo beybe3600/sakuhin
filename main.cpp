@@ -1,35 +1,44 @@
 #include <Windows.h>
 #include "Window.h"
-#include "Game.h"
-
-#include <Shlwapi.h>  // PathRemoveFileSpecW に必要
+#include "SceneManager.h"
+#include "Renderer.h"
+#include <Shlwapi.h>
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow)
 {
-    // exe のパスを取得
     WCHAR path[MAX_PATH];
     GetModuleFileNameW(nullptr, path, MAX_PATH);
-
-    // exe のフォルダ部分だけにする
     PathRemoveFileSpecW(path);
-
-    // カレントディレクトリを exe と同じに設定
     SetCurrentDirectoryW(path);
 
     Window window;
-    Game game;
-    if (!window.Create(hInstance, nCmdShow, 1280, 720, L"DirectX FPS Game",&game))
+
+    // ★HWNDが必要なRendererより先にWindowだけ作る（SceneManagerはまだ無いのでnullptr）
+    if (!window.Create(hInstance, nCmdShow, 1280, 720, L"DirectX FPS Game", nullptr))
         return -1;
 
-    if (!game.Init(window.GetHWND()))
+    Renderer renderer;
+    if (!renderer.Init(window.GetHWND(), 1280, 720))
         return -1;
+
+    // ★空・海・炎テクスチャはここで1回だけ読み込む（GameSceneの再突入では読み込まない）
+    renderer.LoadSkyTextures(L"Assets/Skybox/sky.png", L"Assets/Skybox/sea.png");
+    renderer.LoadFlameTexture(L"Assets/Effects/flame.png");
+
+    SceneManager sceneManager(renderer);
+    window.BindSceneManager(&sceneManager);
+
+    DWORD last = timeGetTime();
 
     while (window.ProcessMessage())
     {
-        game.Update();
-        game.Render();
-    }
+        DWORD now = timeGetTime();
+        float dt = (now - last) / 1000.0f;
+        last = now;
+        if (dt > 0.1f) dt = 0.1f;
 
+        sceneManager.Update(dt);
+        sceneManager.Render();
+    }
     return 0;
 }
-

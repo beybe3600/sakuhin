@@ -19,7 +19,9 @@ void Plane::OnMouseMove(int x, int y)
     yaw += dx;
     pitch += dy;
 
-    
+    const float limit = XM_PIDIV2 - 0.1f; // 約80度で頭打ち
+    if (pitch > limit) pitch = limit;
+    if (pitch < -limit) pitch = -limit;
 }
 
 void Plane::UpdateBarrelRoll(float dt)
@@ -29,6 +31,18 @@ void Plane::UpdateBarrelRoll(float dt)
     {
         isRolling = true;
         rollTimer = 0.0f;
+
+        // 押した瞬間の傾き方向に合わせて回転方向を決定
+        const float deadzone = 0.05f; // ほぼ水平とみなす範囲
+        if (tiltRoll > deadzone)
+        {
+            rollDirection = 1.0f;  // 左に傾いている → 左回転で継続
+        }
+        else if (tiltRoll < -deadzone)
+        {
+            rollDirection = -1.0f; // 右に傾いている → 右回転で継続
+        }
+        // ほぼ水平な場合は、rollDirectionを変更せず前回の方向を維持
     }
     prevSpaceDown = spaceDown;
 
@@ -37,7 +51,7 @@ void Plane::UpdateBarrelRoll(float dt)
         rollTimer += dt;
         float t = rollTimer / rollDuration;
         if (t >= 1.0f) { t = 1.0f; isRolling = false; }
-        rollAngle = t * XM_2PI;
+        rollAngle = rollDirection * t * XM_2PI; // 方向を反映
     }
     else
     {
@@ -49,23 +63,22 @@ void Plane::UpdateOrientation(float dt)
 {
     float t = 1.0f - expf(-turnSmoothSpeed * dt);
 
-    // バレルロール + 左右傾き を合成
+    // --- 操縦(yaw/pitch)だけをSlerpで滑らかに追従 ---
+    XMVECTOR targetSteering = XMQuaternionRotationRollPitchYaw(pitch, yaw, 0.0f);
+    steeringRotation = XMQuaternionSlerp(steeringRotation, targetSteering, t);
+    steeringRotation = XMQuaternionNormalize(steeringRotation);
+
+    // --- ロール(バレルロール+左右傾き)は毎フレーム正確な値をそのまま反映 ---
     float finalRoll = rollAngle + tiltRoll;
+    XMVECTOR rollQuat = XMQuaternionRotationRollPitchYaw(0.0f, 0.0f, finalRoll);
 
-    XMVECTOR targetRotation =
-        XMQuaternionRotationRollPitchYaw(pitch, yaw, finalRoll);
-
-    currentRotation = XMQuaternionSlerp(currentRotation, targetRotation, t);
+    // ロール→操縦の順で合成（ロールは機体ローカル軸として先に適用）
+    currentRotation = XMQuaternionMultiply(rollQuat, steeringRotation);
     currentRotation = XMQuaternionNormalize(currentRotation);
 
-    // カメラは傾きの影響を受けない（TPS視点の安定化）
-    XMVECTOR targetCameraRotation =
-        XMQuaternionRotationRollPitchYaw(pitch, yaw, 0.0f);
-
-    cameraRotation = XMQuaternionSlerp(cameraRotation, targetCameraRotation, t);
-    cameraRotation = XMQuaternionNormalize(cameraRotation);
+    // カメラはロールの影響を受けない（操縦部分のみを使う）
+    cameraRotation = steeringRotation;
 }
-
 void Plane::UpdateMovement(float dt)
 {
     XMMATRIX rotMat = XMMatrixRotationQuaternion(currentRotation);
@@ -85,35 +98,58 @@ void Plane::UpdateMovement(float dt)
     bool moveLeft = (GetAsyncKeyState('A') & 0x8000) != 0;
     bool moveRight = (GetAsyncKeyState('D') & 0x8000) != 0;
 
-    // --- 左右移動による傾き（ロール角） ---
-    float targetTilt = 0.0f;
+    // --- A/Dによる傾き(tiltRoll)の計算 ---
+    if (!isRolling)
+    {
+        float targetTilt = 0.0f;
+        if (moveLeft)  targetTilt = tiltMax;
+        if (moveRight) targetTilt = -tiltMax;
 
-    // DirectX のロール規則に合わせる
-    if (moveLeft)  targetTilt = tiltMax;   // 左に傾く（左翼が下がる）→ 正
-    if (moveRight) targetTilt = -tiltMax;   // 右に傾く（右翼が下がる）→ 負
+        float t = 1.0f - expf(-tiltSmooth * dt);
+        tiltRoll = tiltRoll + (targetTilt - tiltRoll) * t;
+    }
+    // isRolling中はtiltRollを凍結(既存の仕様通り)
 
-    float t = 1.0f - expf(-tiltSmooth * dt);
-    tiltRoll = tiltRoll + (targetTilt - tiltRoll) * t;
+    // --- 移動量の集計 ---
+    XMFLOAT3 moveDelta = { 0.0f, 0.0f, 0.0f };
 
-    // --- 実際の移動 ---
     if (GetAsyncKeyState('W') & 0x8000) {
-        position.x += forward.x * moveAmount;
-        position.y += forward.y * moveAmount;
-        position.z += forward.z * moveAmount;
+        moveDelta.x += forward.x * moveAmount;
+        moveDelta.y += forward.y * moveAmount;
+        moveDelta.z += forward.z * moveAmount;
     }
     if (GetAsyncKeyState('S') & 0x8000) {
-        position.x -= forward.x * moveAmount;
-        position.y -= forward.y * moveAmount;
-        position.z -= forward.z * moveAmount;
+        moveDelta.x -= forward.x * moveAmount;
+        moveDelta.y -= forward.y * moveAmount;
+        moveDelta.z -= forward.z * moveAmount;
     }
     if (moveRight) {
-        position.x += right.x * moveAmount;
-        position.z += right.z * moveAmount;
+        moveDelta.x += right.x * moveAmount;
+        moveDelta.z += right.z * moveAmount;
     }
     if (moveLeft) {
-        position.x -= right.x * moveAmount;
-        position.z -= right.z * moveAmount;
+        moveDelta.x -= right.x * moveAmount;
+        moveDelta.z -= right.z * moveAmount;
     }
+
+    position.x += moveDelta.x;
+    position.y += moveDelta.y;
+    position.z += moveDelta.z;
+
+    // --- 速度ベクトルを保存 ---
+    if (dt > 0.0001f)
+    {
+        velocity.x = moveDelta.x / dt;
+        velocity.y = moveDelta.y / dt;
+        velocity.z = moveDelta.z / dt;
+    }
+}
+XMVECTOR Plane::GetAimDirection() const
+{
+    // Slerpによる遅延を挟まず、現在のyaw/pitchから直接方向を計算する
+    XMVECTOR aimRotation = XMQuaternionRotationRollPitchYaw(pitch, yaw, 0.0f);
+    XMMATRIX rotMat = XMMatrixRotationQuaternion(aimRotation);
+    return XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat);
 }
 
 void Plane::Update(float dt)

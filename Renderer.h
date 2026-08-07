@@ -3,7 +3,7 @@
 #include <DirectXMath.h>
 #include <cstdint>
 #include <vector>
-
+#include "Particle.h"
 using namespace DirectX;
 
 struct MatrixBuffer
@@ -12,6 +12,9 @@ struct MatrixBuffer
     XMMATRIX view;
     XMMATRIX proj;
 };
+
+
+
 
 class Renderer
 {
@@ -34,14 +37,24 @@ public:
 
     bool Init(HWND hwnd, int width = 1280, int height = 720);
     void Begin();
-    void Draw();          // キューブ描画（テスト用）
     void End();
 
-    // モデル（戦闘機など）用
-    void CreateModelBuffers(const std::vector<ModelVertex>& vertices,
-        const std::vector<uint32_t>& indices);
-    bool LoadModelTexture(const wchar_t* path);
-    void DrawModel();
+   
+
+    void DrawFlameParticles(
+        const std::vector<FlameParticle>& particles,
+        const DirectX::XMMATRIX& view,
+        const DirectX::XMMATRIX& proj,
+        const DirectX::XMVECTOR& shipForward);
+
+
+    void DrawTexturedMesh(
+        ID3D11Buffer* vertexBuffer,
+        ID3D11Buffer* indexBuffer,
+        UINT indexCount,
+        ID3D11ShaderResourceView* texture,
+        ID3D11SamplerState* sampler
+    );
 
     // 行列定数バッファ
     void SetMatrix(const MatrixBuffer& mb);
@@ -50,17 +63,28 @@ public:
     void CreateGrid();
     void DrawGrid();
 
+
+
     // 空・海の板（SkyPlanes）
     void CreateSkyPlanes();
     bool LoadSkyTextures(const wchar_t* topPath, const wchar_t* bottomPath);
     void DrawSkyTop();
     void DrawSkyBottom();
 
+    void CreateBulletMesh();
+    void DrawBullet();
+
     // 共通テクスチャ読み込み
     bool LoadTexture(const wchar_t* path,
         ID3D11ShaderResourceView** outSRV,
         ID3D11SamplerState** outSampler);
 
+    void CreateFlameMesh();
+    void DrawFlame();
+    bool LoadFlameTexture(const wchar_t* path); 
+
+    void CreateEngineGlowMesh();
+    void DrawEngineGlow();
 private:
     void LoadModelShader();
     bool CreateDeviceAndSwapChain(HWND hwnd);
@@ -70,6 +94,7 @@ private:
     bool CreateStates();
     void SetViewport();
     void LoadShader();        // 基本カラーシェーダ
+
 
 private:
     int m_width = 1280;
@@ -100,6 +125,9 @@ public:
     ID3D11PixelShader* pixelShader = nullptr;
     ID3D11InputLayout* inputLayout = nullptr;
 
+    ID3D11DepthStencilState* depthStateSky = nullptr;
+
+
     // 行列定数バッファ
     ID3D11Buffer* matrixBuffer = nullptr;
 
@@ -111,11 +139,7 @@ public:
     ID3D11VertexShader* modelVertexShader = nullptr;
     ID3D11PixelShader* modelPixelShader = nullptr;
     ID3D11InputLayout* modelInputLayout = nullptr;
-    ID3D11Buffer* modelVertexBuffer = nullptr;
-    ID3D11Buffer* modelIndexBuffer = nullptr;
-    UINT modelIndexCount = 0;
-    ID3D11ShaderResourceView* modelTexture = nullptr;
-    ID3D11SamplerState* modelSampler = nullptr;
+    
 
     // 空の板
     ID3D11Buffer* skyTopVertexBuffer = nullptr;
@@ -130,4 +154,26 @@ public:
     UINT skyBottomIndexCount = 0;
     ID3D11ShaderResourceView* skyBottomTexture = nullptr;
     ID3D11SamplerState* skyBottomSampler = nullptr;
+
+    ID3D11RasterizerState* rasterStateNoCull = nullptr;
+
+    //自機の発射する弾
+    ID3D11Buffer* bulletVertexBuffer = nullptr;
+    ID3D11Buffer* bulletIndexBuffer = nullptr;
+    UINT bulletIndexCount = 0;
+
+    //火柱
+    ID3D11Buffer* flameVertexBuffer = nullptr;
+    ID3D11Buffer* flameIndexBuffer = nullptr;
+    UINT flameIndexCount = 0;
+    ID3D11ShaderResourceView* flameTexture = nullptr;
+    ID3D11SamplerState* flameSampler = nullptr;
+
+    // エンジン発光
+    ID3D11Buffer* glowVertexBuffer = nullptr;
+    ID3D11Buffer* glowIndexBuffer = nullptr;
+    UINT glowIndexCount = 0;
+    ID3D11BlendState* blendStateAdditive = nullptr;
+
+    ID3D11Buffer* flameParticleBuffer = nullptr;
 };
