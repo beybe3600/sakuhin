@@ -3,8 +3,8 @@
 
 const XMFLOAT3 GameScene::engineOffsets[3] = {
     { 0.0f,   -0.15f, -2.625f },
-    { 0.325f, -0.15f, -2.625f },
-    {-0.325f, -0.15f, -2.625f },
+    { 0.825f, -0.35f, -2.625f },
+    {-0.825f, -0.35f, -2.625f },
 };
 
 const XMFLOAT3 GameScene::gunOffsets[2] = {

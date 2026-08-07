@@ -851,19 +851,16 @@ void Renderer::DrawFlameParticles(
     XMVECTOR camPos = invView.r[3];
     XMVECTOR camUp = invView.r[1];
 
-    // 機体の後方向き(=炎が伸びる向き)を1回だけ正規化しておく
-    XMVECTOR shipBackward = XMVector3Normalize(XMVectorNegate(shipForward));
-
+    // ★shipBackwardではなくshipForwardをそのまま基準にする
+    XMVECTOR shipForwardNorm = XMVector3Normalize(shipForward);
 
     for (const auto& p : particles)
     {
         XMVECTOR particlePos = XMVectorSet(p.pos.x, p.pos.y, p.pos.z, 1.0f);
-
-        // forward(法線)は常にカメラ方向を向く（可視性を保証）
         XMVECTOR forward = XMVector3Normalize(camPos - particlePos);
 
-        // ★up(伸びる方向)は p.vel ではなく shipBackward を使う
-        XMVECTOR projected = shipBackward - XMVector3Dot(shipBackward, forward) * forward;
+        // ★shipForwardNormを使う
+        XMVECTOR projected = shipForwardNorm - XMVector3Dot(shipForwardNorm, forward) * forward;
         float projLen = XMVectorGetX(XMVector3Length(projected));
 
         XMVECTOR up = (projLen > 0.05f) ? XMVector3Normalize(projected) : camUp;
@@ -897,7 +894,6 @@ void Renderer::DrawFlameParticles(
 
     context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
 }
-
 void Renderer::End()
 {
     swapChain->Present(1, 0); // VSync ON
