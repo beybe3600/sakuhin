@@ -39,6 +39,11 @@ Renderer::~Renderer()
     if (vertexShader)        vertexShader->Release();
     if (pixelShader)         pixelShader->Release();
 
+    if (smokeVertexBuffer) smokeVertexBuffer->Release();
+    if (smokeIndexBuffer)  smokeIndexBuffer->Release();
+    if (smokePixelShader)  smokePixelShader->Release();
+    if (smokeCB)            smokeCB->Release();
+
     // ステート類
     if (blendStateAdditive)  blendStateAdditive->Release();
     if (blendState)          blendState->Release();
@@ -56,6 +61,20 @@ Renderer::~Renderer()
     if (flameSampler)        flameSampler->Release();
     if (flameVertexBuffer)   flameVertexBuffer->Release();
     if (flameIndexBuffer)    flameIndexBuffer->Release();
+
+    if (speedLineCB)            speedLineCB->Release();
+    if (speedLinePixelShader)   speedLinePixelShader->Release();
+    if (speedLineVertexShader)  speedLineVertexShader->Release();
+    if (depthStateUI)           depthStateUI->Release();
+
+    if (speedLineRTTexture)     speedLineRTTexture->Release();
+    if (speedLineRTV)           speedLineRTV->Release();
+    if (speedLineSRV)           speedLineSRV->Release();
+    if (speedLineSampler)       speedLineSampler->Release();
+
+    if (blurCB)                 blurCB->Release();
+    if (blurPixelShader)        blurPixelShader->Release();
+    if (blurVertexShader)       blurVertexShader->Release();
 
     // エンジン光
     if (glowVertexBuffer)    glowVertexBuffer->Release();
@@ -89,17 +108,21 @@ bool Renderer::Init(HWND hwnd, int width, int height)
     bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
 
     device->CreateBuffer(&bd, nullptr, &matrixBuffer);
-
+    if (!CreateSpeedLineRenderTarget()) return false;
+    LoadBlurShader();
     LoadShader();        // 色付きシェーダー
     LoadModelShader();   // テクスチャ付きシェーダー（自機・敵機・炎・空・海 共通）
-
+    LoadSpeedLineShader();
+   
     CreateCube();
     CreateSkyPlanes();
     CreateGrid();
     CreateBulletMesh();
     CreateFlameMesh();
     CreateEngineGlowMesh();
-
+    CreateEngineGlowMesh();
+    CreateSmokeMesh();
+    LoadSmokeShader();
     SetViewport();
     return true;
 }
@@ -491,7 +514,7 @@ bool Renderer::CreateDeviceAndSwapChain(HWND hwnd)
     sd.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     sd.BufferDesc.RefreshRate.Numerator = 60;
     sd.BufferDesc.RefreshRate.Denominator = 1;
-    sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    sd.BufferUsage = 0x00000020UL;
     sd.OutputWindow = hwnd;
     sd.SampleDesc.Count = 1;
     sd.SampleDesc.Quality = 0;
@@ -643,7 +666,139 @@ void Renderer::CreateCube()
     device->CreateBuffer(&ibd, &iinit, &indexBuffer);
 }
 
-// ★ CreateModelBuffers() は削除（Model::LoadFromFile()に統合されたため）
+bool Renderer::CreateSpeedLineRenderTarget()
+{
+    D3D11_TEXTURE2D_DESC desc{};
+    desc.Width = m_width;
+    desc.Height = m_height;
+    desc.MipLevels = 1;
+    desc.ArraySize = 1;
+    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc.SampleDesc.Count = 1;
+    desc.Usage = D3D11_USAGE_DEFAULT;
+    desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+
+    if (FAILED(device->CreateTexture2D(&desc, nullptr, &speedLineRTTexture)))
+        return false;
+    if (FAILED(device->CreateRenderTargetView(speedLineRTTexture, nullptr, &speedLineRTV)))
+        return false;
+    if (FAILED(device->CreateShaderResourceView(speedLineRTTexture, nullptr, &speedLineSRV)))
+        return false;
+
+    D3D11_SAMPLER_DESC sd{};
+    sd.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+    sd.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
+    sd.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
+    sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+    sd.ComparisonFunc = D3D11_COMPARISON_NEVER;
+    sd.MaxLOD = 0.0f;
+
+    if (FAILED(device->CreateSamplerState(&sd, &speedLineSampler)))
+        return false;
+
+    return true;
+}
+
+void Renderer::LoadBlurShader()
+{
+    std::vector<char> vsData = LoadFile("RadialBlurVS.cso");
+    std::vector<char> psData = LoadFile("RadialBlurPS.cso");
+
+    HRESULT hr = device->CreateVertexShader(vsData.data(), vsData.size(), nullptr, &blurVertexShader);
+    if (FAILED(hr)) OutputDebugStringA("RadialBlur VS 作成失敗\n");
+
+    hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &blurPixelShader);
+    if (FAILED(hr)) OutputDebugStringA("RadialBlur PS 作成失敗\n");
+
+    D3D11_BUFFER_DESC bd{};
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.ByteWidth = sizeof(RadialBlurBuffer);
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    device->CreateBuffer(&bd, nullptr, &blurCB);
+}
+
+void Renderer::LoadSpeedLineShader()
+{
+    std::vector<char> vsData = LoadFile("SpeedLineVS.cso");
+    std::vector<char> psData = LoadFile("SpeedLinePS.cso");
+
+    HRESULT hr = device->CreateVertexShader(vsData.data(), vsData.size(), nullptr, &speedLineVertexShader);
+    if (FAILED(hr)) OutputDebugStringA("SpeedLine VS 作成失敗\n");
+
+    hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &speedLinePixelShader);
+    if (FAILED(hr)) OutputDebugStringA("SpeedLine PS 作成失敗\n");
+
+    D3D11_BUFFER_DESC bd{};
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.ByteWidth = sizeof(SpeedLineBuffer);
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    device->CreateBuffer(&bd, nullptr, &speedLineCB);
+}
+
+void Renderer::DrawSpeedLines(float intensity, float time)
+{
+    if (intensity <= 0.001f) return;
+
+    // --- パス1: 集中線をオフスクリーンRTに描画 ---
+    float clearColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    context->ClearRenderTargetView(speedLineRTV, clearColor);
+    context->OMSetRenderTargets(1, &speedLineRTV, nullptr);
+
+    SpeedLineBuffer cb{};
+    cb.intensity = intensity;
+    cb.time = time;
+    cb.aspect = static_cast<float>(m_width) / static_cast<float>(m_height);
+    cb.padding = 0.0f;
+
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    context->Map(speedLineCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+    memcpy(mapped.pData, &cb, sizeof(cb));
+    context->Unmap(speedLineCB, 0);
+    context->PSSetConstantBuffers(0, 1, &speedLineCB);
+
+    context->OMSetDepthStencilState(depthStateUI, 1);
+    // このパスはRTへの単純上書きでよいのでブレンド無効相当でも可
+    context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
+
+    context->VSSetShader(speedLineVertexShader, nullptr, 0);
+    context->PSSetShader(speedLinePixelShader, nullptr, 0);
+    context->IASetInputLayout(nullptr);
+    ID3D11Buffer* nullVB = nullptr;
+    UINT stride = 0, offset = 0;
+    context->IASetVertexBuffers(0, 1, &nullVB, &stride, &offset);
+    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    context->Draw(3, 0);
+
+    // --- パス2: ブラーをかけてバックバッファに合成 ---
+    context->OMSetRenderTargets(1, &rtv, dsv); // 通常のバックバッファに戻す
+
+    RadialBlurBuffer bcb{};
+    bcb.centerX = 0.5f;
+    bcb.centerY = 0.45f; // スクショの消失点に合わせて調整
+    bcb.blurStrength = 0.06f;
+    bcb.sampleCount = 12;
+
+    context->Map(blurCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+    memcpy(mapped.pData, &bcb, sizeof(bcb));
+    context->Unmap(blurCB, 0);
+    context->PSSetConstantBuffers(0, 1, &blurCB);
+
+    context->PSSetShaderResources(0, 1, &speedLineSRV);
+    context->PSSetSamplers(0, 1, &speedLineSampler);
+
+    context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF); // アルファ合成でジェットに重ねる
+    context->VSSetShader(blurVertexShader, nullptr, 0);
+    context->PSSetShader(blurPixelShader, nullptr, 0);
+    context->Draw(3, 0);
+
+    context->OMSetDepthStencilState(depthState, 1);
+
+    // 次フレームのためSRVバインド解除(RTとSRVの同時バインド警告回避)
+    ID3D11ShaderResourceView* nullSRV = nullptr;
+    context->PSSetShaderResources(0, 1, &nullSRV);
+}
 
 bool Renderer::CreateStates()
 {
@@ -670,6 +825,13 @@ bool Renderer::CreateStates()
     ds.DepthFunc = D3D11_COMPARISON_LESS;
 
     if (FAILED(device->CreateDepthStencilState(&ds, &depthState)))
+        return false;
+
+    D3D11_DEPTH_STENCIL_DESC dsUI{};
+    dsUI.DepthEnable = FALSE;
+    dsUI.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+    dsUI.DepthFunc = D3D11_COMPARISON_ALWAYS;
+    if (FAILED(device->CreateDepthStencilState(&dsUI, &depthStateUI)))
         return false;
 
     context->OMSetDepthStencilState(depthState, 1);
@@ -834,6 +996,114 @@ void Renderer::DrawTexturedMesh(
     context->DrawIndexed(indexCount, 0, 0);
 }
 
+void Renderer::CreateSmokeMesh()
+{
+    const float s = 0.5f;
+
+    ModelVertex verts[] =
+    {
+        { {-s, -s, 0.0f}, {0.0f, 1.0f} },
+        { { s, -s, 0.0f}, {1.0f, 1.0f} },
+        { { s,  s, 0.0f}, {1.0f, 0.0f} },
+        { {-s,  s, 0.0f}, {0.0f, 0.0f} },
+    };
+    uint32_t idx[] = { 0,1,2, 0,2,3 };
+
+    smokeIndexCount = _countof(idx);
+
+    D3D11_BUFFER_DESC vbd{};
+    vbd.Usage = D3D11_USAGE_DEFAULT;
+    vbd.ByteWidth = sizeof(verts);
+    vbd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+    D3D11_SUBRESOURCE_DATA vinit{ verts };
+    device->CreateBuffer(&vbd, &vinit, &smokeVertexBuffer);
+
+    D3D11_BUFFER_DESC ibd{};
+    ibd.Usage = D3D11_USAGE_DEFAULT;
+    ibd.ByteWidth = sizeof(idx);
+    ibd.BindFlags = D3D11_BIND_INDEX_BUFFER;
+    D3D11_SUBRESOURCE_DATA iinit{ idx };
+    device->CreateBuffer(&ibd, &iinit, &smokeIndexBuffer);
+}
+
+void Renderer::LoadSmokeShader()
+{
+    std::vector<char> psData = LoadFile("SmokePS.cso");
+
+    HRESULT hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &smokePixelShader);
+    if (FAILED(hr)) OutputDebugStringA("Smoke PS 作成失敗\n");
+
+    D3D11_BUFFER_DESC bd{};
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.ByteWidth = sizeof(SmokeBuffer);
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    device->CreateBuffer(&bd, nullptr, &smokeCB);
+}
+
+void Renderer::DrawSmokeParticles(
+    const std::vector<SmokeParticle>& particles,
+    const XMMATRIX& view,
+    const XMMATRIX& proj)
+{
+    if (particles.empty()) return;
+
+    context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
+
+    context->VSSetShader(modelVertexShader, nullptr, 0);
+    context->PSSetShader(smokePixelShader, nullptr, 0);
+    context->IASetInputLayout(modelInputLayout);
+
+    XMMATRIX invView = XMMatrixInverse(nullptr, view);
+    XMVECTOR camPos = invView.r[3];
+    XMVECTOR camUp = invView.r[1];
+
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+
+    for (const auto& p : particles)
+    {
+        XMVECTOR particlePos = XMVectorSet(p.pos.x, p.pos.y, p.pos.z, 1.0f);
+        XMVECTOR forward = XMVector3Normalize(camPos - particlePos);
+        XMVECTOR right = XMVector3Normalize(XMVector3Cross(camUp, forward));
+        XMVECTOR up = XMVector3Cross(forward, right);
+
+        XMMATRIX billboard = XMMATRIX(right, up, forward, XMVectorSet(0, 0, 0, 1));
+
+        float t = p.life / p.maxLife;
+
+        float size = p.size * (1.0f + t * 1.5f);
+        float alpha = (1.0f - t) * 0.5f;
+
+        MatrixBuffer mb;
+        mb.world = XMMatrixTranspose(
+            XMMatrixScaling(size, size, size) *
+            billboard *
+            XMMatrixTranslation(p.pos.x, p.pos.y, p.pos.z)
+        );
+        mb.view = XMMatrixTranspose(view);
+        mb.proj = XMMatrixTranspose(proj);
+        SetMatrix(mb);
+
+        SmokeBuffer scb{};
+        scb.colorR = 1.0f;
+        scb.colorG = 1.0f;
+        scb.colorB = 1.0f;
+        scb.alpha = alpha;
+
+        context->Map(smokeCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+        memcpy(mapped.pData, &scb, sizeof(scb));
+        context->Unmap(smokeCB, 0);
+        context->PSSetConstantBuffers(0, 1, &smokeCB);
+
+        UINT stride = sizeof(ModelVertex);
+        UINT offset = 0;
+        context->IASetVertexBuffers(0, 1, &smokeVertexBuffer, &stride, &offset);
+        context->IASetIndexBuffer(smokeIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
+        context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        context->DrawIndexed(smokeIndexCount, 0, 0);
+    }
+}
+
 void Renderer::DrawFlameParticles(
     const std::vector<FlameParticle>& particles,
     const XMMATRIX& view,
@@ -894,6 +1164,8 @@ void Renderer::DrawFlameParticles(
 
     context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
 }
+
+
 void Renderer::End()
 {
     swapChain->Present(1, 0); // VSync ON

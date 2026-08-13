@@ -17,6 +17,7 @@ void GameScene::Init()
     firstPlaneUpdate = true;
     prevPlanePos = { 0.0f, 0.0f, 0.0f };
     flameParticles.clear();
+    smokeParticles.clear();
     enemies.clear();
 
     if (playerModel.LoadFromFile(renderer, "Assets/StarSparrow/StarSparrow01.obj"))
@@ -71,6 +72,45 @@ void GameScene::SpawnFlameParticles(const XMFLOAT3& enginePos, const XMFLOAT3& p
         p.life = p.maxLife = 0.3f;
         p.size = 3.8f;
         flameParticles.push_back(p);
+    }
+}
+
+void GameScene::UpdateSmokeParticles(float dt)
+{
+    for (auto& p : smokeParticles)
+    {
+        p.pos.x += p.vel.x * dt;
+        p.pos.y += p.vel.y * dt;
+        p.pos.z += p.vel.z * dt;
+
+        p.life -= dt;
+    }
+
+    smokeParticles.erase(
+        std::remove_if(smokeParticles.begin(), smokeParticles.end(),
+            [](const SmokeParticle& p) { return p.life <= 0; }),
+        smokeParticles.end()
+    );
+}
+
+void GameScene::SpawnSmokeParticles(const XMFLOAT3& enginePos, const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir)
+{
+    // ‰Š‚æ‚è­‚È‚¢”E’x‚¢‘¬“xE’·‚¢Žõ–½‚Å‚Ó‚í‚Á‚ÆL‚ª‚é‰Œ‚É‚·‚é
+    for (int i = 0; i < 3; i++)
+    {
+        SmokeParticle p;
+        p.pos = enginePos;
+
+        const float exhaustSpeed = 0.8f; // ‰Š‚æ‚è’x‚ß
+        p.vel = {
+            planeVelocity.x * 0.3f + backwardDir.x * exhaustSpeed + (rand() % 100 - 50) * 0.01f,
+            planeVelocity.y * 0.3f + backwardDir.y * exhaustSpeed + (rand() % 100 - 50) * 0.01f + 0.3f, // ‚í‚¸‚©‚Éã¸
+            planeVelocity.z * 0.3f + backwardDir.z * exhaustSpeed
+        };
+
+        p.life = p.maxLife = 0.8f; // ‰Š(0.3f)‚æ‚è’·‚­Žc‚·
+        p.size = 0.35f;
+        smokeParticles.push_back(p);
     }
 }
 
@@ -161,8 +201,11 @@ void GameScene::Update(float dt)
         for (int i = 0; i < 3; i++)
         {
             SpawnFlameParticles(currentEnginePos[i], planeVel, backwardDir);
+            SpawnSmokeParticles(currentEnginePos[i], planeVel, backwardDir);
         }
     }
+
+
 
     for (auto& e : enemies)
     {
@@ -189,7 +232,7 @@ void GameScene::Update(float dt)
     firstPlaneUpdate = false;
 
     UpdateFlameParticles(dt);
-
+    UpdateSmokeParticles(dt);
     if (CheckClearCondition())
     {
         RequestSceneChange(SceneID::Result);
@@ -255,6 +298,18 @@ void GameScene::Render()
         XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f),
         shipForward
     );
+    renderer.DrawFlameParticles(
+        flameParticles,
+        camera.GetViewMatrix(),
+        XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f),
+        shipForward
+    );
+
+    renderer.DrawSmokeParticles(
+        smokeParticles,
+        camera.GetViewMatrix(),
+        XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f)
+    );
 
     if (plane.IsBoosting())
     {
@@ -294,7 +349,7 @@ void GameScene::Render()
         renderer.SetMatrix(bm);
         renderer.DrawBullet();
     }
-
+    renderer.DrawSpeedLines(plane.GetSpeedLineIntensity(), plane.GetSpeedLineTime());
     renderer.End();
 }
 

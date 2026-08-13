@@ -1,6 +1,8 @@
 #pragma once
 #include <DirectXMath.h>
 #include <Windows.h>
+#include "Particle.h"
+#include <vector>
 using namespace DirectX;
 
 class Plane
@@ -15,6 +17,8 @@ public:
     XMVECTOR GetCameraRotation() const { return cameraRotation; }
     XMVECTOR GetAimDirection() const;
     XMFLOAT3 GetVelocity() const { return velocity; }
+    float GetSpeedLineIntensity() const { return speedLineIntensity; }
+    float GetSpeedLineTime() const { return speedLineTime; }
 private:
     void UpdateBarrelRoll(float dt);
     void UpdateOrientation(float dt);
@@ -32,6 +36,11 @@ private:
     float rollDirection = 1.0f;
     XMVECTOR steeringRotation = XMQuaternionIdentity();
     const float XM_PIDIV6 = XM_PI / 6.0f;
+    std::vector<SmokeParticle> smokeParticles;
+    float smokeSpawnTimer = 0.0f;
+    const float smokeSpawnInterval = 0.03f;
+
+    const std::vector<SmokeParticle>& GetSmokeParticles() const { return smokeParticles; }
 
     float tiltRoll = 0.0f;        // 左右移動による傾き
     float tiltMax = XM_PIDIV6;    // 最大傾き（30度）
@@ -49,7 +58,8 @@ private:
     float rollAngle = 0.0f;
     bool prevSpaceDown = false;
 
-    
+    float speedLineIntensity = 0.0f;
+    float speedLineTime = 0.0f;
 
     // 移動パラメータ
     float baseSpeed = 5.0f;

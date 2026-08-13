@@ -24,9 +24,13 @@ private:
     std::vector<Renderer::Vertex> modelVerts;
     std::vector<uint32_t> modelIdx;
     std::vector<FlameParticle> flameParticles;
+    std::vector<SmokeParticle> smokeParticles;
+
+   
     XMFLOAT3 prevEnginePos[3] = {};
     bool firstEngineUpdate = true;
-
+    void SpawnSmokeParticles(const XMFLOAT3& enginePos, const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);
+    void UpdateSmokeParticles(float dt);
     void SpawnFlameParticles(const XMFLOAT3& enginePos, const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);
     void UpdateFlameParticles(float dt);
     bool CheckClearCondition() const;

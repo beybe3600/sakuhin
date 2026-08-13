@@ -91,6 +91,51 @@ void Plane::UpdateMovement(float dt)
 
     isBoosting = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 
+    const float fadeInSpeed = 6.0f;
+    const float fadeOutSpeed = 3.0f;
+
+    if (isBoosting)
+        speedLineIntensity = (std::min)(speedLineIntensity + dt * fadeInSpeed, 1.0f);
+    else
+        speedLineIntensity = (std::max)(speedLineIntensity - dt * fadeOutSpeed, 0.0f);
+
+    speedLineTime += dt * (isBoosting ? 1.0f : 0.4f);
+
+    if (isBoosting)
+    {
+        smokeSpawnTimer += dt;
+        while (smokeSpawnTimer >= smokeSpawnInterval)
+        {
+            smokeSpawnTimer -= smokeSpawnInterval;
+
+            XMMATRIX rotMat = XMMatrixRotationQuaternion(currentRotation);
+            XMVECTOR backwardLocal = XMVectorSet(0.0f, -0.1f, -0.6f, 0.0f);
+            XMVECTOR backwardWorld = XMVector3TransformNormal(backwardLocal, rotMat);
+
+            XMFLOAT3 offset;
+            XMStoreFloat3(&offset, backwardWorld);
+
+            SmokeParticle sp;
+            sp.pos = { position.x + offset.x, position.y + offset.y, position.z + offset.z };
+            sp.life = 0.0f;
+            sp.maxLife = 0.6f;
+            sp.size = 0.25f;
+            smokeParticles.push_back(sp);
+        }
+    }
+    else
+    {
+        smokeSpawnTimer = 0.0f;
+    }
+
+    for (auto& p : smokeParticles)
+        p.life += dt;
+
+    smokeParticles.erase(
+        std::remove_if(smokeParticles.begin(), smokeParticles.end(),
+            [](const SmokeParticle& p) { return p.life >= p.maxLife; }),
+        smokeParticles.end());
+
     float speed = baseSpeed;
     if (isBoosting) speed *= boostMultiplier;
     float moveAmount = speed * dt;

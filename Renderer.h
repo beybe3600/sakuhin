@@ -31,7 +31,26 @@ public:
         DirectX::XMFLOAT3 color;
         DirectX::XMFLOAT2 uv;
     };
+    struct SpeedLineBuffer
+    {
+        float intensity;
+        float time;
+        float aspect;
+        float padding;
+    };
 
+    struct RadialBlurBuffer
+    {
+        float centerX;
+        float centerY;
+        float blurStrength;
+        int   sampleCount;
+    };
+    struct SmokeBuffer
+    {
+        float colorR, colorG, colorB;
+        float alpha;
+    };
     Renderer();
     ~Renderer();
 
@@ -55,6 +74,13 @@ public:
         ID3D11ShaderResourceView* texture,
         ID3D11SamplerState* sampler
     );
+
+    void CreateSmokeMesh();
+    void LoadSmokeShader();
+    void DrawSmokeParticles(
+        const std::vector<SmokeParticle>& particles,
+        const DirectX::XMMATRIX& view,
+        const DirectX::XMMATRIX& proj);
 
     // 行列定数バッファ
     void SetMatrix(const MatrixBuffer& mb);
@@ -82,9 +108,12 @@ public:
     void CreateFlameMesh();
     void DrawFlame();
     bool LoadFlameTexture(const wchar_t* path); 
-
+    void LoadSpeedLineShader();
+    void DrawSpeedLines(float intensity, float time);
     void CreateEngineGlowMesh();
     void DrawEngineGlow();
+    bool CreateSpeedLineRenderTarget();
+    void LoadBlurShader();
 private:
     void LoadModelShader();
     bool CreateDeviceAndSwapChain(HWND hwnd);
@@ -127,7 +156,20 @@ public:
 
     ID3D11DepthStencilState* depthStateSky = nullptr;
 
+    ID3D11VertexShader* speedLineVertexShader = nullptr;
+    ID3D11PixelShader* speedLinePixelShader = nullptr;
+    ID3D11Buffer* speedLineCB = nullptr;
+    ID3D11DepthStencilState* depthStateUI = nullptr; // 深度を無視するUI/オーバーレイ用
+    // SpeedLine用オフスクリーンRT
+    ID3D11Texture2D* speedLineRTTexture = nullptr;
+    ID3D11RenderTargetView* speedLineRTV = nullptr;
+    ID3D11ShaderResourceView* speedLineSRV = nullptr;
+    ID3D11SamplerState* speedLineSampler = nullptr;
 
+    // ブラーパス用シェーダー・定数バッファ
+    ID3D11VertexShader* blurVertexShader = nullptr;
+    ID3D11PixelShader* blurPixelShader = nullptr;
+    ID3D11Buffer* blurCB = nullptr;
     // 行列定数バッファ
     ID3D11Buffer* matrixBuffer = nullptr;
 
@@ -161,6 +203,12 @@ public:
     ID3D11Buffer* bulletVertexBuffer = nullptr;
     ID3D11Buffer* bulletIndexBuffer = nullptr;
     UINT bulletIndexCount = 0;
+    //ジェットの煙
+    ID3D11Buffer* smokeVertexBuffer = nullptr;
+    ID3D11Buffer* smokeIndexBuffer = nullptr;
+    UINT smokeIndexCount = 0;
+    ID3D11PixelShader* smokePixelShader = nullptr;
+    ID3D11Buffer* smokeCB = nullptr;
 
     //火柱
     ID3D11Buffer* flameVertexBuffer = nullptr;
