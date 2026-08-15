@@ -34,10 +34,10 @@ private:
     void SpawnFlameParticles(const XMFLOAT3& enginePos, const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);
     void UpdateFlameParticles(float dt);
     bool CheckClearCondition() const;
-
+    void SpawnWingVapor(const XMFLOAT3& wingPos, const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);
     static const XMFLOAT3 engineOffsets[3];
     static const XMFLOAT3 gunOffsets[2];
-
+    static const XMFLOAT3 wingVaporOffsets[2];
     Model enemyModel;
     std::vector<Enemy> enemies;
     Model playerModel;

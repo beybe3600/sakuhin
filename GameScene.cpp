@@ -11,7 +11,10 @@ const XMFLOAT3 GameScene::gunOffsets[2] = {
     { 0.75f, -0.05f, -0.8f },
     {-0.75f, -0.05f, -0.8f },
 };
-
+const XMFLOAT3 GameScene::wingVaporOffsets[2] = {
+    { 1.4f, -0.05f, -0.3f },
+    {-1.4f, -0.05f, -0.3f },
+};
 void GameScene::Init()
 {
     firstPlaneUpdate = true;
@@ -113,6 +116,26 @@ void GameScene::SpawnSmokeParticles(const XMFLOAT3& enginePos, const XMFLOAT3& p
         smokeParticles.push_back(p);
     }
 }
+void GameScene::SpawnWingVapor(const XMFLOAT3& wingPos, const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir)
+{
+    // エンジン煙より細く・薄く・少なめに。後方へ真っ直ぐ流れる線状の蒸気にする
+    for (int i = 0; i < 2; i++)
+    {
+        SmokeParticle p;
+        p.pos = wingPos;
+
+        const float exhaustSpeed = 2.0f; // エンジン煙より速く後方へ流す(線状に見せるため)
+        p.vel = {
+            planeVelocity.x * 0.5f + backwardDir.x * exhaustSpeed + (rand() % 100 - 50) * 0.003f,
+            planeVelocity.y * 0.5f + backwardDir.y * exhaustSpeed + (rand() % 100 - 50) * 0.003f,
+            planeVelocity.z * 0.5f + backwardDir.z * exhaustSpeed
+        };
+
+        p.life = p.maxLife = 0.4f; // 短命(長く尾を引きすぎないように)
+        p.size = 0.06f;            // 非常に小さい
+        smokeParticles.push_back(p);
+    }
+}
 
 void GameScene::UpdateFlameParticles(float dt)
 {
@@ -205,7 +228,34 @@ void GameScene::Update(float dt)
         }
     }
 
+    if (plane.IsBoosting())
+    {
+        XMMATRIX rotMat = XMMatrixRotationQuaternion(plane.GetRotation());
+        XMVECTOR forwardVec = XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat);
+        XMVECTOR backwardVec = XMVectorNegate(forwardVec);
+        XMFLOAT3 backwardDir;
+        XMStoreFloat3(&backwardDir, backwardVec);
 
+        for (int i = 0; i < 3; i++)
+        {
+            SpawnFlameParticles(currentEnginePos[i], planeVel, backwardDir);
+            SpawnSmokeParticles(currentEnginePos[i], planeVel, backwardDir);
+        }
+
+        // ★両翼の蒸気トレイルを追加
+        for (int i = 0; i < 2; i++)
+        {
+            XMVECTOR localOffset = XMVectorSet(
+                wingVaporOffsets[i].x, wingVaporOffsets[i].y, wingVaporOffsets[i].z, 0.0f);
+            XMVECTOR worldOffset = XMVector3Rotate(localOffset, plane.GetRotation());
+            XMVECTOR wingPosV = planePosV + worldOffset;
+
+            XMFLOAT3 wingPos;
+            XMStoreFloat3(&wingPos, wingPosV);
+
+            SpawnWingVapor(wingPos, planeVel, backwardDir);
+        }
+    }
 
     for (auto& e : enemies)
     {
@@ -252,6 +302,7 @@ void GameScene::Render()
     skyTop.proj = XMMatrixTranspose(XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f));
     renderer.SetMatrix(skyTop);
     renderer.DrawSkyTop();
+    
 
     MatrixBuffer skyBottom;
     skyBottom.world = XMMatrixTranspose(XMMatrixTranslation(camera.position.x, -100.0f, camera.position.z));
@@ -259,6 +310,16 @@ void GameScene::Render()
     skyBottom.proj = XMMatrixTranspose(XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f));
     renderer.SetMatrix(skyBottom);
     renderer.DrawSkyBottom();
+    
+    XMFLOAT3 planePosForCloud = plane.GetPosition();
+    const float cloudAltitudeOffset = 15.0f; // 自機より少し上に浮かせる
+    renderer.DrawClouds(
+        camera.position.x,
+        planePosForCloud.y + cloudAltitudeOffset,
+        camera.position.z,
+        camera.GetViewMatrix(),
+        XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f)
+    );
 
     MatrixBuffer grid;
     grid.world = XMMatrixIdentity();

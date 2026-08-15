@@ -181,6 +181,15 @@ void Plane::UpdateMovement(float dt)
     position.y += moveDelta.y;
     position.z += moveDelta.z;
 
+    if (position.y < minAltitude)
+    {
+        position.y = minAltitude;
+    }
+    else if (position.y > maxAltitude)
+    {
+        position.y = maxAltitude;
+    }
+
     // --- 速度ベクトルを保存 ---
     if (dt > 0.0001f)
     {

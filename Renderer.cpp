@@ -31,6 +31,10 @@ Renderer::~Renderer()
     if (skyBottomTexture)      skyBottomTexture->Release();
     if (skyBottomSampler)      skyBottomSampler->Release();
 
+    
+    if (cloudPixelShader) cloudPixelShader->Release();
+    if (cloudCB)           cloudCB->Release();
+
     // キューブ・共通
     if (vertexBuffer)        vertexBuffer->Release();
     if (indexBuffer)         indexBuffer->Release();
@@ -76,6 +80,8 @@ Renderer::~Renderer()
     if (blurPixelShader)        blurPixelShader->Release();
     if (blurVertexShader)       blurVertexShader->Release();
 
+    if (depthStateNoWrite) depthStateNoWrite->Release();
+
     // エンジン光
     if (glowVertexBuffer)    glowVertexBuffer->Release();
     if (glowIndexBuffer)     glowIndexBuffer->Release();
@@ -113,7 +119,8 @@ bool Renderer::Init(HWND hwnd, int width, int height)
     LoadShader();        // 色付きシェーダー
     LoadModelShader();   // テクスチャ付きシェーダー（自機・敵機・炎・空・海 共通）
     LoadSpeedLineShader();
-   
+    LoadCloudShader();
+
     CreateCube();
     CreateSkyPlanes();
     CreateGrid();
@@ -718,6 +725,21 @@ void Renderer::LoadBlurShader()
     device->CreateBuffer(&bd, nullptr, &blurCB);
 }
 
+void Renderer::LoadCloudShader()
+{
+    std::vector<char> psData = LoadFile("CloudPS.cso");
+
+    HRESULT hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &cloudPixelShader);
+    if (FAILED(hr)) OutputDebugStringA("Cloud PS 作成失敗\n");
+
+    D3D11_BUFFER_DESC bd{};
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.ByteWidth = sizeof(CloudBuffer);
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    device->CreateBuffer(&bd, nullptr, &cloudCB);
+}
+
 void Renderer::LoadSpeedLineShader()
 {
     std::vector<char> vsData = LoadFile("SpeedLineVS.cso");
@@ -833,12 +855,18 @@ bool Renderer::CreateStates()
     dsUI.DepthFunc = D3D11_COMPARISON_ALWAYS;
     if (FAILED(device->CreateDepthStencilState(&dsUI, &depthStateUI)))
         return false;
-
+    D3D11_DEPTH_STENCIL_DESC dsNoWrite{};
+    dsNoWrite.DepthEnable = TRUE;
+    dsNoWrite.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+    dsNoWrite.DepthFunc = D3D11_COMPARISON_LESS;
+    if (FAILED(device->CreateDepthStencilState(&dsNoWrite, &depthStateNoWrite)))
+        return false;
     context->OMSetDepthStencilState(depthState, 1);
 
     // 深度ステンシルステート（空・海用：常に通す）
     D3D11_DEPTH_STENCIL_DESC dsSky = ds;
     dsSky.DepthFunc = D3D11_COMPARISON_ALWAYS;
+    dsSky.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
     if (FAILED(device->CreateDepthStencilState(&dsSky, &depthStateSky)))
         return false;
 
@@ -1041,6 +1069,66 @@ void Renderer::LoadSmokeShader()
     device->CreateBuffer(&bd, nullptr, &smokeCB);
 }
 
+void Renderer::DrawClouds(float centerX, float baseY, float centerZ,
+    const XMMATRIX& view, const XMMATRIX& proj)
+{
+    context->RSSetState(rasterStateNoCull);
+    context->OMSetDepthStencilState(depthStateSky, 1);
+    context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
+
+    context->VSSetShader(modelVertexShader, nullptr, 0);
+    context->PSSetShader(cloudPixelShader, nullptr, 0);
+    context->IASetInputLayout(modelInputLayout);
+
+    UINT stride = sizeof(ModelVertex);
+    UINT offset = 0;
+    context->IASetVertexBuffers(0, 1, &skyTopVertexBuffer, &stride, &offset);
+    context->IASetIndexBuffer(skyTopIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
+    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+
+    const int   numLayers = 6;      // 重ねる枚数（多いほど厚みが滑らかになるが重い）
+    const float thickness = 12.0f;  // ★雲全体の縦の厚み。ここを大きくすると縦に大きくなる
+    const float halfThickness = thickness * 0.5f;
+
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+
+    for (int i = 0; i < numLayers; i++)
+    {
+        float t = (numLayers > 1) ? (float)i / (numLayers - 1) : 0.5f; // 0.0(下)~1.0(上)
+        float layerY = baseY - halfThickness + thickness * t;
+
+        // 中心ほど濃く、上下端ほど薄い密度プロファイル（楕円状に見せる）
+        float distFromCenter = fabsf(t - 0.5f) * 2.0f; // 0(中心)~1(端)
+        float densityFalloff = 1.0f - distFromCenter * distFromCenter;
+
+        MatrixBuffer mb;
+        mb.world = XMMatrixTranspose(XMMatrixTranslation(centerX, layerY, centerZ));
+        mb.view = XMMatrixTranspose(view);
+        mb.proj = XMMatrixTranspose(proj);
+        SetMatrix(mb);
+
+        CloudBuffer cb{};
+        cb.coverage = 0.45f;
+        cb.scale = 40.0f;
+        cb.softness = 0.15f;
+        cb.layerAlpha = densityFalloff;
+        cb.offsetX = i * 13.37f; // レイヤーごとにノイズをずらし、単なる平行移動に見えないようにする
+        cb.offsetY = i * 7.91f;
+        cb.padding1 = 0.0f;
+        cb.padding2 = 0.0f;
+
+        context->Map(cloudCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+        memcpy(mapped.pData, &cb, sizeof(cb));
+        context->Unmap(cloudCB, 0);
+        context->PSSetConstantBuffers(0, 1, &cloudCB);
+
+        context->DrawIndexed(skyTopIndexCount, 0, 0);
+    }
+
+    context->RSSetState(rasterState);
+    context->OMSetDepthStencilState(depthState, 1);
+}
+
 void Renderer::DrawSmokeParticles(
     const std::vector<SmokeParticle>& particles,
     const XMMATRIX& view,
@@ -1049,7 +1137,7 @@ void Renderer::DrawSmokeParticles(
     if (particles.empty()) return;
 
     context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
-
+    context->OMSetDepthStencilState(depthStateNoWrite, 1);
     context->VSSetShader(modelVertexShader, nullptr, 0);
     context->PSSetShader(smokePixelShader, nullptr, 0);
     context->IASetInputLayout(modelInputLayout);
@@ -1101,7 +1189,9 @@ void Renderer::DrawSmokeParticles(
         context->IASetIndexBuffer(smokeIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
         context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         context->DrawIndexed(smokeIndexCount, 0, 0);
+      
     }
+    context->OMSetDepthStencilState(depthState, 1);
 }
 
 void Renderer::DrawFlameParticles(

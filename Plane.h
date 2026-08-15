@@ -39,7 +39,9 @@ private:
     std::vector<SmokeParticle> smokeParticles;
     float smokeSpawnTimer = 0.0f;
     const float smokeSpawnInterval = 0.03f;
-
+    // ‚“x§ŒÀ
+    const float minAltitude = -90.0f; // ŠC‚Éö‚ç‚È‚¢‰ºŒÀ
+    const float maxAltitude = 90.0f; // ‹ó‚ğ“Ë‚«”²‚¯‚È‚¢ãŒÀ
     const std::vector<SmokeParticle>& GetSmokeParticles() const { return smokeParticles; }
 
     float tiltRoll = 0.0f;        // ¶‰EˆÚ“®‚É‚æ‚éŒX‚«

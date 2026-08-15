@@ -59,7 +59,17 @@ public:
     void End();
 
    
-
+    struct CloudBuffer
+    {
+        float coverage;   // 雲の量 (0.0=快晴 ~ 1.0=曇天)
+        float scale;      // ノイズのスケール（大きいほど雲が細かくなる）
+        float softness;   // 雲の輪郭のやわらかさ
+        float layerAlpha;   
+        float offsetX;      
+        float offsetY;
+        float padding1;
+        float padding2;
+    };
     void DrawFlameParticles(
         const std::vector<FlameParticle>& particles,
         const DirectX::XMMATRIX& view,
@@ -114,6 +124,9 @@ public:
     void DrawEngineGlow();
     bool CreateSpeedLineRenderTarget();
     void LoadBlurShader();
+    void LoadCloudShader();
+    void DrawClouds(float centerX, float baseY, float centerZ,
+        const XMMATRIX& view, const XMMATRIX& proj);
 private:
     void LoadModelShader();
     bool CreateDeviceAndSwapChain(HWND hwnd);
@@ -217,6 +230,9 @@ public:
     ID3D11ShaderResourceView* flameTexture = nullptr;
     ID3D11SamplerState* flameSampler = nullptr;
 
+    ID3D11PixelShader* cloudPixelShader = nullptr;
+    ID3D11Buffer* cloudCB = nullptr;
+
     // エンジン発光
     ID3D11Buffer* glowVertexBuffer = nullptr;
     ID3D11Buffer* glowIndexBuffer = nullptr;
@@ -224,4 +240,6 @@ public:
     ID3D11BlendState* blendStateAdditive = nullptr;
 
     ID3D11Buffer* flameParticleBuffer = nullptr;
+
+    ID3D11DepthStencilState* depthStateNoWrite = nullptr; // 半透明パーティクル用
 };
