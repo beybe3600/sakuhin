@@ -9,6 +9,10 @@ class Plane
 {
 public:
     bool isBoosting = false;
+    int hp = 5;
+    int maxHp = 5;
+    float hitRadius = 1.0f;
+
     void OnMouseMove(int x, int y);
     void Update(float dt);
     bool IsBoosting() const { return isBoosting; }
@@ -19,6 +23,14 @@ public:
     XMFLOAT3 GetVelocity() const { return velocity; }
     float GetSpeedLineIntensity() const { return speedLineIntensity; }
     float GetSpeedLineTime() const { return speedLineTime; }
+
+    void TakeDamage(int amount)
+    {
+        hp -= amount;
+        if (hp < 0) hp = 0;
+    }
+    bool IsDead() const { return hp <= 0; }
+    int GetHP() const { return hp; }
 private:
     void UpdateBarrelRoll(float dt);
     void UpdateOrientation(float dt);

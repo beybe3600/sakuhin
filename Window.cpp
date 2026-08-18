@@ -1,7 +1,9 @@
 #include "Window.h"
 #include <windowsx.h>
 #include "SceneManager.h"
-
+#include "imgui.h"
+#include "imgui_impl_win32.h" 
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 bool Window::Create(HINSTANCE hInstance, int nCmdShow, int width, int height, const wchar_t* title, SceneManager* scenePtr)
 {
     sceneManager = scenePtr;
@@ -43,6 +45,9 @@ bool Window::ProcessMessage()
 
 LRESULT CALLBACK Window::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
+    if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wParam, lParam))
+        return true;
+
     Window* window = nullptr;
     if (msg == WM_NCCREATE)
     {
@@ -62,7 +67,6 @@ LRESULT CALLBACK Window::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         case WM_DESTROY:
             PostQuitMessage(0);
             return 0;
-
         case WM_MOUSEMOVE:
         {
             int x = LOWORD(lParam);
@@ -70,8 +74,7 @@ LRESULT CALLBACK Window::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             window->sceneManager->OnMouseMove(x, y);
             break;
         }
-
-        case WM_MOUSEWHEEL: // š’Ç‰Ái¡‚Ü‚ÅŒÄ‚Î‚ê‚Ä‚¢‚È‚©‚Á‚½j
+        case WM_MOUSEWHEEL:
         {
             int delta = GET_WHEEL_DELTA_WPARAM(wParam);
             window->sceneManager->OnMouseWheel(delta);

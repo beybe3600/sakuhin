@@ -1,6 +1,8 @@
 #include "GameScene.h"
 #include <stdio.h>
-
+#include "imgui.h"
+#include <imgui_impl_win32.h>
+#include <imgui_impl_dx11.h>
 const XMFLOAT3 GameScene::engineOffsets[3] = {
     { 0.0f,   -0.15f, -2.625f },
     { 0.825f, -0.35f, -2.625f },
@@ -42,17 +44,19 @@ void GameScene::Init()
     }
 
     Enemy e1;
-    e1.position = { -10.0f, 0.0f, 10.0f };
-    e1.patrolStart = { -10.0f, 0.0f, 10.0f };
-    e1.patrolEnd = { 10.0f, 0.0f, 80.0f };
-    e1.speed = 6.0f;
+    e1.position = { -10.0f, 10.0f, 40.0f };
+    e1.patrolCenter = { -10.0f, 10.0f, 60.0f };
+    e1.patrolRadiusXZ = 90.0f;
+    e1.patrolRadiusY = 25.0f;
+    e1.speed = 14.0f;
     enemies.push_back(e1);
 
     Enemy e2;
-    e2.position = { -5.0f, 0.0f, 5.0f };
-    e2.patrolStart = { -5.0f, 0.0f, 5.0f };
-    e2.patrolEnd = { -5.0f, 0.0f, 80.0f };
-    e2.speed = 6.0f;
+    e2.position = { 20.0f, 15.0f, 30.0f };
+    e2.patrolCenter = { 20.0f, 15.0f, 90.0f };
+    e2.patrolRadiusXZ = 90.0f;
+    e2.patrolRadiusY = 25.0f;
+    e2.speed = 14.0f;
     enemies.push_back(e2);
 
     // š‹óEŠCE‰ŠƒeƒNƒXƒ`ƒƒ‚ÍWinMain‘¤‚ÅRenderer‰Šú‰»’¼Œã‚É1‰ñ‚¾‚¯“Ç‚İ‚Ş‚Ì‚ÅA‚±‚±‚Å‚Í‰½‚à‚µ‚È‚¢
@@ -76,6 +80,34 @@ void GameScene::SpawnFlameParticles(const XMFLOAT3& enginePos, const XMFLOAT3& p
         p.size = 3.8f;
         flameParticles.push_back(p);
     }
+}
+
+void GameScene::DrawDebugUI()
+{
+    ImGui::Begin(u8"“G‚Ì“®‚«’²®");
+
+    for (size_t i = 0; i < enemies.size(); i++)
+    {
+        auto& e = enemies[i];
+        ImGui::PushID((int)i);
+
+        if (ImGui::CollapsingHeader((std::string(u8"Enemy ") + std::to_string(i)).c_str(),
+            ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            ImGui::DragFloat3(u8"„‰ñ’†S (patrolCenter)", &e.patrolCenter.x, 0.5f);
+            ImGui::DragFloat(u8"…•½„‰ñ”¼Œa (XZ)", &e.patrolRadiusXZ, 0.5f, 0.0f, 300.0f);
+            ImGui::DragFloat(u8"‚’¼„‰ñ”¼Œa (Y)", &e.patrolRadiusY, 0.5f, 0.0f, 300.0f);
+            ImGui::DragFloat(u8"‘¬“x (speed)", &e.speed, 0.5f, 0.0f, 100.0f);
+
+            ImGui::Text(u8"Œ»İˆÊ’u: (%.1f, %.1f, %.1f)",
+                e.position.x, e.position.y, e.position.z);
+            ImGui::Checkbox(u8"Œ‚”jÏ‚İ", &e.isDestroyed);
+        }
+
+        ImGui::PopID();
+    }
+
+    ImGui::End();
 }
 
 void GameScene::UpdateSmokeParticles(float dt)
@@ -259,23 +291,36 @@ void GameScene::Update(float dt)
 
     for (auto& e : enemies)
     {
-        e.Update(dt);
+        e.UpdateAI(dt, planePos);
     }
 
     const float bulletRadius = 0.1f;
     const auto& bullets = weapon.GetBullets();
 
-    for (size_t i = 0; i < bullets.size(); i++)
+    // š“G’e vs ©‹@ ‚Ì“–‚½‚è”»’è
+    for (auto& e : enemies)
     {
-        for (auto& e : enemies)
+        for (size_t i = 0; i < e.bullets.size(); )
         {
-            if (e.CheckHit(bullets[i].position, bulletRadius))
+            XMVECTOR bpos = XMLoadFloat3(&e.bullets[i].position);
+            float dist = XMVectorGetX(XMVector3Length(bpos - planePosV));
+
+            if (dist <= plane.hitRadius)
             {
-                e.TakeDamage(bullets[i].damage); // isDestroyed’¼Ú‘€ì‚ğ‚â‚ß‚ÄTakeDamageŒo—R‚É
-                weapon.RemoveBulletAt(i);
-                break;
+                plane.TakeDamage(e.bullets[i].damage);
+                e.bullets.erase(e.bullets.begin() + i);
+            }
+            else
+            {
+                ++i;
             }
         }
+    }
+
+    if (plane.IsDead())
+    {
+        // b’èF”s–kê—pƒV[ƒ“‚ª–³‚¢‚Ì‚ÅResult‚Ö‘JˆÚ
+        RequestSceneChange(SceneID::Result);
     }
 
     prevPlanePos = planePos;
@@ -291,6 +336,11 @@ void GameScene::Update(float dt)
 
 void GameScene::Render()
 {
+    // ImGuiƒtƒŒ[ƒ€ŠJn
+    ImGui_ImplDX11_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGui::NewFrame();
+
     renderer.Begin();
 
     XMMATRIX rotMat = XMMatrixRotationQuaternion(plane.GetRotation());
@@ -410,7 +460,30 @@ void GameScene::Render()
         renderer.SetMatrix(bm);
         renderer.DrawBullet();
     }
+
+    // “G’e‚Ì•`‰æ
+    for (auto& e : enemies)
+    {
+        for (const auto& bullet : e.bullets)
+        {
+            MatrixBuffer bm;
+            bm.world = XMMatrixTranspose(XMMatrixTranslation(bullet.position.x, bullet.position.y, bullet.position.z));
+            bm.view = XMMatrixTranspose(camera.GetViewMatrix());
+            bm.proj = XMMatrixTranspose(XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f));
+            renderer.SetMatrix(bm);
+            renderer.DrawBullet();
+        }
+    }
     renderer.DrawSpeedLines(plane.GetSpeedLineIntensity(), plane.GetSpeedLineTime());
+
+    renderer.DrawSpeedLines(plane.GetSpeedLineIntensity(), plane.GetSpeedLineTime());
+
+    // ImGui UI‚ğÏ‚Ş(ÀÛ‚Ì•`‰æ‚Í‚±‚±)
+    DrawDebugUI();
+
+    ImGui::Render();
+    ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+
     renderer.End();
 }
 

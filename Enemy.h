@@ -1,6 +1,15 @@
 #pragma once
 #include <DirectXMath.h>
+#include <vector>
+#include <algorithm>
+#include "Bullet.h"
 using namespace DirectX;
+
+enum class EnemyState
+{
+    Patrol,
+    Attack
+};
 
 class Enemy
 {
@@ -9,24 +18,40 @@ public:
     XMVECTOR rotation = XMQuaternionIdentity();
     XMFLOAT3 patrolStart = { 0.0f, 0.0f, 0.0f };
     XMFLOAT3 patrolEnd = { 0.0f, 0.0f, 0.0f };
-    float speed = 3.0f;
+    float speed = 14.0f;
     bool isDestroyed = false;
-
-    // 当たり判定用の半径サイズ（機体の幅/高さ/奥行きの半分）
     XMFLOAT3 halfExtent = { 3.4f, 1.0f, 2.7f };
-
-    // 追加：耐久値
     int hp = 10;
     int maxHp = 100;
 
+    // ===== 巡回エリア設定 =====
+    XMFLOAT3 patrolCenter = { 0.0f, 10.0f, 80.0f }; // 巡回の中心点
+    float patrolRadiusXZ = 80.0f;  // 水平方向の巡回半径
+    float patrolRadiusY = 20.0f;   // 上下方向の巡回幅
+    float waypointReachDist = 3.0f; // このくらい近づいたら次の目標を選び直す
+
+    // ===== 索敵・攻撃AI =====
+    EnemyState state = EnemyState::Patrol;
+    float sightRadius = 40.0f;
+    float loseSightRadius = 55.0f;
+    float sightHalfAngle = XM_PIDIV4;
+    float turnSpeed = 3.0f;
+
+    // ===== 攻撃用の弾 =====
+    std::vector<Bullet> bullets;
+    float fireCooldown = 0.0f;
+    float fireInterval = 1.2f;
+    float bulletSpeed = 25.0f;
+    float bulletLifeTime = 4.0f;
+    int bulletDamage = 1;
+
     void Update(float dt);
+    void UpdateAI(float dt, const XMFLOAT3& playerPos);
     bool CheckHit(const XMFLOAT3& bulletPos, float bulletRadius) const;
 
-    // 追加：ダメージを受ける処理。HPが尽きたらisDestroyedをtrueにする
     void TakeDamage(int amount)
     {
         if (isDestroyed) return;
-
         hp -= amount;
         if (hp <= 0)
         {
@@ -36,5 +61,11 @@ public:
     }
 
 private:
-    bool movingToEnd = true;
+    XMFLOAT3 currentWaypoint = { 0.0f, 0.0f, 0.0f };
+    bool waypointInitialized = false;
+
+    void PickNewWaypoint();
+    void UpdatePatrol(float dt);
+    void UpdateAttack(float dt, const XMFLOAT3& playerPos);
+    void UpdateBullets(float dt);
 };

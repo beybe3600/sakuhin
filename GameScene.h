@@ -19,7 +19,7 @@ public:
     void Render() override;
     void OnMouseMove(int x, int y) override;
     void OnMouseWheel(int delta) override;
-
+    void DrawDebugUI(); 
 private:
     std::vector<Renderer::Vertex> modelVerts;
     std::vector<uint32_t> modelIdx;
