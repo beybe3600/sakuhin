@@ -31,6 +31,14 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow)
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     ImGui::StyleColorsDark();
+    ImFontConfig fontConfig;
+    fontConfig.MergeMode = false;
+    io.Fonts->AddFontFromFileTTF(
+        "C:\\Windows\\Fonts\\meiryo.ttc",   // Windows標準の日本語フォント
+        18.0f,                               // フォントサイズ
+        &fontConfig,
+        io.Fonts->GetGlyphRangesJapanese()   // 日本語文字範囲を指定
+    );
     ImGui_ImplWin32_Init(window.GetHWND());
     ImGui_ImplDX11_Init(renderer.device, renderer.context);
 
