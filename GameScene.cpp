@@ -293,9 +293,32 @@ void GameScene::Update(float dt)
     {
         e.UpdateAI(dt, planePos);
     }
-
     const float bulletRadius = 0.1f;
     const auto& bullets = weapon.GetBullets();
+
+    // š©‹@’e vs “G ‚Ì“–‚½‚è”»’è(’Ç‰Á)
+    for (size_t bi = 0; bi < bullets.size(); )
+    {
+        bool hit = false;
+        for (auto& e : enemies)
+        {
+            if (e.isDestroyed) continue;
+
+            if (e.CheckHit(bullets[bi].position, bulletRadius))
+            {
+                e.TakeDamage(bullets[bi].damage);
+                weapon.RemoveBulletAt(bi);
+                hit = true;
+                break; // ‚±‚Ì’e‚Í‚à‚¤Á‚¦‚½‚Ì‚Å“Gƒ‹[ƒv‚ğ”²‚¯‚é
+            }
+        }
+
+        if (!hit)
+        {
+            ++bi;
+        }
+        // hit‚µ‚½ê‡‚ÍRemoveBulletAt‚Å’e‚ªŒ¸‚Á‚Ä‚¢‚é‚Ì‚ÅAbi‚ÍƒCƒ“ƒNƒŠƒƒ“ƒg‚µ‚È‚¢
+    }
 
     // š“G’e vs ©‹@ ‚Ì“–‚½‚è”»’è
     for (auto& e : enemies)
