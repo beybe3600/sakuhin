@@ -58,38 +58,31 @@ float4 main(PSInput input) : SV_TARGET
 
     float4 colorSum = float4(0, 0, 0, 0);
     float weightSum = 0.0;
-
     int count = max(g_SampleCount, 1);
 
-    [unroll]
+[loop]
     for (int i = 0; i < 16; i++)
     {
         if (i >= count)
             break;
 
-        // Step inward along the radial direction (this gives the "speed" streak feel)
+    // Step inward along the radial direction (this gives the "speed" streak feel)
         float scale = 1.0 - radialStrength * (float(i) / float(max(count - 1, 1)));
         float2 baseUV = g_Center + dir * scale;
         float baseWeight = 1.0 - (float(i) / float(count));
 
-        // At each radial step, also fan out a little sideways so the line's
-        // edges actually soften instead of staying knife-sharp.
-        [unroll]
+    [unroll]
         for (int t = -TANGENT_TAPS; t <= TANGENT_TAPS; t++)
         {
             float tOffset = (float(t) / float(TANGENT_TAPS)) * tangentSpread;
             float2 sampleUV = baseUV + tangent * tOffset;
-
             float inBounds = SampleInBounds(sampleUV);
-            // Gentle falloff for taps further from the line center
             float tWeight = 1.0 - abs(float(t) / float(TANGENT_TAPS + 1));
             float weight = baseWeight * tWeight * inBounds;
-
             colorSum += g_SpeedLineTex.Sample(g_LinearSampler, saturate(sampleUV)) * weight;
             weightSum += weight;
         }
     }
-
     float4 result = colorSum / max(weightSum, 0.0001);
 
     return result;
