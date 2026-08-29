@@ -15,6 +15,11 @@ public:
 
     void OnMouseMove(int x, int y);
     void Update(float dt);
+
+    // タイトル用の自動操縦。キーボードを一切読まないので、
+    // タイトル中にShift/Space/WASDを押しても反応しない。
+    // scaleは0.0～1.0。Transition中に0へ落として滑らかに停止させる。
+    void UpdateAutoPilot(float dt, float scale = 1.0f);
     bool IsBoosting() const { return isBoosting; }
     XMFLOAT3 GetPosition() const { return position; }
     XMVECTOR GetRotation() const { return currentRotation; }
@@ -79,4 +84,9 @@ private:
     float baseSpeed = 5.0f;
     float boostMultiplier = 4.5f;
     float turnSmoothSpeed = 3.5f;
+
+    // タイトル用の自動操縦パラメータ
+    float autoPilotSpeed = 8.0f;     // タイトル中の飛行速度
+    float autoPilotYawRate = 0.35f;  // 旋回の角速度(rad/s)
+                                     // 旋回半径 = speed / yawRate ≒ 23
 };

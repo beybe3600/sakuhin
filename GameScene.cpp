@@ -34,6 +34,11 @@ void GameScene::Init()
     titleFramingInitialized = false;
     transitionTimer = 0.0f;
 
+    resultKind = ResultKind::Clear;
+    resultTimer = 0.0f;
+    resultTextAlpha = 0.0f;
+    resultOrbitAngle = 0.0f;
+
     if (playerModel.LoadFromFile(renderer, "Assets/StarSparrow/StarSparrow01.obj"))
     {
         playerModel.LoadTexture(renderer, L"Assets/StarSparrow/Textures/StarSparrow_Blue.png");
@@ -119,9 +124,10 @@ void GameScene::DrawDebugUI()
     ImGui::End();
 }
 
-void GameScene::DrawTitleUI()
+void GameScene::DrawOverlayText(const char* mainText, const char* subText,
+                                float alpha, float r, float g, float b)
 {
-    if (titleTextAlpha <= 0.001f) return;
+    if (alpha <= 0.001f) return;
 
     // 3D描画の上に重ねるだけの、入力を取らない透明ウィンドウ
     ImGuiIO& io = ImGui::GetIO();
@@ -139,31 +145,31 @@ void GameScene::DrawTitleUI()
     ImDrawList* drawList = ImGui::GetWindowDrawList();
     ImFont* font = io.Fonts->Fonts[0];
 
-    // ★タイトル名を変えたいときはこの文字列を書き換える
-    const char* titleText = "STAR SPARROW";
-    const float titleSize = 72.0f;
-    ImVec2 titleExtent = font->CalcTextSizeA(titleSize, FLT_MAX, 0.0f, titleText);
-    ImVec2 titlePos((io.DisplaySize.x - titleExtent.x) * 0.5f, io.DisplaySize.y * 0.28f);
+    // --- 主文字（STAR SPARROW / CLEAR / GAME OVER）---
+    const float mainSize = 72.0f;
+    ImVec2 mainExtent = font->CalcTextSizeA(mainSize, FLT_MAX, 0.0f, mainText);
+    ImVec2 mainPos((io.DisplaySize.x - mainExtent.x) * 0.5f, io.DisplaySize.y * 0.28f);
 
-    ImU32 titleShadow = ImGui::GetColorU32(ImVec4(0.0f, 0.0f, 0.0f, 0.65f * titleTextAlpha));
-    ImU32 titleColor = ImGui::GetColorU32(ImVec4(1.0f, 1.0f, 1.0f, titleTextAlpha));
-    drawList->AddText(font, titleSize, ImVec2(titlePos.x + 3.0f, titlePos.y + 3.0f), titleShadow, titleText);
-    drawList->AddText(font, titleSize, titlePos, titleColor, titleText);
+    ImU32 mainShadow = ImGui::GetColorU32(ImVec4(0.0f, 0.0f, 0.0f, 0.65f * alpha));
+    ImU32 mainColor = ImGui::GetColorU32(ImVec4(r, g, b, alpha));
+    drawList->AddText(font, mainSize, ImVec2(mainPos.x + 3.0f, mainPos.y + 3.0f), mainShadow, mainText);
+    drawList->AddText(font, mainSize, mainPos, mainColor, mainText);
 
-    // タイトル中だけ明滅させる。カメラ移動中は明滅を止めてそのまま消す
-    float blink = (phase == Phase::Title)
+    // --- 副文字（PRESS ENTER）---
+    // 入力待ちのときだけ明滅させる。カメラ移動中は止めてそのまま消す
+    bool waitingInput = (phase == Phase::Title || phase == Phase::Result);
+    float blink = waitingInput
         ? (0.55f + 0.45f * sinf(titleElapsed * 3.2f))
         : 1.0f;
 
-    const char* pressText = "PRESS  ENTER";
-    const float pressSize = 30.0f;
-    ImVec2 pressExtent = font->CalcTextSizeA(pressSize, FLT_MAX, 0.0f, pressText);
-    ImVec2 pressPos((io.DisplaySize.x - pressExtent.x) * 0.5f, io.DisplaySize.y * 0.62f);
+    const float subSize = 30.0f;
+    ImVec2 subExtent = font->CalcTextSizeA(subSize, FLT_MAX, 0.0f, subText);
+    ImVec2 subPos((io.DisplaySize.x - subExtent.x) * 0.5f, io.DisplaySize.y * 0.62f);
 
-    ImU32 pressShadow = ImGui::GetColorU32(ImVec4(0.0f, 0.0f, 0.0f, 0.65f * titleTextAlpha * blink));
-    ImU32 pressColor = ImGui::GetColorU32(ImVec4(1.0f, 1.0f, 1.0f, titleTextAlpha * blink));
-    drawList->AddText(font, pressSize, ImVec2(pressPos.x + 2.0f, pressPos.y + 2.0f), pressShadow, pressText);
-    drawList->AddText(font, pressSize, pressPos, pressColor, pressText);
+    ImU32 subShadow = ImGui::GetColorU32(ImVec4(0.0f, 0.0f, 0.0f, 0.65f * alpha * blink));
+    ImU32 subColor = ImGui::GetColorU32(ImVec4(1.0f, 1.0f, 1.0f, alpha * blink));
+    drawList->AddText(font, subSize, ImVec2(subPos.x + 2.0f, subPos.y + 2.0f), subShadow, subText);
+    drawList->AddText(font, subSize, subPos, subColor, subText);
 
     ImGui::End();
     ImGui::PopStyleVar();
@@ -268,7 +274,98 @@ void GameScene::Update(float dt)
     case Phase::Title:      UpdateTitle(dt);      break;
     case Phase::Transition: UpdateTransition(dt); break;
     case Phase::Playing:    UpdatePlaying(dt);    break;
+    case Phase::Result:     UpdateResult(dt);     break;
     }
+}
+
+void GameScene::EnterResult(ResultKind kind)
+{
+    resultKind = kind;
+    phase = Phase::Result;
+    resultTimer = 0.0f;
+    resultTextAlpha = 0.0f;
+
+    // ★決着の瞬間に飛んでいた弾を消す。
+    //   Result中は弾を更新しないので、残すと空中で静止したまま描かれ続ける。
+    weapon.Clear();
+    for (auto& e : enemies)
+        e.bullets.clear();
+
+    // ★今カメラがいる角度・距離・高さを起点にする。
+    //   ここから周回を始めるので、Resultに入った瞬間に視点が飛ばない。
+    XMFLOAT3 eye = camera.position;
+    XMFLOAT3 center = plane.GetPosition();
+
+    float dx = eye.x - center.x;
+    float dz = eye.z - center.z;
+
+    resultOrbitAngle = atan2f(dx, dz);
+    resultStartRadius = sqrtf(dx * dx + dz * dz);
+    resultStartHeight = eye.y - center.y;
+
+    // 追従カメラのupを覚えておき、周回カメラの(0,1,0)へ補間する
+    XMVECTOR upV = XMVector3Rotate(XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f),
+                                   plane.GetCameraRotation());
+    XMStoreFloat3(&resultStartUp, upV);
+
+    // Enterを押しっぱなしでも即タイトルへ戻らないようにする
+    prevEnterState = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
+}
+
+void GameScene::GetResultCameraPose(float radius, float height,
+                                    XMFLOAT3& outEye, XMFLOAT3& outLookAt) const
+{
+    // 注視点は常に自機。開始時も追従カメラが自機を見ているので、補間が要らない。
+    XMFLOAT3 center = plane.GetPosition();
+    outEye.x = center.x + sinf(resultOrbitAngle) * radius;
+    outEye.y = center.y + height;
+    outEye.z = center.z + cosf(resultOrbitAngle) * radius;
+    outLookAt = center;
+}
+
+void GameScene::UpdateResult(float dt)
+{
+    titleElapsed += dt;   // PRESS ENTERの明滅に使う
+    resultTimer += dt;
+    resultOrbitAngle += resultOrbitSpeed * dt;
+
+    // 敵は巡回だけ続けさせる（UpdateAIではないので撃ってこない）
+    for (auto& e : enemies)
+        e.Update(dt);
+
+    // ★残った炎・煙も更新を回して自然に消えるようにする。
+    //   止めると空中で固まったまま残り続ける。
+    UpdateFlameParticles(dt);
+    UpdateSmokeParticles(dt);
+
+    // 決着時の半径・高さから、定常の周回軌道へ螺旋を描いて寄せる
+    float t = resultTimer / resultBlendDuration;
+    if (t > 1.0f) t = 1.0f;
+    float ease = t * t * (3.0f - 2.0f * t);
+
+    float targetHeight = resultRadius * resultHeightRatio;
+    float radius = resultStartRadius + (resultRadius - resultStartRadius) * ease;
+    float height = resultStartHeight + (targetHeight - resultStartHeight) * ease;
+
+    XMFLOAT3 eye, lookAt;
+    GetResultCameraPose(radius, height, eye, lookAt);
+
+    XMFLOAT3 up;
+    up.x = resultStartUp.x + (0.0f - resultStartUp.x) * ease;
+    up.y = resultStartUp.y + (1.0f - resultStartUp.y) * ease;
+    up.z = resultStartUp.z + (0.0f - resultStartUp.z) * ease;
+
+    camera.SetPose(eye, lookAt, up);
+
+    // 文字はカメラが寄り始めてから浮かび上がらせる
+    resultTextAlpha = (std::min)(1.0f, resultTimer / resultTextFadeIn);
+
+    bool enterHeld = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
+    if (enterHeld && !prevEnterState)
+    {
+        RequestSceneChange(SceneID::Title); // 新しいGameSceneが作られ、タイトルから始まる
+    }
+    prevEnterState = enterHeld;
 }
 
 // 自機と生存中の敵をまとめて画面に収めるための、注視点と距離を求める。
@@ -341,6 +438,11 @@ void GameScene::UpdateTitle(float dt)
     for (auto& e : enemies)
         e.Update(dt);
 
+    // 自機も旋回しながら飛ばす。Updateではなく専用の自動操縦を使うことで、
+    // タイトル中にキー入力が効いてしまうのを防いでいる。
+    plane.UpdateAutoPilot(dt);
+
+    // フレーミングは移動後の位置で計算する
     UpdateTitleFraming(dt);
 
     XMFLOAT3 eye, lookAt;
@@ -371,6 +473,10 @@ void GameScene::UpdateTransition(float dt)
     if (t > 1.0f) t = 1.0f;
     float ease = t * t * (3.0f - 2.0f * t); // smoothstep：動き出しと止まりを柔らかくする
 
+    // カメラが定位置に着くのに合わせて自機を減速させる。
+    // これをしないと、ゲーム開始の瞬間に飛行中の機体が急停止して見える。
+    plane.UpdateAutoPilot(dt, 1.0f - ease);
+
     // 移動先はゲーム開始時の追従カメラ位置そのもの。
     // ここへ到達してからPlayingへ渡すので、切り替わってもカメラが飛ばない。
     XMFLOAT3 planePos = plane.GetPosition();
@@ -386,7 +492,19 @@ void GameScene::UpdateTransition(float dt)
     lookAt.y = transitionStartLookAt.y + (planePos.y - transitionStartLookAt.y) * ease;
     lookAt.z = transitionStartLookAt.z + (planePos.z - transitionStartLookAt.z) * ease;
 
-    camera.SetPose(eye, lookAt);
+    // upもFollowTargetと同じ計算へ寄せる。
+    // タイトル側のupは(0,1,0)なので、そこからゲーム側のupへ補間する。
+    XMVECTOR gameUpV = XMVector3Rotate(XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f),
+                                       plane.GetCameraRotation());
+    XMFLOAT3 gameUp;
+    XMStoreFloat3(&gameUp, gameUpV);
+
+    XMFLOAT3 up;
+    up.x = 0.0f + (gameUp.x - 0.0f) * ease;
+    up.y = 1.0f + (gameUp.y - 1.0f) * ease;
+    up.z = 0.0f + (gameUp.z - 0.0f) * ease;
+
+    camera.SetPose(eye, lookAt, up);
 
     // 文字はカメラ移動の前半で消す
     titleTextAlpha = 1.0f - (std::min)(1.0f, t / 0.4f);
@@ -539,20 +657,23 @@ void GameScene::UpdatePlaying(float dt)
         }
     }
 
-    if (plane.IsDead())
-    {
-        // 暫定：敗北専用シーンが無いのでResultへ遷移
-        RequestSceneChange(SceneID::Result);
-    }
-
     prevPlanePos = planePos;
     firstPlaneUpdate = false;
 
     UpdateFlameParticles(dt);
     UpdateSmokeParticles(dt);
+
+    // シーンを切り替えず、同じ世界のままResultフェーズへ入る。
+    // これで決着時の自機の位置をカメラがそのまま周回できる。
+    if (plane.IsDead())
+    {
+        EnterResult(ResultKind::GameOver);
+        return;
+    }
     if (CheckClearCondition())
     {
-        RequestSceneChange(SceneID::Result);
+        EnterResult(ResultKind::Clear);
+        return;
     }
 }
 
@@ -639,7 +760,8 @@ void GameScene::Render()
         XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f)
     );
 
-    if (plane.IsBoosting())
+    // isBoostingも決着時の値で固まるので、プレイ中に限定する
+    if (phase == Phase::Playing && plane.IsBoosting())
     {
         for (auto& offset : engineOffsets)
         {
@@ -691,15 +813,26 @@ void GameScene::Render()
             renderer.DrawBullet();
         }
     }
-    renderer.DrawSpeedLines(plane.GetSpeedLineIntensity(), plane.GetSpeedLineTime());
+    // ブースト中に決着するとintensityが最後の値で固まるので、プレイ中だけ描く
+    if (phase == Phase::Playing)
+        renderer.DrawSpeedLines(plane.GetSpeedLineIntensity(), plane.GetSpeedLineTime());
 
 
     // ImGui UIを積む(実際の描画はここ)
     DrawDebugUI();
 
-    // タイトル文字は3D世界の上に重ねる
-    if (phase != Phase::Playing)
-        DrawTitleUI();
+    // 文字は3D世界の上に重ねる
+    if (phase == Phase::Title || phase == Phase::Transition)
+    {
+        DrawOverlayText("STAR SPARROW", "PRESS  ENTER", titleTextAlpha, 1.0f, 1.0f, 1.0f);
+    }
+    else if (phase == Phase::Result)
+    {
+        if (resultKind == ResultKind::Clear)
+            DrawOverlayText("CLEAR", "PRESS  ENTER", resultTextAlpha, 1.0f, 1.0f, 1.0f);
+        else
+            DrawOverlayText("GAME OVER", "PRESS  ENTER", resultTextAlpha, 1.0f, 0.35f, 0.30f);
+    }
 
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());

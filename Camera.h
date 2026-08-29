@@ -20,8 +20,11 @@ public:
     void Zoom(float delta);
     XMMATRIX GetViewMatrix() const;
 
-    // タイトル演出用：カメラ位置と注視点を直接指定する
-    void SetPose(const XMFLOAT3& eye, const XMFLOAT3& lookAt);
+    // タイトル演出用：カメラ位置と注視点を直接指定する。
+    // upを省略するとワールド上方向。FollowTargetは機体姿勢からupを作るため、
+    // そちらへ渡す途中では合わせたupを明示して継ぎ目が出ないようにする。
+    void SetPose(const XMFLOAT3& eye, const XMFLOAT3& lookAt,
+                 const XMFLOAT3& up = { 0.0f, 1.0f, 0.0f });
 
     // ゲーム中の追従カメラが落ち着く位置（FollowTargetのdesiredPosと同じ計算）。
     // タイトルからの移動先にこれを使うことで、ゲーム開始の瞬間にカメラが飛ばない。

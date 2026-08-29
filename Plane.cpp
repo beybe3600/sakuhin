@@ -206,6 +206,37 @@ XMVECTOR Plane::GetAimDirection() const
     return XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat);
 }
 
+void Plane::UpdateAutoPilot(float dt, float scale)
+{
+    // ★pitchは0のまま固定する。
+    //   カメラのup軸を(0,1,0)に保ち、ゲーム開始時の継ぎ目をなくすため。
+    pitch = 0.0f;
+    yaw += autoPilotYawRate * scale * dt;
+
+    // 旋回方向へバンクさせる。A/D操作時と同じtiltRollを使う。
+    // scaleを掛けているので、減速するにつれて水平に戻る。
+    float targetTilt = ((autoPilotYawRate > 0.0f) ? -tiltMax : tiltMax) * scale;
+    float t = 1.0f - expf(-tiltSmooth * dt);
+    tiltRoll += (targetTilt - tiltRoll) * t;
+
+    UpdateOrientation(dt); // 姿勢の合成は既存のものをそのまま使う
+
+    // 前進。キー入力は一切読まない
+    XMMATRIX rotMat = XMMatrixRotationQuaternion(currentRotation);
+    XMVECTOR forwardV = XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat);
+    XMFLOAT3 forward;
+    XMStoreFloat3(&forward, forwardV);
+
+    float speedNow = autoPilotSpeed * scale;
+    position.x += forward.x * speedNow * dt;
+    position.y += forward.y * speedNow * dt;
+    position.z += forward.z * speedNow * dt;
+
+    velocity = { forward.x * speedNow, forward.y * speedNow, forward.z * speedNow };
+
+    isBoosting = false; // タイトル中は炎・煙・集中線を出さない
+}
+
 void Plane::Update(float dt)
 {
     UpdateBarrelRoll(dt);

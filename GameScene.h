@@ -28,15 +28,29 @@ private:
     {
         Title,      // タイトル表示中。背後ではゲーム世界がそのまま動いている
         Transition, // Enter後、カメラがゲーム時の追従位置へ移動している最中
-        Playing     // 通常のゲームプレイ
+        Playing,    // 通常のゲームプレイ
+        Result      // 決着後。自機の周りをカメラが周回し、結果を表示する
+    };
+
+    enum class ResultKind
+    {
+        Clear,      // 敵を全滅させた
+        GameOver    // 自機が撃墜された
     };
 
     void UpdateTitle(float dt);
     void UpdateTransition(float dt);
     void UpdatePlaying(float dt);
+    void UpdateResult(float dt);
     void UpdateTitleFraming(float dt);
     void GetTitleCameraPose(XMFLOAT3& outEye, XMFLOAT3& outLookAt) const;
-    void DrawTitleUI();
+    void EnterResult(ResultKind kind);
+    void GetResultCameraPose(float radius, float height,
+                             XMFLOAT3& outEye, XMFLOAT3& outLookAt) const;
+
+    // タイトルとリザルトで共用する文字描画。色はimgui.hをヘッダに持ち込まないようRGBで受ける
+    void DrawOverlayText(const char* mainText, const char* subText,
+                         float alpha, float r, float g, float b);
 
     Phase phase = Phase::Title;
     bool  prevEnterState = false;
@@ -63,6 +77,21 @@ private:
     static constexpr float titleMinRadius = 30.0f;      // 寄りすぎ防止
     static constexpr float titleMaxRadius = 90.0f;      // 引きすぎ防止
     static constexpr float transitionDuration = 1.6f;   // カメラがゲーム位置へ移動する時間(秒)
+
+    // ---- リザルト ----
+    ResultKind resultKind = ResultKind::Clear;
+    float resultTimer = 0.0f;
+    float resultTextAlpha = 0.0f;
+    float resultOrbitAngle = 0.0f;   // 周回の水平角。決着時のカメラ位置から逆算して始める
+    float resultStartRadius = 0.0f;  // 決着時の水平距離。ここから定常軌道へ寄せる
+    float resultStartHeight = 0.0f;  // 決着時の高さ
+    XMFLOAT3 resultStartUp = { 0.0f, 1.0f, 0.0f }; // 決着時のカメラのup
+
+    static constexpr float resultRadius = 14.0f;        // 周回の半径
+    static constexpr float resultHeightRatio = 0.35f;   // 半径に対する高さの比
+    static constexpr float resultOrbitSpeed = 0.5f;     // 周回速度(rad/s)。1周およそ12秒
+    static constexpr float resultBlendDuration = 1.2f;  // 決着位置から周回軌道へ寄るまでの時間(秒)
+    static constexpr float resultTextFadeIn = 0.6f;     // 文字が浮かび上がるまでの時間(秒)
 
     std::vector<Renderer::Vertex> modelVerts;
     std::vector<uint32_t> modelIdx;

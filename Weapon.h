@@ -12,6 +12,10 @@ public:
         XMVECTOR forwardDir, const std::vector<Enemy>& enemies);
     const std::vector<Bullet>& GetBullets() const { return bullets; }
     void RemoveBulletAt(size_t index);
+
+    // 決着時に飛んでいる弾を消す。
+    // Result中は弾を更新しないため、残すと空中で静止したまま描かれ続ける。
+    void Clear() { bullets.clear(); }
 private:
     void Fire(const std::vector<XMFLOAT3>& origins, XMVECTOR forwardDir);
     void UpdateMovement(float dt, const std::vector<Enemy>& enemies);
