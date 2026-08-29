@@ -28,7 +28,15 @@ public:
     XMFLOAT3 patrolCenter = { 0.0f, 10.0f, 80.0f }; // 巡回の中心点
     float patrolRadiusXZ = 80.0f;  // 水平方向の巡回半径
     float patrolRadiusY = 20.0f;   // 上下方向の巡回幅
-    float waypointReachDist = 3.0f; // このくらい近づいたら次の目標を選び直す
+    float waypointReachDist = 10.0f; // このくらい近づいたら次の目標を選び直す
+                                     // 慣性でピンポイントに到達できないため広めにとる
+
+    // ===== 旋回の慣性 =====
+    float patrolTurnRate = 0.9f;     // 旋回速度の上限(rad/s)。小さいほど大回りになる
+    float maxBankAngle = XM_PIDIV4;  // 旋回中の最大バンク角(45度)
+    float bankPerRadian = 1.1f;      // 進路のズレ1radあたりどれだけ傾けるか
+    float bankSmooth = 3.0f;         // バンクの追従速度
+    float waypointTimeout = 12.0f;   // 回り込めないまま経過したら目標を選び直す秒数
 
     // ===== 索敵・攻撃AI =====
     EnemyState state = EnemyState::Patrol;
@@ -64,6 +72,14 @@ private:
     XMFLOAT3 currentWaypoint = { 0.0f, 0.0f, 0.0f };
     bool waypointInitialized = false;
 
+    // バンク(傾き)を含まない、進行方向そのものの姿勢。
+    // これを目標へ遅れて追従させ、移動はこの向きに沿って行うことで進路が弧を描く。
+    XMVECTOR headingRotation = XMQuaternionIdentity();
+    float currentBank = 0.0f;
+    float waypointTimer = 0.0f;
+    bool  headingInitialized = false;
+
+    void UpdateBank(float dt, float targetBank);
     void PickNewWaypoint();
     void UpdatePatrol(float dt);
     void UpdateAttack(float dt, const XMFLOAT3& playerPos);

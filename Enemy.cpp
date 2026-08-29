@@ -66,12 +66,25 @@ void Enemy::PickNewWaypoint()
     currentWaypoint.z = patrolCenter.z + randRange() * patrolRadiusXZ;
 }
 
+void Enemy::UpdateBank(float dt, float targetBank)
+{
+    // バンク自体も一拍遅れて追従させる
+    float t = 1.0f - expf(-bankSmooth * dt);
+    currentBank += (targetBank - currentBank) * t;
+
+    // 自機と同じ合成順（ロールを機体ローカル軸として先に適用）
+    XMVECTOR bankQuat = XMQuaternionRotationRollPitchYaw(0.0f, 0.0f, currentBank);
+    rotation = XMQuaternionMultiply(bankQuat, headingRotation);
+    rotation = XMQuaternionNormalize(rotation);
+}
+
 void Enemy::UpdatePatrol(float dt)
 {
     if (!waypointInitialized)
     {
         PickNewWaypoint();
         waypointInitialized = true;
+        waypointTimer = 0.0f;
     }
 
     XMVECTOR pos = XMLoadFloat3(&position);
@@ -79,26 +92,64 @@ void Enemy::UpdatePatrol(float dt)
     XMVECTOR toTarget = tgt - pos;
     float dist = XMVectorGetX(XMVector3Length(toTarget));
 
-    if (dist <= waypointReachDist)
+    waypointTimer += dt;
+
+    // 旋回半径より内側に目標が入ると永久に回り続けるので、時間切れでも選び直す
+    if (dist <= waypointReachDist || waypointTimer >= waypointTimeout)
     {
         PickNewWaypoint();
-        return;
+        waypointTimer = 0.0f;
+        tgt = XMLoadFloat3(&currentWaypoint);
+        toTarget = tgt - pos;
     }
 
-    XMVECTOR dir = XMVector3Normalize(toTarget);
-    float moveAmount = speed * dt;
-    XMVECTOR newPos = pos + dir * moveAmount;
-    XMStoreFloat3(&position, newPos);
-
+    // --- 向きたい姿勢を目標方向から作る ---
+    XMVECTOR desiredDir = XMVector3Normalize(toTarget);
     XMFLOAT3 dirF;
-    XMStoreFloat3(&dirF, dir);
-    float yaw = atan2f(dirF.x, dirF.z);
+    XMStoreFloat3(&dirF, desiredDir);
 
-    // 上下方向も少しピッチさせると、より自然な旋回に見える(任意)
+    float desiredYaw = atan2f(dirF.x, dirF.z);
     float horizLen = sqrtf(dirF.x * dirF.x + dirF.z * dirF.z);
-    float pitch = -atan2f(dirF.y, horizLen);
+    float desiredPitch = -atan2f(dirF.y, horizLen);
+    XMVECTOR desiredRotation = XMQuaternionRotationRollPitchYaw(desiredPitch, desiredYaw, 0.0f);
 
-    rotation = XMQuaternionRotationRollPitchYaw(pitch, yaw, 0.0f);
+    if (!headingInitialized)
+    {
+        headingRotation = desiredRotation; // 初回だけ即座に向ける
+        headingInitialized = true;
+    }
+
+    // --- 旋回速度に上限をかけて追従させる（これが慣性になる）---
+    XMVECTOR currentFwd = XMVector3Rotate(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), headingRotation);
+    float cosAngle = XMVectorGetX(XMVector3Dot(currentFwd, desiredDir));
+    cosAngle = (std::max)(-1.0f, (std::min)(1.0f, cosAngle));
+    float angle = acosf(cosAngle);
+
+    if (angle > 0.0001f)
+    {
+        float maxStep = patrolTurnRate * dt;
+        float t = (std::min)(1.0f, maxStep / angle);
+        headingRotation = XMQuaternionSlerp(headingRotation, desiredRotation, t);
+        headingRotation = XMQuaternionNormalize(headingRotation);
+        currentFwd = XMVector3Rotate(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), headingRotation);
+    }
+
+    // --- 進路のズレに応じて機体を傾ける ---
+    XMFLOAT3 fwdF;
+    XMStoreFloat3(&fwdF, currentFwd);
+    float currentYaw = atan2f(fwdF.x, fwdF.z);
+
+    float yawDiff = desiredYaw - currentYaw;
+    while (yawDiff > XM_PI)  yawDiff -= XM_2PI;   // -π～πに収める
+    while (yawDiff < -XM_PI) yawDiff += XM_2PI;
+
+    float targetBank = -yawDiff * bankPerRadian;  // 右へ曲がるときは右へ傾く
+    targetBank = (std::max)(-maxBankAngle, (std::min)(maxBankAngle, targetBank));
+    UpdateBank(dt, targetBank);
+
+    // --- 移動は「今向いている方向」へ。目標へ直行しないので進路が弧を描く ---
+    XMVECTOR newPos = pos + currentFwd * (speed * dt);
+    XMStoreFloat3(&position, newPos);
 }
 
 void Enemy::UpdateAttack(float dt, const XMFLOAT3& playerPos)
@@ -112,9 +163,14 @@ void Enemy::UpdateAttack(float dt, const XMFLOAT3& playerPos)
     float targetYaw = atan2f(dirF.x, dirF.z);
     XMVECTOR targetRot = XMQuaternionRotationRollPitchYaw(0.0f, targetYaw, 0.0f);
 
+    // 巡回と同じ headingRotation を回す。
+    // これを介さないと Attack→Patrol に戻った瞬間に姿勢が飛ぶ。
     float t = 1.0f - expf(-turnSpeed * dt);
-    rotation = XMQuaternionSlerp(rotation, targetRot, t);
-    rotation = XMQuaternionNormalize(rotation);
+    headingRotation = XMQuaternionSlerp(headingRotation, targetRot, t);
+    headingRotation = XMQuaternionNormalize(headingRotation);
+    headingInitialized = true;
+
+    UpdateBank(dt, 0.0f); // 攻撃中は水平に構える
 
     fireCooldown -= dt;
     if (fireCooldown <= 0.0f)
