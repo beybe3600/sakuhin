@@ -20,6 +20,13 @@ public:
     void Zoom(float delta);
     XMMATRIX GetViewMatrix() const;
 
+    // タイトル演出用：カメラ位置と注視点を直接指定する
+    void SetPose(const XMFLOAT3& eye, const XMFLOAT3& lookAt);
+
+    // ゲーム中の追従カメラが落ち着く位置（FollowTargetのdesiredPosと同じ計算）。
+    // タイトルからの移動先にこれを使うことで、ゲーム開始の瞬間にカメラが飛ばない。
+    XMFLOAT3 ComputeFollowEye(const XMFLOAT3& targetPos, XMVECTOR targetRotation) const;
+
 private:
     XMVECTOR smoothedRotation = XMQuaternionIdentity(); // カメラ自身の遅延した向き
     bool initialized = false;

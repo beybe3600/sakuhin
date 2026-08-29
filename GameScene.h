@@ -21,6 +21,49 @@ public:
     void OnMouseWheel(int delta) override;
     void DrawDebugUI(); 
 private:
+    // ===== ゲーム進行フェーズ =====
+    // タイトルとゲームを1つのシーンで扱うことで、世界を作り直さずに
+    // カメラだけを連続して動かせるようにしている。
+    enum class Phase
+    {
+        Title,      // タイトル表示中。背後ではゲーム世界がそのまま動いている
+        Transition, // Enter後、カメラがゲーム時の追従位置へ移動している最中
+        Playing     // 通常のゲームプレイ
+    };
+
+    void UpdateTitle(float dt);
+    void UpdateTransition(float dt);
+    void UpdatePlaying(float dt);
+    void UpdateTitleFraming(float dt);
+    void GetTitleCameraPose(XMFLOAT3& outEye, XMFLOAT3& outLookAt) const;
+    void DrawTitleUI();
+
+    Phase phase = Phase::Title;
+    bool  prevEnterState = false;
+    float titleElapsed = 0.0f;      // PRESS ENTERの明滅用
+    float titleOrbitAngle = 0.0f;   // タイトルカメラの水平角
+    float titleTextAlpha = 1.0f;    // 遷移中に文字をフェードアウトさせる
+
+    // 自機と敵をまとめて画面に収めるための注視点と距離。
+    // 敵が動くたびに急変しないよう毎フレーム補間する。
+    XMFLOAT3 titleCenter = { 0.0f, 0.0f, 0.0f };
+    float titleRadius = 40.0f;
+    bool  titleFramingInitialized = false;
+
+    // Transition開始時のカメラ姿勢（ここからゲーム時の位置へ補間する）
+    XMFLOAT3 transitionStartEye = { 0.0f, 0.0f, 0.0f };
+    XMFLOAT3 transitionStartLookAt = { 0.0f, 0.0f, 0.0f };
+    float transitionTimer = 0.0f;
+
+    // ---- タイトル演出の調整用パラメータ ----
+    static constexpr float titleBaseAngle = 3.6415927f; // 初期の水平角(rad)。自機の斜め後方上空になる
+    static constexpr float titleOrbitSpeed = 0.10f;     // 周回速度(rad/s)。0.0fにすれば完全に固定
+    static constexpr float titleHeightRatio = 0.50f;    // 距離に対する高さの比。大きいほど真上から見下ろす
+    static constexpr float titleFramingSmooth = 1.5f;   // 注視点・距離の追従の滑らかさ
+    static constexpr float titleMinRadius = 30.0f;      // 寄りすぎ防止
+    static constexpr float titleMaxRadius = 90.0f;      // 引きすぎ防止
+    static constexpr float transitionDuration = 1.6f;   // カメラがゲーム位置へ移動する時間(秒)
+
     std::vector<Renderer::Vertex> modelVerts;
     std::vector<uint32_t> modelIdx;
     std::vector<FlameParticle> flameParticles;

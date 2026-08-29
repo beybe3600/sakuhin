@@ -41,6 +41,27 @@ void Camera::FollowTarget(const XMFLOAT3& targetPos, XMVECTOR targetRotation, fl
     XMVECTOR up = XMVector3Rotate(XMVectorSet(0, 1, 0, 0), smoothedRotation);
     viewMatrix = XMMatrixLookAtLH(newPos, tpos, up);
 }
+void Camera::SetPose(const XMFLOAT3& eye, const XMFLOAT3& lookAt)
+{
+    position = eye;
+
+    XMVECTOR eyeV = XMLoadFloat3(&eye);
+    XMVECTOR lookV = XMLoadFloat3(&lookAt);
+    viewMatrix = XMMatrixLookAtLH(eyeV, lookV, XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f));
+}
+
+XMFLOAT3 Camera::ComputeFollowEye(const XMFLOAT3& targetPos, XMVECTOR targetRotation) const
+{
+    // FollowTargetのdesiredPosと同じ式。ブースト分は含めない（開始時は必ず0のため）
+    XMVECTOR offsetLocal = XMVectorSet(0.0f, 2.0f, -distance, 0.0f);
+    XMVECTOR offset = XMVector3Rotate(offsetLocal, targetRotation);
+    XMVECTOR eye = XMLoadFloat3(&targetPos) + offset;
+
+    XMFLOAT3 result;
+    XMStoreFloat3(&result, eye);
+    return result;
+}
+
 void Camera::Zoom(float delta)
 {
     distance -= delta;

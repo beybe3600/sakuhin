@@ -25,6 +25,15 @@ void GameScene::Init()
     smokeParticles.clear();
     enemies.clear();
 
+    // タイトルから始める。Enterが押されるまで自機は動かない
+    phase = Phase::Title;
+    prevEnterState = false;
+    titleElapsed = 0.0f;
+    titleOrbitAngle = 0.0f;
+    titleTextAlpha = 1.0f;
+    titleFramingInitialized = false;
+    transitionTimer = 0.0f;
+
     if (playerModel.LoadFromFile(renderer, "Assets/StarSparrow/StarSparrow01.obj"))
     {
         playerModel.LoadTexture(renderer, L"Assets/StarSparrow/Textures/StarSparrow_Blue.png");
@@ -48,7 +57,7 @@ void GameScene::Init()
     e1.patrolCenter = { -10.0f, 10.0f, 60.0f };
     e1.patrolRadiusXZ = 90.0f;
     e1.patrolRadiusY = 25.0f;
-    e1.speed = 14.0f;
+    e1.speed = 50.0f;
     enemies.push_back(e1);
 
     Enemy e2;
@@ -56,7 +65,7 @@ void GameScene::Init()
     e2.patrolCenter = { 20.0f, 15.0f, 90.0f };
     e2.patrolRadiusXZ = 90.0f;
     e2.patrolRadiusY = 25.0f;
-    e2.speed = 14.0f;
+    e2.speed = 50.0f;
     enemies.push_back(e2);
 
     // ★空・海・炎テクスチャはWinMain側でRenderer初期化直後に1回だけ読み込むので、ここでは何もしない
@@ -108,6 +117,57 @@ void GameScene::DrawDebugUI()
     }
 
     ImGui::End();
+}
+
+void GameScene::DrawTitleUI()
+{
+    if (titleTextAlpha <= 0.001f) return;
+
+    // 3D描画の上に重ねるだけの、入力を取らない透明ウィンドウ
+    ImGuiIO& io = ImGui::GetIO();
+    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+    ImGui::SetNextWindowSize(io.DisplaySize);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::Begin("##TitleOverlay", nullptr,
+        ImGuiWindowFlags_NoDecoration |
+        ImGuiWindowFlags_NoInputs |
+        ImGuiWindowFlags_NoSavedSettings |
+        ImGuiWindowFlags_NoBringToFrontOnFocus |
+        ImGuiWindowFlags_NoFocusOnAppearing);
+
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    ImFont* font = io.Fonts->Fonts[0];
+
+    // ★タイトル名を変えたいときはこの文字列を書き換える
+    const char* titleText = "STAR SPARROW";
+    const float titleSize = 72.0f;
+    ImVec2 titleExtent = font->CalcTextSizeA(titleSize, FLT_MAX, 0.0f, titleText);
+    ImVec2 titlePos((io.DisplaySize.x - titleExtent.x) * 0.5f, io.DisplaySize.y * 0.28f);
+
+    ImU32 titleShadow = ImGui::GetColorU32(ImVec4(0.0f, 0.0f, 0.0f, 0.65f * titleTextAlpha));
+    ImU32 titleColor = ImGui::GetColorU32(ImVec4(1.0f, 1.0f, 1.0f, titleTextAlpha));
+    drawList->AddText(font, titleSize, ImVec2(titlePos.x + 3.0f, titlePos.y + 3.0f), titleShadow, titleText);
+    drawList->AddText(font, titleSize, titlePos, titleColor, titleText);
+
+    // タイトル中だけ明滅させる。カメラ移動中は明滅を止めてそのまま消す
+    float blink = (phase == Phase::Title)
+        ? (0.55f + 0.45f * sinf(titleElapsed * 3.2f))
+        : 1.0f;
+
+    const char* pressText = "PRESS  ENTER";
+    const float pressSize = 30.0f;
+    ImVec2 pressExtent = font->CalcTextSizeA(pressSize, FLT_MAX, 0.0f, pressText);
+    ImVec2 pressPos((io.DisplaySize.x - pressExtent.x) * 0.5f, io.DisplaySize.y * 0.62f);
+
+    ImU32 pressShadow = ImGui::GetColorU32(ImVec4(0.0f, 0.0f, 0.0f, 0.65f * titleTextAlpha * blink));
+    ImU32 pressColor = ImGui::GetColorU32(ImVec4(1.0f, 1.0f, 1.0f, titleTextAlpha * blink));
+    drawList->AddText(font, pressSize, ImVec2(pressPos.x + 2.0f, pressPos.y + 2.0f), pressShadow, pressText);
+    drawList->AddText(font, pressSize, pressPos, pressColor, pressText);
+
+    ImGui::End();
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
 }
 
 void GameScene::UpdateSmokeParticles(float dt)
@@ -202,6 +262,145 @@ bool GameScene::CheckClearCondition() const
 }
 
 void GameScene::Update(float dt)
+{
+    switch (phase)
+    {
+    case Phase::Title:      UpdateTitle(dt);      break;
+    case Phase::Transition: UpdateTransition(dt); break;
+    case Phase::Playing:    UpdatePlaying(dt);    break;
+    }
+}
+
+// 自機と生存中の敵をまとめて画面に収めるための、注視点と距離を求める。
+// 敵は巡回で動き続けるので、値が跳ねないよう毎フレーム補間する。
+void GameScene::UpdateTitleFraming(float dt)
+{
+    XMFLOAT3 planePos = plane.GetPosition();
+    XMVECTOR planePosV = XMLoadFloat3(&planePos);
+
+    // --- 自機と敵の重心 ---
+    XMVECTOR sum = planePosV;
+    int count = 1;
+    for (const auto& e : enemies)
+    {
+        if (e.isDestroyed) continue;
+        XMFLOAT3 p = e.position;
+        sum += XMLoadFloat3(&p);
+        ++count;
+    }
+    XMVECTOR centerV = XMVectorScale(sum, 1.0f / (float)count);
+
+    XMFLOAT3 center;
+    XMStoreFloat3(&center, centerV);
+
+    // --- 重心から最も遠い機体までの距離＝収めるべき広がり ---
+    float spread = XMVectorGetX(XMVector3Length(planePosV - centerV));
+    for (const auto& e : enemies)
+    {
+        if (e.isDestroyed) continue;
+        XMFLOAT3 p = e.position;
+        float d = XMVectorGetX(XMVector3Length(XMLoadFloat3(&p) - centerV));
+        if (d > spread) spread = d;
+    }
+
+    // 画角45度に全機が収まるよう余裕を持たせた距離
+    float desiredRadius = spread * 2.4f + 6.0f;
+    desiredRadius = (std::max)(titleMinRadius, (std::min)(titleMaxRadius, desiredRadius));
+
+    if (!titleFramingInitialized)
+    {
+        titleCenter = center;
+        titleRadius = desiredRadius;
+        titleFramingInitialized = true;
+        return;
+    }
+
+    float t = 1.0f - expf(-titleFramingSmooth * dt);
+    titleCenter.x += (center.x - titleCenter.x) * t;
+    titleCenter.y += (center.y - titleCenter.y) * t;
+    titleCenter.z += (center.z - titleCenter.z) * t;
+    titleRadius += (desiredRadius - titleRadius) * t;
+}
+
+void GameScene::GetTitleCameraPose(XMFLOAT3& outEye, XMFLOAT3& outLookAt) const
+{
+    // 重心の斜め上に置いて見下ろす。titleHeightRatioを上げるほど真上からの絵になる
+    float angle = titleBaseAngle + titleOrbitAngle;
+    outEye.x = titleCenter.x + sinf(angle) * titleRadius;
+    outEye.y = titleCenter.y + titleRadius * titleHeightRatio;
+    outEye.z = titleCenter.z + cosf(angle) * titleRadius;
+    outLookAt = titleCenter;
+}
+
+void GameScene::UpdateTitle(float dt)
+{
+    titleElapsed += dt;
+    titleOrbitAngle += titleOrbitSpeed * dt;
+
+    // 敵はUpdateAIではなくUpdateを呼ぶ。巡回だけさせ、索敵も射撃もさせない
+    for (auto& e : enemies)
+        e.Update(dt);
+
+    UpdateTitleFraming(dt);
+
+    XMFLOAT3 eye, lookAt;
+    GetTitleCameraPose(eye, lookAt);
+    camera.SetPose(eye, lookAt);
+
+    bool enterHeld = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
+    if (enterHeld && !prevEnterState)
+    {
+        // 今のカメラ姿勢を起点として、ゲーム時の追従位置へ動かし始める
+        transitionStartEye = eye;
+        transitionStartLookAt = lookAt;
+        transitionTimer = 0.0f;
+        phase = Phase::Transition;
+    }
+    prevEnterState = enterHeld;
+}
+
+void GameScene::UpdateTransition(float dt)
+{
+    titleElapsed += dt;
+    transitionTimer += dt;
+
+    for (auto& e : enemies)
+        e.Update(dt);
+
+    float t = transitionTimer / transitionDuration;
+    if (t > 1.0f) t = 1.0f;
+    float ease = t * t * (3.0f - 2.0f * t); // smoothstep：動き出しと止まりを柔らかくする
+
+    // 移動先はゲーム開始時の追従カメラ位置そのもの。
+    // ここへ到達してからPlayingへ渡すので、切り替わってもカメラが飛ばない。
+    XMFLOAT3 planePos = plane.GetPosition();
+    XMFLOAT3 gameEye = camera.ComputeFollowEye(planePos, plane.GetCameraRotation());
+
+    XMFLOAT3 eye;
+    eye.x = transitionStartEye.x + (gameEye.x - transitionStartEye.x) * ease;
+    eye.y = transitionStartEye.y + (gameEye.y - transitionStartEye.y) * ease;
+    eye.z = transitionStartEye.z + (gameEye.z - transitionStartEye.z) * ease;
+
+    XMFLOAT3 lookAt;
+    lookAt.x = transitionStartLookAt.x + (planePos.x - transitionStartLookAt.x) * ease;
+    lookAt.y = transitionStartLookAt.y + (planePos.y - transitionStartLookAt.y) * ease;
+    lookAt.z = transitionStartLookAt.z + (planePos.z - transitionStartLookAt.z) * ease;
+
+    camera.SetPose(eye, lookAt);
+
+    // 文字はカメラ移動の前半で消す
+    titleTextAlpha = 1.0f - (std::min)(1.0f, t / 0.4f);
+
+    if (t >= 1.0f)
+    {
+        titleTextAlpha = 0.0f;
+        // Enterを押しっぱなしでもゲーム側が誤反応しないよう、状態を引き継ぐ
+        prevEnterState = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
+        phase = Phase::Playing;
+    }
+}
+
+void GameScene::UpdatePlaying(float dt)
 {
     plane.Update(dt);
     camera.FollowTarget(plane.GetPosition(), plane.GetCameraRotation(), dt, plane.IsBoosting());
@@ -426,12 +625,7 @@ void GameScene::Render()
         enemyModel.Draw(renderer, emb);
     }
 
-    renderer.DrawFlameParticles(
-        flameParticles,
-        camera.GetViewMatrix(),
-        XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f),
-        shipForward
-    );
+    
     renderer.DrawFlameParticles(
         flameParticles,
         camera.GetViewMatrix(),
@@ -499,10 +693,13 @@ void GameScene::Render()
     }
     renderer.DrawSpeedLines(plane.GetSpeedLineIntensity(), plane.GetSpeedLineTime());
 
-    renderer.DrawSpeedLines(plane.GetSpeedLineIntensity(), plane.GetSpeedLineTime());
 
     // ImGui UIを積む(実際の描画はここ)
     DrawDebugUI();
+
+    // タイトル文字は3D世界の上に重ねる
+    if (phase != Phase::Playing)
+        DrawTitleUI();
 
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
@@ -512,6 +709,10 @@ void GameScene::Render()
 
 void GameScene::OnMouseMove(int x, int y)
 {
+    // タイトル・カメラ移動中は機首を動かさない。
+    // Plane側のfirstMouseが立ったままなので、開始直後に視点が飛ぶこともない。
+    if (phase != Phase::Playing) return;
+
     plane.OnMouseMove(x, y);
 }
 
