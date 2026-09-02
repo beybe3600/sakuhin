@@ -39,6 +39,8 @@ void GameScene::Init()
     resultTextAlpha = 0.0f;
     resultOrbitAngle = 0.0f;
 
+    firstEngineUpdate = true;
+
     if (playerModel.LoadFromFile(renderer, "Assets/StarSparrow/StarSparrow01.obj"))
     {
         playerModel.LoadTexture(renderer, L"Assets/StarSparrow/Textures/StarSparrow_Blue.png");
@@ -76,22 +78,31 @@ void GameScene::Init()
     // ★空・海・炎テクスチャはWinMain側でRenderer初期化直後に1回だけ読み込むので、ここでは何もしない
 }
 
-void GameScene::SpawnFlameParticles(const XMFLOAT3& enginePos, const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir)
+void GameScene::SpawnFlameParticles(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
+                                    const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir)
 {
-    for (int i = 0; i < 60; i++)
+    for (int i = 0; i < flameSpawnCount; i++)
     {
         FlameParticle p;
-        p.pos = enginePos;
+
+        // ★前フレーム位置から今の位置までの間に散らす。
+        //   1点にまとめて出すと、高速移動時に粒が数珠つなぎになる。
+        float u = (flameSpawnCount > 1) ? (float)i / (float)(flameSpawnCount - 1) : 1.0f;
+        p.pos = {
+            fromPos.x + (toPos.x - fromPos.x) * u,
+            fromPos.y + (toPos.y - fromPos.y) * u,
+            fromPos.z + (toPos.z - fromPos.z) * u
+        };
 
         const float exhaustSpeed = 3.0f;
         p.vel = {
             planeVelocity.x + backwardDir.x * exhaustSpeed + (rand() % 100 - 50) * 0.001f,
             planeVelocity.y + backwardDir.y * exhaustSpeed + (rand() % 100 - 50) * 0.001f,
-            planeVelocity.z + backwardDir.z * exhaustSpeed
+            planeVelocity.z + backwardDir.z * exhaustSpeed + (rand() % 100 - 50) * 0.001f
         };
 
         p.life = p.maxLife = 0.3f;
-        p.size = 3.8f;
+        p.size = flameSize;
         flameParticles.push_back(p);
     }
 }
@@ -194,13 +205,21 @@ void GameScene::UpdateSmokeParticles(float dt)
     );
 }
 
-void GameScene::SpawnSmokeParticles(const XMFLOAT3& enginePos, const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir)
+void GameScene::SpawnSmokeParticles(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
+                                    const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir)
 {
     // 炎より少ない数・遅い速度・長い寿命でふわっと広がる煙にする
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < smokeSpawnCount; i++)
     {
         SmokeParticle p;
-        p.pos = enginePos;
+
+        // 炎と同じく、前フレーム位置との間に散らす
+        float u = (smokeSpawnCount > 1) ? (float)i / (float)(smokeSpawnCount - 1) : 1.0f;
+        p.pos = {
+            fromPos.x + (toPos.x - fromPos.x) * u,
+            fromPos.y + (toPos.y - fromPos.y) * u,
+            fromPos.z + (toPos.z - fromPos.z) * u
+        };
 
         const float exhaustSpeed = 0.8f; // 炎より遅め
         p.vel = {
@@ -214,13 +233,21 @@ void GameScene::SpawnSmokeParticles(const XMFLOAT3& enginePos, const XMFLOAT3& p
         smokeParticles.push_back(p);
     }
 }
-void GameScene::SpawnWingVapor(const XMFLOAT3& wingPos, const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir)
+void GameScene::SpawnWingVapor(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
+                               const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir)
 {
     // エンジン煙より細く・薄く・少なめに。後方へ真っ直ぐ流れる線状の蒸気にする
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < vaporSpawnCount; i++)
     {
         SmokeParticle p;
-        p.pos = wingPos;
+
+        // 線状に見せたいので、区間への分散が特に効く
+        float u = (vaporSpawnCount > 1) ? (float)i / (float)(vaporSpawnCount - 1) : 1.0f;
+        p.pos = {
+            fromPos.x + (toPos.x - fromPos.x) * u,
+            fromPos.y + (toPos.y - fromPos.y) * u,
+            fromPos.z + (toPos.z - fromPos.z) * u
+        };
 
         const float exhaustSpeed = 2.0f; // エンジン煙より速く後方へ流す(線状に見せるため)
         p.vel = {
@@ -564,46 +591,63 @@ void GameScene::UpdatePlaying(float dt)
 
     if (plane.IsBoosting())
     {
-        XMMATRIX rotMat = XMMatrixRotationQuaternion(plane.GetRotation());
-        XMVECTOR forwardVec = XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat);
-        XMVECTOR backwardVec = XMVectorNegate(forwardVec);
+        // ★排気は「機首の逆」ではなく「実際に進んでいる方向の逆」へ出す。
+        //   A/Dの横移動中に、排気が機体の真横へ吹き出してしまう問題への対策。
+        XMVECTOR velV = XMLoadFloat3(&planeVel);
+        float speed = XMVectorGetX(XMVector3Length(velV));
+
+        XMVECTOR backwardVec;
+        if (speed > 0.1f)
+        {
+            backwardVec = XMVectorNegate(XMVector3Normalize(velV));
+        }
+        else
+        {
+            // 静止に近いと速度から向きを決められないので、機首の逆を使う
+            XMMATRIX rotMat = XMMatrixRotationQuaternion(plane.GetRotation());
+            backwardVec = XMVectorNegate(
+                XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat));
+        }
+
         XMFLOAT3 backwardDir;
         XMStoreFloat3(&backwardDir, backwardVec);
 
-        for (int i = 0; i < 3; i++)
-        {
-            SpawnFlameParticles(currentEnginePos[i], planeVel, backwardDir);
-            SpawnSmokeParticles(currentEnginePos[i], planeVel, backwardDir);
-        }
-    }
-
-    if (plane.IsBoosting())
-    {
-        XMMATRIX rotMat = XMMatrixRotationQuaternion(plane.GetRotation());
-        XMVECTOR forwardVec = XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat);
-        XMVECTOR backwardVec = XMVectorNegate(forwardVec);
-        XMFLOAT3 backwardDir;
-        XMStoreFloat3(&backwardDir, backwardVec);
-
-        for (int i = 0; i < 3; i++)
-        {
-            SpawnFlameParticles(currentEnginePos[i], planeVel, backwardDir);
-            SpawnSmokeParticles(currentEnginePos[i], planeVel, backwardDir);
-        }
-
-        // ★両翼の蒸気トレイルを追加
+        // 両翼の位置
+        XMFLOAT3 currentWingPos[2];
         for (int i = 0; i < 2; i++)
         {
             XMVECTOR localOffset = XMVectorSet(
                 wingVaporOffsets[i].x, wingVaporOffsets[i].y, wingVaporOffsets[i].z, 0.0f);
             XMVECTOR worldOffset = XMVector3Rotate(localOffset, plane.GetRotation());
-            XMVECTOR wingPosV = planePosV + worldOffset;
-
-            XMFLOAT3 wingPos;
-            XMStoreFloat3(&wingPos, wingPosV);
-
-            SpawnWingVapor(wingPos, planeVel, backwardDir);
+            XMStoreFloat3(&currentWingPos[i], planePosV + worldOffset);
         }
+
+        // 初回は前フレーム位置が無いので、今の位置で埋めて補間を無効化する
+        if (firstEngineUpdate)
+        {
+            for (int i = 0; i < 3; i++) prevEnginePos[i] = currentEnginePos[i];
+            for (int i = 0; i < 2; i++) prevWingPos[i] = currentWingPos[i];
+            firstEngineUpdate = false;
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            SpawnFlameParticles(prevEnginePos[i], currentEnginePos[i], planeVel, backwardDir);
+            SpawnSmokeParticles(prevEnginePos[i], currentEnginePos[i], planeVel, backwardDir);
+        }
+        for (int i = 0; i < 2; i++)
+        {
+            SpawnWingVapor(prevWingPos[i], currentWingPos[i], planeVel, backwardDir);
+        }
+
+        for (int i = 0; i < 3; i++) prevEnginePos[i] = currentEnginePos[i];
+        for (int i = 0; i < 2; i++) prevWingPos[i] = currentWingPos[i];
+    }
+    else
+    {
+        // ★ブーストを切って移動したあと再開したときに、
+        //   離れた2点を結んで長い線が出てしまわないようリセットする
+        firstEngineUpdate = true;
     }
 
     for (auto& e : enemies)

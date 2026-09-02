@@ -99,14 +99,27 @@ private:
     std::vector<SmokeParticle> smokeParticles;
 
    
+    // 前フレームのノズル位置。生成をこの点と現在位置の間に散らすことで、
+    // 高速移動時に粒が数珠つなぎになるのを防ぐ。
     XMFLOAT3 prevEnginePos[3] = {};
+    XMFLOAT3 prevWingPos[2] = {};
     bool firstEngineUpdate = true;
-    void SpawnSmokeParticles(const XMFLOAT3& enginePos, const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);
+
+    // ---- 噴射エフェクトの調整 ----
+    static constexpr int   flameSpawnCount = 12;  // 1エンジン・1フレームあたりの炎の数
+    static constexpr float flameSize = 1.6f;      // 機体全長5.40に対する炎の大きさ
+    static constexpr int   smokeSpawnCount = 3;
+    static constexpr int   vaporSpawnCount = 2;
+
+    void SpawnSmokeParticles(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
+                             const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);
     void UpdateSmokeParticles(float dt);
-    void SpawnFlameParticles(const XMFLOAT3& enginePos, const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);
+    void SpawnFlameParticles(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
+                             const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);
     void UpdateFlameParticles(float dt);
     bool CheckClearCondition() const;
-    void SpawnWingVapor(const XMFLOAT3& wingPos, const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);
+    void SpawnWingVapor(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
+                        const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);
     static const XMFLOAT3 engineOffsets[3];
     static const XMFLOAT3 gunOffsets[2];
     static const XMFLOAT3 wingVaporOffsets[2];

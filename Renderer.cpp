@@ -5,6 +5,7 @@
 
 Renderer::Renderer()
 {
+
 }
 
 Renderer::~Renderer()

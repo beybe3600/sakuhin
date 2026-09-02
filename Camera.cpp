@@ -18,7 +18,7 @@ void Camera::FollowTarget(const XMFLOAT3& targetPos, XMVECTOR targetRotation, fl
 
     float actualDistance = distance + currentBoostOffset; 
 
-    XMVECTOR offsetLocal = XMVectorSet(0.0f, 2.0f, -actualDistance, 0.0f);
+    XMVECTOR offsetLocal = XMVectorSet(0.0f, heightOffset, -actualDistance, 0.0f);
     XMVECTOR offset = XMVector3Rotate(offsetLocal, targetRotation);
     XMVECTOR desiredPos = tpos + offset;
 
@@ -30,8 +30,62 @@ void Camera::FollowTarget(const XMFLOAT3& targetPos, XMVECTOR targetRotation, fl
     }
 
     XMVECTOR currentPos = XMLoadFloat3(&position);
+    XMVECTOR err = desiredPos - currentPos;
+
+    // ★誤差を「機体→カメラの軸に沿う成分」と「それに垂直な成分」に分解する。
+    //   前者は速度による前後の遅れ、後者は旋回で真後ろへ回り込もうとする動き。
+    //   両者を分けないと、前後の遅れがデッドゾーンの枠を使い切ってしまい、
+    //   直進しているだけで常にデッドゾーンの外側になってしまう。
+    XMVECTOR camDir = currentPos - tpos;
+    float camLen = XMVectorGetX(XMVector3Length(camDir));
+
+    XMVECTOR moveVec;
     float posT = 1.0f - expf(-positionSmoothSpeed * dt);
-    XMVECTOR newPos = XMVectorLerp(currentPos, desiredPos, posT);
+
+    if (camLen > 0.001f)
+    {
+        camDir = XMVector3Normalize(camDir);
+
+        float axial = XMVectorGetX(XMVector3Dot(err, camDir));
+        XMVECTOR axialVec = camDir * axial;   // 距離方向のズレ
+        XMVECTOR lateralVec = err - axialVec; // 横方向のズレ
+        float lateralLen = XMVectorGetX(XMVector3Length(lateralVec));
+
+        // 距離方向は常に追従する（ブースト時の引きはここで維持される）
+        moveVec = axialVec * posT;
+
+        if (lateralLen > followDeadzone)
+        {
+            // デッドゾーンを超えた分だけ、ゆっくり回り込む
+            XMVECTOR excess = XMVector3Normalize(lateralVec) * (lateralLen - followDeadzone);
+            moveVec += excess * (1.0f - expf(-lateralFollowSpeed * dt));
+        }
+        else
+        {
+            // 範囲内はほぼ動かない（idleFollowSpeed = 0.0f なら完全に静止）
+            moveVec += lateralVec * (1.0f - expf(-idleFollowSpeed * dt));
+        }
+    }
+    else
+    {
+        moveVec = err * posT;
+    }
+
+    XMVECTOR newPos = currentPos + moveVec;
+
+    // ★追従が緩いぶん、高速移動中に置いていかれたり、
+    //   急旋回で機体の目の前に来たりするのを防ぐ。
+    //   初回スナップ時は d == baseDist になるので何も起きず、繋ぎは保たれる。
+    float baseDist = sqrtf(heightOffset * heightOffset + actualDistance * actualDistance);
+    XMVECTOR toCam = newPos - tpos;
+    float camDist = XMVectorGetX(XMVector3Length(toCam));
+    if (camDist > 0.001f)
+    {
+        float clamped = (std::max)(baseDist * minDistanceRatio,
+                        (std::min)(baseDist * maxDistanceRatio, camDist));
+        newPos = tpos + XMVector3Normalize(toCam) * clamped;
+    }
+
     XMStoreFloat3(&position, newPos);
 
     float rotT = 1.0f - expf(-rotationSmoothSpeed * dt);
@@ -54,7 +108,7 @@ void Camera::SetPose(const XMFLOAT3& eye, const XMFLOAT3& lookAt, const XMFLOAT3
 XMFLOAT3 Camera::ComputeFollowEye(const XMFLOAT3& targetPos, XMVECTOR targetRotation) const
 {
     // FollowTargetのdesiredPosと同じ式。ブースト分は含めない（開始時は必ず0のため）
-    XMVECTOR offsetLocal = XMVectorSet(0.0f, 2.0f, -distance, 0.0f);
+    XMVECTOR offsetLocal = XMVectorSet(0.0f, heightOffset, -distance, 0.0f);
     XMVECTOR offset = XMVector3Rotate(offsetLocal, targetRotation);
     XMVECTOR eye = XMLoadFloat3(&targetPos) + offset;
 
@@ -66,5 +120,5 @@ XMFLOAT3 Camera::ComputeFollowEye(const XMFLOAT3& targetPos, XMVECTOR targetRota
 void Camera::Zoom(float delta)
 {
     distance -= delta;
-    distance = (std::max)(2.0f, (std::min)(20.0f, distance));
+    distance = (std::max)(6.0f, (std::min)(40.0f, distance));
 }

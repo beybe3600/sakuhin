@@ -7,14 +7,28 @@ class Camera
 public:
     XMFLOAT3 position;
     XMMATRIX viewMatrix;
-    float distance = 9.0f;              // 手動ズーム(Zoom())で操作する基準距離
-    float boostExtraDistance = 7.0f;     // ブースト中に追加で離れる距離
+    float distance = 16.0f;              // 手動ズーム(Zoom())で操作する基準距離
+    float heightOffset = 3.0f;           // 機体より上にとる高さ。
+                                         // FollowTargetとComputeFollowEyeの両方がこれを使う。
+                                         // 片方だけ変えるとタイトルからの繋ぎが壊れるため変数化している。
+    float boostExtraDistance = 8.0f;     // ブースト中に追加で離れる距離
     float boostSmoothSpeed = 8.0f;       // 距離変化の滑らかさ
 
 
-    // カメラ自身の追従の遅れ具合（小さいほど遅れが大きく、動いている感が強い）
-    float positionSmoothSpeed = 4.0f;
-    float rotationSmoothSpeed = 3.0f;
+    // 距離方向（前後）の追従。速度vで移動すると v ÷ この値 ぶん余分に遅れるので、
+    // 加速するほど自然に離れる。ブースト時の引きはここで決まる。
+    float positionSmoothSpeed = 1.5f;
+    float rotationSmoothSpeed = 1.2f;
+
+    // 横方向（旋回で機体の真後ろへ回り込もうとする動き）だけに効く設定。
+    // デッドゾーンは狭くし、回り込みの遅さで「置いていかれる感」を出している。
+    float followDeadzone = 2.5f;        // これを超えた分だけ回り込む（距離16で角度約9度）
+    float lateralFollowSpeed = 0.7f;    // 回り込みの速さ。小さいほど置いていかれる
+    float idleFollowSpeed = 0.0f;       // デッドゾーン内での追従。0.0fで完全に静止
+
+    // 遅れが大きいぶん、離れすぎ・近づきすぎを抑える倍率
+    float minDistanceRatio = 0.6f;
+    float maxDistanceRatio = 1.6f;
 
     void FollowTarget(const XMFLOAT3& targetPos, XMVECTOR targetRotation, float dt, bool isBoosting);
     void Zoom(float delta);
