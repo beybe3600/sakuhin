@@ -8,6 +8,7 @@
 #include "Particle.h"
 #include "Model.h"
 #include "Enemy.h"
+#include "ExhaustCone.h"
 
 class GameScene : public Scene
 {
@@ -20,6 +21,8 @@ public:
     void OnMouseMove(int x, int y) override;
     void OnMouseWheel(int delta) override;
     void DrawDebugUI(); 
+    void DrawCameraDebugUI();
+    void DrawExhaustDebugUI();
 private:
     // ===== ゲーム進行フェーズ =====
     // タイトルとゲームを1つのシーンで扱うことで、世界を作り直さずに
@@ -95,7 +98,7 @@ private:
 
     std::vector<Renderer::Vertex> modelVerts;
     std::vector<uint32_t> modelIdx;
-    std::vector<FlameParticle> flameParticles;
+    ExhaustCone exhaust;   // 噴射炎。円錐メッシュ1つをスケールで伸縮させる
     std::vector<SmokeParticle> smokeParticles;
 
    
@@ -106,17 +109,12 @@ private:
     bool firstEngineUpdate = true;
 
     // ---- 噴射エフェクトの調整 ----
-    static constexpr int   flameSpawnCount = 12;  // 1エンジン・1フレームあたりの炎の数
-    static constexpr float flameSize = 1.6f;      // 機体全長5.40に対する炎の大きさ
     static constexpr int   smokeSpawnCount = 3;
     static constexpr int   vaporSpawnCount = 2;
 
     void SpawnSmokeParticles(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
                              const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);
     void UpdateSmokeParticles(float dt);
-    void SpawnFlameParticles(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
-                             const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);
-    void UpdateFlameParticles(float dt);
     bool CheckClearCondition() const;
     void SpawnWingVapor(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
                         const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);

@@ -30,61 +30,52 @@ void Camera::FollowTarget(const XMFLOAT3& targetPos, XMVECTOR targetRotation, fl
     }
 
     XMVECTOR currentPos = XMLoadFloat3(&position);
-    XMVECTOR err = desiredPos - currentPos;
 
-    // ★誤差を「機体→カメラの軸に沿う成分」と「それに垂直な成分」に分解する。
-    //   前者は速度による前後の遅れ、後者は旋回で真後ろへ回り込もうとする動き。
-    //   両者を分けないと、前後の遅れがデッドゾーンの枠を使い切ってしまい、
-    //   直進しているだけで常にデッドゾーンの外側になってしまう。
-    XMVECTOR camDir = currentPos - tpos;
-    float camLen = XMVectorGetX(XMVector3Length(camDir));
+    // ★「距離」と「方向」を別々に扱う。
+    //   誤差ベクトルを軸に投影して距離差とみなすのは誤りで、
+    //   角度がついている間ずっと負の値になり、カメラを機体へ引き寄せてしまう。
+    //   （dot(desiredPos - currentPos, camDir) = D(cosθ - 1) ≦ 0）
+    XMVECTOR toCam = currentPos - tpos;
+    float currentDist = XMVectorGetX(XMVector3Length(toCam));
 
-    XMVECTOR moveVec;
-    float posT = 1.0f - expf(-positionSmoothSpeed * dt);
+    XMVECTOR desiredDir = XMVector3Normalize(offset);
+    float desiredDist = XMVectorGetX(XMVector3Length(offset));
 
-    if (camLen > 0.001f)
+    XMVECTOR currentDir = (currentDist > 0.001f)
+                        ? XMVector3Normalize(toCam)
+                        : desiredDir;
+
+    // --- 距離：常に追従する ---
+    // 機体が前進して開いた分がここに現れるので、ブースト時の引きは維持される。
+    float distT = 1.0f - expf(-positionSmoothSpeed * dt);
+    float newDist = currentDist + (desiredDist - currentDist) * distT;
+    newDist = (std::max)(desiredDist * minDistanceRatio,
+              (std::min)(desiredDist * maxDistanceRatio, newDist));
+
+    // --- 方向：デッドゾーンを超えた角度ぶんだけ回り込む ---
+    float cosA = XMVectorGetX(XMVector3Dot(currentDir, desiredDir));
+    cosA = (std::max)(-1.0f, (std::min)(1.0f, cosA));
+    float angle = acosf(cosA);
+    debugFollowAngle = angle;
+
+    float rotateBy = (angle > followDeadzoneAngle)
+        ? (angle - followDeadzoneAngle) * (1.0f - expf(-lateralFollowSpeed * dt))
+        : angle * (1.0f - expf(-idleFollowSpeed * dt));
+
+    // ★真後ろから離れてよい角度の上限。真上や前方への回り込みを構造的に防ぐ
+    float over = angle - rotateBy - maxFollowAngle;
+    if (over > 0.0f) rotateBy += over;
+
+    XMVECTOR newDir = currentDir;
+    if (angle > 1e-5f && rotateBy > 1e-5f)
     {
-        camDir = XMVector3Normalize(camDir);
-
-        float axial = XMVectorGetX(XMVector3Dot(err, camDir));
-        XMVECTOR axialVec = camDir * axial;   // 距離方向のズレ
-        XMVECTOR lateralVec = err - axialVec; // 横方向のズレ
-        float lateralLen = XMVectorGetX(XMVector3Length(lateralVec));
-
-        // 距離方向は常に追従する（ブースト時の引きはここで維持される）
-        moveVec = axialVec * posT;
-
-        if (lateralLen > followDeadzone)
-        {
-            // デッドゾーンを超えた分だけ、ゆっくり回り込む
-            XMVECTOR excess = XMVector3Normalize(lateralVec) * (lateralLen - followDeadzone);
-            moveVec += excess * (1.0f - expf(-lateralFollowSpeed * dt));
-        }
-        else
-        {
-            // 範囲内はほぼ動かない（idleFollowSpeed = 0.0f なら完全に静止）
-            moveVec += lateralVec * (1.0f - expf(-idleFollowSpeed * dt));
-        }
-    }
-    else
-    {
-        moveVec = err * posT;
+        // Weaponのホーミングと同じ手法。回転軸の符号を間違える余地がない
+        float t = (std::min)(1.0f, rotateBy / angle);
+        newDir = XMVector3Normalize(XMVectorLerp(currentDir, desiredDir, t));
     }
 
-    XMVECTOR newPos = currentPos + moveVec;
-
-    // ★追従が緩いぶん、高速移動中に置いていかれたり、
-    //   急旋回で機体の目の前に来たりするのを防ぐ。
-    //   初回スナップ時は d == baseDist になるので何も起きず、繋ぎは保たれる。
-    float baseDist = sqrtf(heightOffset * heightOffset + actualDistance * actualDistance);
-    XMVECTOR toCam = newPos - tpos;
-    float camDist = XMVectorGetX(XMVector3Length(toCam));
-    if (camDist > 0.001f)
-    {
-        float clamped = (std::max)(baseDist * minDistanceRatio,
-                        (std::min)(baseDist * maxDistanceRatio, camDist));
-        newPos = tpos + XMVector3Normalize(toCam) * clamped;
-    }
+    XMVECTOR newPos = tpos + newDir * newDist;
+    debugCamDistance = newDist;
 
     XMStoreFloat3(&position, newPos);
 

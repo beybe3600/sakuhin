@@ -1,0 +1,112 @@
+﻿#include "ExhaustCone.h"
+#include <vector>
+#include <cmath>
+
+ExhaustCone::~ExhaustCone()
+{
+    if (vertexBuffer) vertexBuffer->Release();
+    if (indexBuffer)  indexBuffer->Release();
+}
+
+bool ExhaustCone::Create(Renderer& renderer)
+{
+    // --- 円錐メッシュを生成する ---
+    // 半径1・長さ1で作り、実寸はworld行列のスケールで決める。
+    // ノズル側の円がz=0、先端がz=-1。機体の回転を掛ければ後方へ伸びる。
+    //
+    // 頂点は共有せず、三角形ごとに3頂点を持たせる。
+    // 先端のUVを三角形ごとに変えたいので、共有すると円周方向のUVが破綻するため。
+    const int segments = 12;
+
+    std::vector<Renderer::ModelVertex> verts;
+    std::vector<uint32_t> idx;
+    verts.reserve(segments * 3);
+    idx.reserve(segments * 3);
+
+    for (int i = 0; i < segments; i++)
+    {
+        float a0 = (XM_2PI / segments) * i;
+        float a1 = (XM_2PI / segments) * (i + 1);
+        float v0 = (float)i / (float)segments;
+        float v1 = (float)(i + 1) / (float)segments;
+
+        // uv.x が長さ方向(0=ノズル, 1=先端)、uv.y が円周方向
+        Renderer::ModelVertex ring0{ { cosf(a0), sinf(a0), 0.0f }, { 0.0f, v0 } };
+        Renderer::ModelVertex ring1{ { cosf(a1), sinf(a1), 0.0f }, { 0.0f, v1 } };
+        Renderer::ModelVertex apex{ { 0.0f, 0.0f, -1.0f }, { 1.0f, (v0 + v1) * 0.5f } };
+
+        uint32_t base = (uint32_t)verts.size();
+        verts.push_back(ring0);
+        verts.push_back(ring1);
+        verts.push_back(apex);
+
+        idx.push_back(base + 0);
+        idx.push_back(base + 1);
+        idx.push_back(base + 2);
+    }
+
+    indexCount = (UINT)idx.size();
+
+    D3D11_BUFFER_DESC vbd{};
+    vbd.Usage = D3D11_USAGE_DEFAULT;
+    vbd.ByteWidth = (UINT)(sizeof(Renderer::ModelVertex) * verts.size());
+    vbd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+    D3D11_SUBRESOURCE_DATA vinit{ verts.data() };
+    if (FAILED(renderer.device->CreateBuffer(&vbd, &vinit, &vertexBuffer)))
+        return false;
+
+    D3D11_BUFFER_DESC ibd{};
+    ibd.Usage = D3D11_USAGE_DEFAULT;
+    ibd.ByteWidth = (UINT)(sizeof(uint32_t) * idx.size());
+    ibd.BindFlags = D3D11_BIND_INDEX_BUFFER;
+    D3D11_SUBRESOURCE_DATA iinit{ idx.data() };
+    if (FAILED(renderer.device->CreateBuffer(&ibd, &iinit, &indexBuffer)))
+        return false;
+
+    currentLength = idleLength;
+    return true;
+}
+
+void ExhaustCone::Update(float dt, float throttle)
+{
+    elapsed += dt;
+
+    if (throttle < 0.0f) throttle = 0.0f;
+    if (throttle > 1.0f) throttle = 1.0f;
+
+    // 長さはプロジェクト共通のフレームレート非依存な指数補間で寄せる
+    float targetLength = idleLength + (boostLength - idleLength) * throttle;
+    currentLength += (targetLength - currentLength) * (1.0f - expf(-lengthSmooth * dt));
+}
+
+void ExhaustCone::Draw(Renderer& renderer,
+                       const XMFLOAT3* nozzles, int nozzleCount,
+                       XMVECTOR planeRotation,
+                       const XMMATRIX& view, const XMMATRIX& proj)
+{
+    if (!vertexBuffer || !indexBuffer || nozzleCount <= 0) return;
+
+    XMMATRIX rot = XMMatrixRotationQuaternion(planeRotation);
+
+    for (int i = 0; i < nozzleCount; i++)
+    {
+        // ノズルごとに位相をずらし、3基が揃って点滅しないようにする
+        float phase = (float)i * 2.1f;
+        float flicker = 1.0f
+            + sinf(elapsed * flickerSpeed + phase) * flickerAmount
+            + sinf(elapsed * (flickerSpeed * 1.8f) + phase * 2.0f) * (flickerAmount * 0.5f);
+
+        MatrixBuffer mb;
+        mb.world = XMMatrixTranspose(
+            XMMatrixScaling(radius, radius, currentLength * flicker) * rot *
+            XMMatrixTranslation(nozzles[i].x, nozzles[i].y, nozzles[i].z));
+        mb.view = XMMatrixTranspose(view);
+        mb.proj = XMMatrixTranspose(proj);
+        renderer.SetMatrix(mb);
+
+        // テクスチャは使わず、シェーダーの色だけで塗る
+        renderer.DrawTintedMesh(vertexBuffer, indexBuffer, indexCount,
+                                nullptr, nullptr,
+                                colorNear, colorFar, intensity);
+    }
+}

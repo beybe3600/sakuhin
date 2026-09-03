@@ -23,7 +23,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow)
         return -1;
 
     renderer.LoadSkyTextures(L"Assets/Skybox/sky.png", L"Assets/Skybox/sea.png");
-    renderer.LoadFlameTexture(L"Assets/Effects/flame.png");
 
     // ★ここにImGui初期化を追加(Renderer初期化の後、メインループの前)
     IMGUI_CHECKVERSION();

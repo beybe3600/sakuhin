@@ -85,6 +85,15 @@ private:
     float boostMultiplier = 4.5f;
     float turnSmoothSpeed = 3.5f;
 
+    // 視点移動の制限
+    float maxTurnRate = 1.6f;    // 旋回速度の上限(rad/s) ≒ 92度/秒
+    float maxLookAhead = 0.6f;   // 入力を溜め込める上限(rad) ≒ 34度
+
+    // 実際に機体へ適用されている角度。yaw/pitchはマウスが積み上げた目標値で、
+    // こちらが上限をかけながらそこへ追いついていく。
+    float appliedYaw = 0.0f;
+    float appliedPitch = 0.0f;
+
     // タイトル用の自動操縦パラメータ
     float autoPilotSpeed = 8.0f;     // タイトル中の飛行速度
     float autoPilotYawRate = 0.35f;  // 旋回の角速度(rad/s)

@@ -49,6 +49,9 @@ Renderer::~Renderer()
     if (smokePixelShader)  smokePixelShader->Release();
     if (smokeCB)            smokeCB->Release();
 
+    if (exhaustPixelShader) exhaustPixelShader->Release();
+    if (exhaustCB)          exhaustCB->Release();
+
     // ステート類
     if (blendStateAdditive)  blendStateAdditive->Release();
     if (blendState)          blendState->Release();
@@ -61,11 +64,6 @@ Renderer::~Renderer()
     if (bulletVertexBuffer)  bulletVertexBuffer->Release();
     if (bulletIndexBuffer)   bulletIndexBuffer->Release();
 
-    // 炎メッシュ
-    if (flameTexture)        flameTexture->Release();
-    if (flameSampler)        flameSampler->Release();
-    if (flameVertexBuffer)   flameVertexBuffer->Release();
-    if (flameIndexBuffer)    flameIndexBuffer->Release();
 
     if (speedLineCB)            speedLineCB->Release();
     if (speedLinePixelShader)   speedLinePixelShader->Release();
@@ -82,10 +80,6 @@ Renderer::~Renderer()
     if (blurVertexShader)       blurVertexShader->Release();
 
     if (depthStateNoWrite) depthStateNoWrite->Release();
-
-    // エンジン光
-    if (glowVertexBuffer)    glowVertexBuffer->Release();
-    if (glowIndexBuffer)     glowIndexBuffer->Release();
 
     // RTV/DSV
     if (dsv)                 dsv->Release();
@@ -126,11 +120,9 @@ bool Renderer::Init(HWND hwnd, int width, int height)
     CreateSkyPlanes();
     CreateGrid();
     CreateBulletMesh();
-    CreateFlameMesh();
-    CreateEngineGlowMesh();
-    CreateEngineGlowMesh();
     CreateSmokeMesh();
     LoadSmokeShader();
+    LoadExhaustShader();
     SetViewport();
     return true;
 }
@@ -189,149 +181,6 @@ void Renderer::CreateBulletMesh()
     ibd.BindFlags = D3D11_BIND_INDEX_BUFFER;
     D3D11_SUBRESOURCE_DATA iinit{ idx };
     device->CreateBuffer(&ibd, &iinit, &bulletIndexBuffer);
-}
-
-void Renderer::CreateFlameMesh()
-{
-    const float w = 0.4f;
-    const float h = 0.5f;
-
-    const float uMin = 0.0f;
-    const float uMax = 0.55f;
-
-    ModelVertex verts[] =
-    {
-        { {-w, -h, 0.0f}, {uMax, 0.0f} },
-        { { w, -h, 0.0f}, {uMax, 1.0f} },
-        { { w,  0.0f, 0.0f}, {uMin, 1.0f} },
-        { {-w,  0.0f, 0.0f}, {uMin, 0.0f} },
-    };
-    uint32_t idx[] = { 0,1,2, 0,2,3 };
-
-    flameIndexCount = _countof(idx);
-
-    D3D11_BUFFER_DESC vbd{};
-    vbd.Usage = D3D11_USAGE_DEFAULT;
-    vbd.ByteWidth = sizeof(verts);
-    vbd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-    D3D11_SUBRESOURCE_DATA vinit{ verts };
-    device->CreateBuffer(&vbd, &vinit, &flameVertexBuffer);
-
-    D3D11_BUFFER_DESC ibd{};
-    ibd.Usage = D3D11_USAGE_DEFAULT;
-    ibd.ByteWidth = sizeof(idx);
-    ibd.BindFlags = D3D11_BIND_INDEX_BUFFER;
-    D3D11_SUBRESOURCE_DATA iinit{ idx };
-    device->CreateBuffer(&ibd, &iinit, &flameIndexBuffer);
-}
-
-void Renderer::DrawFlame()
-{
-    // 炎メッシュ単体描画（通常はアルファブレンド）
-    context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
-
-    context->VSSetShader(modelVertexShader, nullptr, 0);
-    context->PSSetShader(modelPixelShader, nullptr, 0);
-    context->IASetInputLayout(modelInputLayout);
-
-    context->PSSetShaderResources(0, 1, &flameTexture);
-    context->PSSetSamplers(0, 1, &flameSampler);
-
-    UINT stride = sizeof(ModelVertex);
-    UINT offset = 0;
-    context->IASetVertexBuffers(0, 1, &flameVertexBuffer, &stride, &offset);
-    context->IASetIndexBuffer(flameIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
-    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    context->DrawIndexed(flameIndexCount, 0, 0);
-
-    // ブレンドステートを通常に戻す
-    context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
-}
-
-bool Renderer::LoadFlameTexture(const wchar_t* path)
-{
-    HRESULT hr = DirectX::CreateWICTextureFromFile(device, context, path, nullptr, &flameTexture);
-    if (FAILED(hr))
-    {
-        OutputDebugStringA("炎テクスチャ読み込み失敗\n");
-        return false;
-    }
-
-    D3D11_SAMPLER_DESC sd{};
-    sd.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
-    sd.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
-    sd.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
-    sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
-    sd.ComparisonFunc = D3D11_COMPARISON_NEVER;
-    sd.MaxLOD = 0.0f;
-    sd.MinLOD = 0.0f;
-
-    hr = device->CreateSamplerState(&sd, &flameSampler);
-    return SUCCEEDED(hr);
-}
-
-void Renderer::CreateEngineGlowMesh()
-{
-    const int   segments = 8;
-    const float radius = 0.35f;
-
-    XMFLOAT3 centerColor = { 0.0f, 0.0f, 0.0f };
-    XMFLOAT3 edgeColor = { 0.02f, 0.01f, 0.0f };
-
-    std::vector<Vertex>   verts;
-    std::vector<uint32_t> idx;
-
-    verts.push_back({ {0.0f, 0.0f, 0.0f}, centerColor, {0.0f, 0.0f} });
-
-    for (int i = 0; i < segments; i++)
-    {
-        float angle = (XM_2PI / segments) * i;
-        float x = cosf(angle) * radius;
-        float y = sinf(angle) * radius;
-        verts.push_back({ {x, y, 0.0f}, edgeColor, {0.0f, 0.0f} });
-    }
-    for (int i = 0; i < segments; i++)
-    {
-        idx.push_back(0);
-        idx.push_back(1 + i);
-        idx.push_back(1 + (i + 1) % segments);
-    }
-
-    glowIndexCount = (UINT)idx.size();
-
-    D3D11_BUFFER_DESC vbd{};
-    vbd.Usage = D3D11_USAGE_DEFAULT;
-    vbd.ByteWidth = (UINT)(sizeof(Vertex) * verts.size());
-    vbd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-    D3D11_SUBRESOURCE_DATA vinit{ verts.data() };
-    device->CreateBuffer(&vbd, &vinit, &glowVertexBuffer);
-
-    D3D11_BUFFER_DESC ibd{};
-    ibd.Usage = D3D11_USAGE_DEFAULT;
-    ibd.ByteWidth = (UINT)(sizeof(uint32_t) * idx.size());
-    ibd.BindFlags = D3D11_BIND_INDEX_BUFFER;
-    D3D11_SUBRESOURCE_DATA iinit{ idx.data() };
-    device->CreateBuffer(&ibd, &iinit, &glowIndexBuffer);
-}
-
-void Renderer::DrawEngineGlow()
-{
-    // エンジン光は加算合成
-    context->OMSetBlendState(blendStateAdditive, nullptr, 0xFFFFFFFF);
-
-    context->VSSetShader(vertexShader, nullptr, 0);
-    context->PSSetShader(pixelShader, nullptr, 0);
-    context->IASetInputLayout(inputLayout);
-
-    UINT stride = sizeof(Vertex);
-    UINT offset = 0;
-    context->IASetVertexBuffers(0, 1, &glowVertexBuffer, &stride, &offset);
-    context->IASetIndexBuffer(glowIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
-    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    context->DrawIndexed(glowIndexCount, 0, 0);
-
-    // ブレンドステートを通常に戻す
-    context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
 }
 
 void Renderer::DrawBullet()
@@ -1025,6 +874,73 @@ void Renderer::DrawTexturedMesh(
     context->DrawIndexed(indexCount, 0, 0);
 }
 
+void Renderer::LoadExhaustShader()
+{
+    std::vector<char> psData = LoadFile("ExhaustPS.cso");
+
+    HRESULT hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &exhaustPixelShader);
+    if (FAILED(hr)) OutputDebugStringA("Exhaust PS 作成失敗\n");
+
+    D3D11_BUFFER_DESC bd{};
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.ByteWidth = sizeof(ExhaustBuffer);
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    device->CreateBuffer(&bd, nullptr, &exhaustCB);
+}
+
+void Renderer::DrawTintedMesh(
+    ID3D11Buffer* vertexBuffer,
+    ID3D11Buffer* indexBuffer,
+    UINT indexCount,
+    ID3D11ShaderResourceView* texture,
+    ID3D11SamplerState* sampler,
+    const XMFLOAT3& colorNear,
+    const XMFLOAT3& colorFar,
+    float intensity)
+{
+    // 発光体なので加算合成。深度はテストするが書き込まない。
+    // 内側も見えるのでカリングを切る。
+    context->OMSetBlendState(blendStateAdditive, nullptr, 0xFFFFFFFF);
+    context->OMSetDepthStencilState(depthStateNoWrite, 1);
+    context->RSSetState(rasterStateNoCull);
+
+    context->VSSetShader(modelVertexShader, nullptr, 0);
+    context->PSSetShader(exhaustPixelShader, nullptr, 0);
+    context->IASetInputLayout(modelInputLayout);
+
+    ExhaustBuffer cb{};
+    cb.colorNearR = colorNear.x;
+    cb.colorNearG = colorNear.y;
+    cb.colorNearB = colorNear.z;
+    cb.intensity = intensity;
+    cb.colorFarR = colorFar.x;
+    cb.colorFarG = colorFar.y;
+    cb.colorFarB = colorFar.z;
+    cb.padding = 0.0f;
+
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    context->Map(exhaustCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+    memcpy(mapped.pData, &cb, sizeof(cb));
+    context->Unmap(exhaustCB, 0);
+    context->PSSetConstantBuffers(0, 1, &exhaustCB);
+
+    context->PSSetShaderResources(0, 1, &texture);
+    context->PSSetSamplers(0, 1, &sampler);
+
+    UINT stride = sizeof(ModelVertex);
+    UINT offset = 0;
+    context->IASetVertexBuffers(0, 1, &vertexBuffer, &stride, &offset);
+    context->IASetIndexBuffer(indexBuffer, DXGI_FORMAT_R32_UINT, 0);
+    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    context->DrawIndexed(indexCount, 0, 0);
+
+    // 状態を通常へ戻す
+    context->RSSetState(rasterState);
+    context->OMSetDepthStencilState(depthState, 1);
+    context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
+}
+
 void Renderer::CreateSmokeMesh()
 {
     const float s = 0.5f;
@@ -1194,68 +1110,6 @@ void Renderer::DrawSmokeParticles(
     }
     context->OMSetDepthStencilState(depthState, 1);
 }
-
-void Renderer::DrawFlameParticles(
-    const std::vector<FlameParticle>& particles,
-    const XMMATRIX& view,
-    const XMMATRIX& proj,
-    const XMVECTOR& shipForward)
-{
-    context->OMSetBlendState(blendStateAdditive, nullptr, 0xFFFFFFFF);
-    context->VSSetShader(modelVertexShader, nullptr, 0);
-    context->PSSetShader(modelPixelShader, nullptr, 0);
-    context->IASetInputLayout(modelInputLayout);
-    context->PSSetShaderResources(0, 1, &flameTexture);
-    context->PSSetSamplers(0, 1, &flameSampler);
-
-    XMMATRIX invView = XMMatrixInverse(nullptr, view);
-    XMVECTOR camPos = invView.r[3];
-    XMVECTOR camUp = invView.r[1];
-
-    // ★shipBackwardではなくshipForwardをそのまま基準にする
-    XMVECTOR shipForwardNorm = XMVector3Normalize(shipForward);
-
-    for (const auto& p : particles)
-    {
-        XMVECTOR particlePos = XMVectorSet(p.pos.x, p.pos.y, p.pos.z, 1.0f);
-        XMVECTOR forward = XMVector3Normalize(camPos - particlePos);
-
-        // ★shipForwardNormを使う
-        XMVECTOR projected = shipForwardNorm - XMVector3Dot(shipForwardNorm, forward) * forward;
-        float projLen = XMVectorGetX(XMVector3Length(projected));
-
-        XMVECTOR up = (projLen > 0.05f) ? XMVector3Normalize(projected) : camUp;
-
-        XMVECTOR right = XMVector3Normalize(XMVector3Cross(up, forward));
-        up = XMVector3Cross(forward, right);
-
-        XMMATRIX billboard = XMMATRIX(right, up, forward, XMVectorSet(0, 0, 0, 1));
-
-        float t = p.life / p.maxLife;
-        float size = p.size * (1.0f - (t - 0.5f) * (t - 0.5f) * 4.0f);
-
-        MatrixBuffer mb;
-        mb.world = XMMatrixTranspose(
-            XMMatrixScaling(size, size, size) *
-            billboard *
-            XMMatrixTranslation(p.pos.x, p.pos.y, p.pos.z)
-        );
-        mb.view = XMMatrixTranspose(view);
-        mb.proj = XMMatrixTranspose(proj);
-
-        SetMatrix(mb);
-
-        UINT stride = sizeof(ModelVertex);
-        UINT offset = 0;
-        context->IASetVertexBuffers(0, 1, &flameVertexBuffer, &stride, &offset);
-        context->IASetIndexBuffer(flameIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
-        context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        context->DrawIndexed(flameIndexCount, 0, 0);
-    }
-
-    context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
-}
-
 
 void Renderer::End()
 {

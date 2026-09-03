@@ -51,6 +51,13 @@ public:
         float colorR, colorG, colorB;
         float alpha;
     };
+    struct ExhaustBuffer
+    {
+        float colorNearR, colorNearG, colorNearB;
+        float intensity;
+        float colorFarR, colorFarG, colorFarB;
+        float padding;
+    };
     Renderer();
     ~Renderer();
 
@@ -70,12 +77,18 @@ public:
         float padding1;
         float padding2;
     };
-    void DrawFlameParticles(
-        const std::vector<FlameParticle>& particles,
-        const DirectX::XMMATRIX& view,
-        const DirectX::XMMATRIX& proj,
-        const DirectX::XMVECTOR& shipForward);
-
+    // DrawTexturedMeshの「色つき・加算合成」版。
+    // 炎専用ではないので、今後のエフェクトもRendererを太らせずに追加できる。
+    void LoadExhaustShader();
+    void DrawTintedMesh(
+        ID3D11Buffer* vertexBuffer,
+        ID3D11Buffer* indexBuffer,
+        UINT indexCount,
+        ID3D11ShaderResourceView* texture,
+        ID3D11SamplerState* sampler,
+        const DirectX::XMFLOAT3& colorNear,
+        const DirectX::XMFLOAT3& colorFar,
+        float intensity);
 
     void DrawTexturedMesh(
         ID3D11Buffer* vertexBuffer,
@@ -115,13 +128,8 @@ public:
         ID3D11ShaderResourceView** outSRV,
         ID3D11SamplerState** outSampler);
 
-    void CreateFlameMesh();
-    void DrawFlame();
-    bool LoadFlameTexture(const wchar_t* path); 
     void LoadSpeedLineShader();
     void DrawSpeedLines(float intensity, float time);
-    void CreateEngineGlowMesh();
-    void DrawEngineGlow();
     bool CreateSpeedLineRenderTarget();
     void LoadBlurShader();
     void LoadCloudShader();
@@ -223,23 +231,14 @@ public:
     ID3D11PixelShader* smokePixelShader = nullptr;
     ID3D11Buffer* smokeCB = nullptr;
 
-    //火柱
-    ID3D11Buffer* flameVertexBuffer = nullptr;
-    ID3D11Buffer* flameIndexBuffer = nullptr;
-    UINT flameIndexCount = 0;
-    ID3D11ShaderResourceView* flameTexture = nullptr;
-    ID3D11SamplerState* flameSampler = nullptr;
+    // エンジン噴射（ExhaustCone用のパイプライン）
+    ID3D11PixelShader* exhaustPixelShader = nullptr;
+    ID3D11Buffer* exhaustCB = nullptr;
 
     ID3D11PixelShader* cloudPixelShader = nullptr;
     ID3D11Buffer* cloudCB = nullptr;
 
-    // エンジン発光
-    ID3D11Buffer* glowVertexBuffer = nullptr;
-    ID3D11Buffer* glowIndexBuffer = nullptr;
-    UINT glowIndexCount = 0;
     ID3D11BlendState* blendStateAdditive = nullptr;
-
-    ID3D11Buffer* flameParticleBuffer = nullptr;
 
     ID3D11DepthStencilState* depthStateNoWrite = nullptr; // 半透明パーティクル用
 };

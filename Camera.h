@@ -21,14 +21,20 @@ public:
     float rotationSmoothSpeed = 1.2f;
 
     // 横方向（旋回で機体の真後ろへ回り込もうとする動き）だけに効く設定。
-    // デッドゾーンは狭くし、回り込みの遅さで「置いていかれる感」を出している。
-    float followDeadzone = 2.5f;        // これを超えた分だけ回り込む（距離16で角度約9度）
+    // デッドゾーンは角度で持つ。距離指定だと、ズームやブーストで距離が変わるたびに
+    // 見かけの広さが変わってしまうため。
+    float followDeadzoneAngle = 0.38f;  // これを超えた分だけ回り込む(rad) ≒ 22度
+    float maxFollowAngle = 0.80f;       // 真後ろから離れてよい上限(rad) ≒ 46度
     float lateralFollowSpeed = 0.7f;    // 回り込みの速さ。小さいほど置いていかれる
     float idleFollowSpeed = 0.0f;       // デッドゾーン内での追従。0.0fで完全に静止
 
     // 遅れが大きいぶん、離れすぎ・近づきすぎを抑える倍率
     float minDistanceRatio = 0.6f;
     float maxDistanceRatio = 1.6f;
+
+    // 調整UI表示用。FollowTargetが毎フレーム更新する読み取り専用の値
+    float debugCamDistance = 0.0f;    // 機体からカメラまでの実距離
+    float debugFollowAngle = 0.0f;    // 真後ろとの角度(rad)。followDeadzoneAngleと比較する
 
     void FollowTarget(const XMFLOAT3& targetPos, XMVECTOR targetRotation, float dt, bool isBoosting);
     void Zoom(float delta);

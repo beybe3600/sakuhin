@@ -21,7 +21,8 @@ void GameScene::Init()
 {
     firstPlaneUpdate = true;
     prevPlanePos = { 0.0f, 0.0f, 0.0f };
-    flameParticles.clear();
+    if (!exhaust.Create(renderer))
+        OutputDebugStringA("噴射炎メッシュの作成に失敗しました\n");
     smokeParticles.clear();
     enemies.clear();
 
@@ -78,35 +79,6 @@ void GameScene::Init()
     // ★空・海・炎テクスチャはWinMain側でRenderer初期化直後に1回だけ読み込むので、ここでは何もしない
 }
 
-void GameScene::SpawnFlameParticles(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
-                                    const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir)
-{
-    for (int i = 0; i < flameSpawnCount; i++)
-    {
-        FlameParticle p;
-
-        // ★前フレーム位置から今の位置までの間に散らす。
-        //   1点にまとめて出すと、高速移動時に粒が数珠つなぎになる。
-        float u = (flameSpawnCount > 1) ? (float)i / (float)(flameSpawnCount - 1) : 1.0f;
-        p.pos = {
-            fromPos.x + (toPos.x - fromPos.x) * u,
-            fromPos.y + (toPos.y - fromPos.y) * u,
-            fromPos.z + (toPos.z - fromPos.z) * u
-        };
-
-        const float exhaustSpeed = 3.0f;
-        p.vel = {
-            planeVelocity.x + backwardDir.x * exhaustSpeed + (rand() % 100 - 50) * 0.001f,
-            planeVelocity.y + backwardDir.y * exhaustSpeed + (rand() % 100 - 50) * 0.001f,
-            planeVelocity.z + backwardDir.z * exhaustSpeed + (rand() % 100 - 50) * 0.001f
-        };
-
-        p.life = p.maxLife = 0.3f;
-        p.size = flameSize;
-        flameParticles.push_back(p);
-    }
-}
-
 void GameScene::DrawDebugUI()
 {
     ImGui::Begin(u8"敵の動き調整");
@@ -130,6 +102,107 @@ void GameScene::DrawDebugUI()
         }
 
         ImGui::PopID();
+    }
+
+    ImGui::End();
+}
+
+void GameScene::DrawExhaustDebugUI()
+{
+    ImGui::Begin(u8"噴射炎");
+
+    // ここが 0.00 のままなら、描画以前にメッシュ生成が失敗している
+    ImGui::Text(u8"現在の長さ : %.2f", exhaust.GetCurrentLength());
+
+    ImGui::SeparatorText(u8"大きさ");
+    ImGui::DragFloat(u8"半径", &exhaust.radius, 0.01f, 0.0f, 3.0f);
+    ImGui::DragFloat(u8"通常時の長さ", &exhaust.idleLength, 0.1f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"ブースト時の長さ", &exhaust.boostLength, 0.1f, 0.0f, 40.0f);
+    ImGui::DragFloat(u8"伸縮の滑らかさ", &exhaust.lengthSmooth, 0.1f, 0.1f, 30.0f);
+
+    ImGui::SeparatorText(u8"見た目");
+    ImGui::DragFloat(u8"明るさ", &exhaust.intensity, 0.05f, 0.0f, 8.0f);
+    ImGui::DragFloat(u8"ちらつきの強さ", &exhaust.flickerAmount, 0.01f, 0.0f, 1.0f);
+    ImGui::DragFloat(u8"ちらつきの速さ", &exhaust.flickerSpeed, 0.5f, 0.0f, 120.0f);
+    ImGui::ColorEdit3(u8"ノズル側の色", &exhaust.colorNear.x);
+    ImGui::ColorEdit3(u8"先端側の色", &exhaust.colorFar.x);
+
+    if (ImGui::Button(u8"既定値に戻す"))
+    {
+        exhaust.radius = 0.45f;
+        exhaust.idleLength = 1.5f;
+        exhaust.boostLength = 5.5f;
+        exhaust.lengthSmooth = 8.0f;
+        exhaust.intensity = 1.0f;
+        exhaust.flickerAmount = 0.08f;
+        exhaust.flickerSpeed = 31.0f;
+        exhaust.colorNear = { 0.6f, 0.8f, 1.0f };
+        exhaust.colorFar = { 1.0f, 0.45f, 0.1f };
+    }
+
+    ImGui::End();
+}
+
+void GameScene::DrawCameraDebugUI()
+{
+    ImGui::Begin(u8"カメラ調整");
+
+    ImGui::SeparatorText(u8"距離");
+    ImGui::DragFloat(u8"平常時の距離", &camera.distance, 0.5f, 6.0f, 40.0f);
+    ImGui::DragFloat(u8"高さ", &camera.heightOffset, 0.1f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"ブースト時の追加距離", &camera.boostExtraDistance, 0.5f, 0.0f, 40.0f);
+    ImGui::DragFloat(u8"距離変化の滑らかさ", &camera.boostSmoothSpeed, 0.1f, 0.1f, 20.0f);
+
+    ImGui::SeparatorText(u8"追従");
+    ImGui::DragFloat(u8"前後の追従", &camera.positionSmoothSpeed, 0.05f, 0.1f, 10.0f);
+    ImGui::SetItemTooltip(u8"小さいほど遅れる。ブースト時の引きはここで決まる");
+    ImGui::DragFloat(u8"upの追従", &camera.rotationSmoothSpeed, 0.05f, 0.1f, 10.0f);
+
+    ImGui::SeparatorText(u8"横方向のデッドゾーン");
+    // 角度は度で見せる。内部はradなので入出力で変換する
+    float deadzoneDeg = XMConvertToDegrees(camera.followDeadzoneAngle);
+    if (ImGui::DragFloat(u8"デッドゾーン(度)", &deadzoneDeg, 0.5f, 0.0f, 80.0f))
+        camera.followDeadzoneAngle = XMConvertToRadians(deadzoneDeg);
+    ImGui::SetItemTooltip(u8"この角度までカメラは回り込まない");
+
+    float maxAngleDeg = XMConvertToDegrees(camera.maxFollowAngle);
+    if (ImGui::DragFloat(u8"上限角度(度)", &maxAngleDeg, 0.5f, 5.0f, 170.0f))
+        camera.maxFollowAngle = XMConvertToRadians(maxAngleDeg);
+    ImGui::SetItemTooltip(u8"真後ろからこれ以上は離れられない。真上への回り込みを防ぐ");
+
+    ImGui::DragFloat(u8"回り込みの速さ", &camera.lateralFollowSpeed, 0.05f, 0.0f, 10.0f);
+    ImGui::SetItemTooltip(u8"小さいほど置いていかれる");
+    ImGui::DragFloat(u8"範囲内の追従", &camera.idleFollowSpeed, 0.05f, 0.0f, 10.0f);
+    ImGui::SetItemTooltip(u8"0.0で完全に静止する");
+
+    ImGui::SeparatorText(u8"距離クランプ");
+    ImGui::DragFloat(u8"最小倍率", &camera.minDistanceRatio, 0.01f, 0.1f, 1.0f);
+    ImGui::DragFloat(u8"最大倍率", &camera.maxDistanceRatio, 0.01f, 1.0f, 4.0f);
+
+    ImGui::SeparatorText(u8"現在の状態");
+    ImGui::Text(u8"実距離         : %.1f", camera.debugCamDistance);
+    ImGui::Text(u8"真後ろとの角度 : %.1f度 / %.1f度",
+                XMConvertToDegrees(camera.debugFollowAngle),
+                XMConvertToDegrees(camera.followDeadzoneAngle));
+    if (camera.debugFollowAngle > camera.followDeadzoneAngle)
+        ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.2f, 1.0f), u8"→ 回り込み中");
+    else
+        ImGui::TextColored(ImVec4(0.5f, 1.0f, 0.5f, 1.0f), u8"→ デッドゾーン内（静止）");
+
+    if (ImGui::Button(u8"既定値に戻す"))
+    {
+        camera.distance = 16.0f;
+        camera.heightOffset = 3.0f;
+        camera.boostExtraDistance = 8.0f;
+        camera.boostSmoothSpeed = 8.0f;
+        camera.positionSmoothSpeed = 1.5f;
+        camera.rotationSmoothSpeed = 1.2f;
+        camera.followDeadzoneAngle = 0.38f;
+        camera.maxFollowAngle = 0.80f;
+        camera.lateralFollowSpeed = 0.7f;
+        camera.idleFollowSpeed = 0.0f;
+        camera.minDistanceRatio = 0.6f;
+        camera.maxDistanceRatio = 1.6f;
     }
 
     ImGui::End();
@@ -262,29 +335,6 @@ void GameScene::SpawnWingVapor(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
     }
 }
 
-void GameScene::UpdateFlameParticles(float dt)
-{
-    for (auto& p : flameParticles)
-    {
-        p.pos.x += p.vel.x * dt;
-        p.pos.y += p.vel.y * dt;
-        p.pos.z += p.vel.z * dt;
-
-        p.life -= dt;
-
-        float t = 1.0f - (p.life / p.maxLife);
-        p.color.x = 1.0f - t;
-        p.color.y = 0.8f - t;
-        p.color.z = 0.2f + t;
-    }
-
-    flameParticles.erase(
-        std::remove_if(flameParticles.begin(), flameParticles.end(),
-            [](const FlameParticle& p) { return p.life <= 0; }),
-        flameParticles.end()
-    );
-}
-
 bool GameScene::CheckClearCondition() const
 {
     for (const auto& e : enemies)
@@ -360,10 +410,12 @@ void GameScene::UpdateResult(float dt)
     for (auto& e : enemies)
         e.Update(dt);
 
-    // ★残った炎・煙も更新を回して自然に消えるようにする。
+    // ★残った煙は更新を回して自然に消えるようにする。
     //   止めると空中で固まったまま残り続ける。
-    UpdateFlameParticles(dt);
     UpdateSmokeParticles(dt);
+
+    // 決着後はスロットルを戻し、炎を通常サイズへ縮める
+    exhaust.Update(dt, 0.0f);
 
     // 決着時の半径・高さから、定常の周回軌道へ螺旋を描いて寄せる
     float t = resultTimer / resultBlendDuration;
@@ -469,6 +521,8 @@ void GameScene::UpdateTitle(float dt)
     // タイトル中にキー入力が効いてしまうのを防いでいる。
     plane.UpdateAutoPilot(dt);
 
+    exhaust.Update(dt, 0.0f);
+
     // フレーミングは移動後の位置で計算する
     UpdateTitleFraming(dt);
 
@@ -503,6 +557,8 @@ void GameScene::UpdateTransition(float dt)
     // カメラが定位置に着くのに合わせて自機を減速させる。
     // これをしないと、ゲーム開始の瞬間に飛行中の機体が急停止して見える。
     plane.UpdateAutoPilot(dt, 1.0f - ease);
+
+    exhaust.Update(dt, 0.0f);
 
     // 移動先はゲーム開始時の追従カメラ位置そのもの。
     // ここへ到達してからPlayingへ渡すので、切り替わってもカメラが飛ばない。
@@ -632,7 +688,6 @@ void GameScene::UpdatePlaying(float dt)
 
         for (int i = 0; i < 3; i++)
         {
-            SpawnFlameParticles(prevEnginePos[i], currentEnginePos[i], planeVel, backwardDir);
             SpawnSmokeParticles(prevEnginePos[i], currentEnginePos[i], planeVel, backwardDir);
         }
         for (int i = 0; i < 2; i++)
@@ -704,8 +759,10 @@ void GameScene::UpdatePlaying(float dt)
     prevPlanePos = planePos;
     firstPlaneUpdate = false;
 
-    UpdateFlameParticles(dt);
     UpdateSmokeParticles(dt);
+
+    // 炎はパーティクルではなく1つの円錐メッシュ。長さだけを更新する
+    exhaust.Update(dt, plane.IsBoosting() ? 1.0f : 0.0f);
 
     // シーンを切り替えず、同じ世界のままResultフェーズへ入る。
     // これで決着時の自機の位置をカメラがそのまま周回できる。
@@ -790,13 +847,21 @@ void GameScene::Render()
         enemyModel.Draw(renderer, emb);
     }
 
-    
-    renderer.DrawFlameParticles(
-        flameParticles,
-        camera.GetViewMatrix(),
-        XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f),
-        shipForward
-    );
+    // 噴射炎。3基のノズル位置を求めて、同じ円錐メッシュを3回描く
+    {
+        XMFLOAT3 nozzles[3];
+        for (int i = 0; i < 3; i++)
+        {
+            XMVECTOR localOffset = XMVectorSet(
+                engineOffsets[i].x, engineOffsets[i].y, engineOffsets[i].z, 0.0f);
+            XMVECTOR worldOffset = XMVector3Rotate(localOffset, plane.GetRotation());
+            XMStoreFloat3(&nozzles[i], XMLoadFloat3(&planePos) + worldOffset);
+        }
+
+        exhaust.Draw(renderer, nozzles, 3, plane.GetRotation(),
+                     camera.GetViewMatrix(),
+                     XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f));
+    }
 
     renderer.DrawSmokeParticles(
         smokeParticles,
@@ -804,34 +869,6 @@ void GameScene::Render()
         XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f)
     );
 
-    // isBoostingも決着時の値で固まるので、プレイ中に限定する
-    if (phase == Phase::Playing && plane.IsBoosting())
-    {
-        for (auto& offset : engineOffsets)
-        {
-            XMVECTOR localOffset = XMVectorSet(offset.x, offset.y, offset.z, 0.0f);
-            XMVECTOR worldOffset = XMVector3Rotate(localOffset, plane.GetRotation());
-            XMVECTOR enginePosV = XMLoadFloat3(&planePos) + worldOffset;
-
-            XMFLOAT3 enginePos;
-            XMStoreFloat3(&enginePos, enginePosV);
-
-            XMVECTOR camPos = XMLoadFloat3(&camera.position);
-            XMVECTOR forward = XMVector3Normalize(camPos - enginePosV);
-            XMVECTOR worldUp = XMVectorSet(0, 1, 0, 0);
-            XMVECTOR right = XMVector3Normalize(XMVector3Cross(worldUp, forward));
-            XMVECTOR up = XMVector3Cross(forward, right);
-
-            XMMATRIX billboardRot(right, up, forward, XMVectorSet(0, 0, 0, 1));
-
-            MatrixBuffer gm;
-            gm.world = XMMatrixTranspose(billboardRot * XMMatrixTranslation(enginePos.x, enginePos.y, enginePos.z));
-            gm.view = XMMatrixTranspose(camera.GetViewMatrix());
-            gm.proj = XMMatrixTranspose(XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f));
-            renderer.SetMatrix(gm);
-            renderer.DrawEngineGlow();
-        }
-    }
 
     for (const auto& bullet : weapon.GetBullets())
     {
@@ -864,6 +901,8 @@ void GameScene::Render()
 
     // ImGui UIを積む(実際の描画はここ)
     DrawDebugUI();
+    DrawCameraDebugUI();
+    DrawExhaustDebugUI();
 
     // 文字は3D世界の上に重ねる
     if (phase == Phase::Title || phase == Phase::Transition)

@@ -63,8 +63,20 @@ void Plane::UpdateOrientation(float dt)
 {
     float t = 1.0f - expf(-turnSmoothSpeed * dt);
 
+    // ★入力の溜め込みを制限する。
+    //   これが無いと、マウスを勢いよく振ったぶんが全部残り、
+    //   手を止めたあとも機体が延々と回り続けてしまう。
+    yaw   = (std::max)(appliedYaw   - maxLookAhead, (std::min)(appliedYaw   + maxLookAhead, yaw));
+    pitch = (std::max)(appliedPitch - maxLookAhead, (std::min)(appliedPitch + maxLookAhead, pitch));
+
+    // ★角速度に上限をかける。マウスを大きく振っても一定以上速く回らない。
+    //   感度を下げる方式と違い、小さな操作の精度は落ちない。
+    float maxStep = maxTurnRate * dt;
+    appliedYaw   += (std::max)(-maxStep, (std::min)(maxStep, yaw   - appliedYaw));
+    appliedPitch += (std::max)(-maxStep, (std::min)(maxStep, pitch - appliedPitch));
+
     // --- 操縦(yaw/pitch)だけをSlerpで滑らかに追従 ---
-    XMVECTOR targetSteering = XMQuaternionRotationRollPitchYaw(pitch, yaw, 0.0f);
+    XMVECTOR targetSteering = XMQuaternionRotationRollPitchYaw(appliedPitch, appliedYaw, 0.0f);
     steeringRotation = XMQuaternionSlerp(steeringRotation, targetSteering, t);
     steeringRotation = XMQuaternionNormalize(steeringRotation);
 
@@ -200,8 +212,9 @@ void Plane::UpdateMovement(float dt)
 }
 XMVECTOR Plane::GetAimDirection() const
 {
-    // Slerpによる遅延を挟まず、現在のyaw/pitchから直接方向を計算する
-    XMVECTOR aimRotation = XMQuaternionRotationRollPitchYaw(pitch, yaw, 0.0f);
+    // Slerpによる遅延を挟まず、制限適用後の角度から直接方向を計算する。
+    // 生のyaw/pitchを使うと、上限で機体が追いつく前の最大34度先を狙ってしまう。
+    XMVECTOR aimRotation = XMQuaternionRotationRollPitchYaw(appliedPitch, appliedYaw, 0.0f);
     XMMATRIX rotMat = XMMatrixRotationQuaternion(aimRotation);
     return XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat);
 }
