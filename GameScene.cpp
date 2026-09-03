@@ -107,6 +107,31 @@ void GameScene::DrawDebugUI()
     ImGui::End();
 }
 
+void GameScene::DrawSpeedLineDebugUI()
+{
+    ImGui::Begin(u8"疾走感エフェクト");
+
+    ImGui::Text(u8"現在の強さ : %.2f", plane.GetSpeedLineIntensity());
+    ImGui::TextUnformatted(u8"（Shiftでブースト中のみ出ます）");
+
+    ImGui::SeparatorText(u8"出る範囲");
+    ImGui::DragFloat(u8"内側の境界", &speedLineSettings.edgeStart, 0.01f, 0.0f, 1.0f);
+    ImGui::SetItemTooltip(u8"これより画面中央側には出ない");
+    ImGui::DragFloat(u8"外側の境界", &speedLineSettings.edgeEnd, 0.01f, 0.0f, 2.0f);
+    ImGui::SetItemTooltip(u8"ここで最大の濃さになる");
+
+    ImGui::SeparatorText(u8"見た目");
+    ImGui::DragFloat(u8"濃さ", &speedLineSettings.strength, 0.01f, 0.0f, 2.0f);
+    ImGui::DragFloat(u8"流れる速さ", &speedLineSettings.flowSpeed, 0.05f, 0.0f, 10.0f);
+
+    if (ImGui::Button(u8"既定値に戻す"))
+    {
+        speedLineSettings = Renderer::SpeedLineSettings{};
+    }
+
+    ImGui::End();
+}
+
 void GameScene::DrawExhaustDebugUI()
 {
     ImGui::Begin(u8"噴射炎");
@@ -896,13 +921,16 @@ void GameScene::Render()
     }
     // ブースト中に決着するとintensityが最後の値で固まるので、プレイ中だけ描く
     if (phase == Phase::Playing)
-        renderer.DrawSpeedLines(plane.GetSpeedLineIntensity(), plane.GetSpeedLineTime());
+        renderer.DrawSpeedLines(plane.GetSpeedLineIntensity(),
+                                plane.GetSpeedLineTime(),
+                                speedLineSettings);
 
 
     // ImGui UIを積む(実際の描画はここ)
     DrawDebugUI();
     DrawCameraDebugUI();
     DrawExhaustDebugUI();
+    DrawSpeedLineDebugUI();
 
     // 文字は3D世界の上に重ねる
     if (phase == Phase::Title || phase == Phase::Transition)

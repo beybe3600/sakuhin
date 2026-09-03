@@ -38,8 +38,8 @@ public:
 
     // ---- 調整用 ----
     float radius = 0.45f;         // 円錐の半径（機体の幅6.74に対する太さ）
-    float idleLength = 1.5f;      // 通常時の長さ（機体の全長5.40に対する長さ）
-    float boostLength = 5.5f;     // ブースト時の長さ
+    float idleLength = 0.0f;      // 通常時の長さ（機体の全長5.40に対する長さ）
+    float boostLength = 7.5f;     // ブースト時の長さ
     float lengthSmooth = 8.0f;    // 長さが変わる滑らかさ
     float flickerAmount = 0.08f;  // ちらつきの強さ
     float flickerSpeed = 31.0f;   // ちらつきの速さ

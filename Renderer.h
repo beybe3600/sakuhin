@@ -36,15 +36,20 @@ public:
         float intensity;
         float time;
         float aspect;
+        float edgeStart;
+        float edgeEnd;
+        float flowSpeed;
+        float strength;
         float padding;
     };
 
-    struct RadialBlurBuffer
+    // 集中線の見た目の調整値。ImGuiから触れるようGameSceneが保持する
+    struct SpeedLineSettings
     {
-        float centerX;
-        float centerY;
-        float blurStrength;
-        int   sampleCount;
+        float edgeStart = 0.32f;   // これより内側には出ない
+        float edgeEnd = 0.75f;     // ここで最大の濃さ
+        float flowSpeed = 1.4f;    // 外へ流れる速さ
+        float strength = 0.65f;    // 全体の濃さ
     };
     struct SmokeBuffer
     {
@@ -129,9 +134,7 @@ public:
         ID3D11SamplerState** outSampler);
 
     void LoadSpeedLineShader();
-    void DrawSpeedLines(float intensity, float time);
-    bool CreateSpeedLineRenderTarget();
-    void LoadBlurShader();
+    void DrawSpeedLines(float intensity, float time, const SpeedLineSettings& settings);
     void LoadCloudShader();
     void DrawClouds(float centerX, float baseY, float centerZ,
         const XMMATRIX& view, const XMMATRIX& proj);
@@ -181,16 +184,6 @@ public:
     ID3D11PixelShader* speedLinePixelShader = nullptr;
     ID3D11Buffer* speedLineCB = nullptr;
     ID3D11DepthStencilState* depthStateUI = nullptr; // 深度を無視するUI/オーバーレイ用
-    // SpeedLine用オフスクリーンRT
-    ID3D11Texture2D* speedLineRTTexture = nullptr;
-    ID3D11RenderTargetView* speedLineRTV = nullptr;
-    ID3D11ShaderResourceView* speedLineSRV = nullptr;
-    ID3D11SamplerState* speedLineSampler = nullptr;
-
-    // ブラーパス用シェーダー・定数バッファ
-    ID3D11VertexShader* blurVertexShader = nullptr;
-    ID3D11PixelShader* blurPixelShader = nullptr;
-    ID3D11Buffer* blurCB = nullptr;
     // 行列定数バッファ
     ID3D11Buffer* matrixBuffer = nullptr;
 

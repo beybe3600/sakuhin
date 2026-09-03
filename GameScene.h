@@ -23,6 +23,7 @@ public:
     void DrawDebugUI(); 
     void DrawCameraDebugUI();
     void DrawExhaustDebugUI();
+    void DrawSpeedLineDebugUI();
 private:
     // ===== ゲーム進行フェーズ =====
     // タイトルとゲームを1つのシーンで扱うことで、世界を作り直さずに
@@ -99,6 +100,7 @@ private:
     std::vector<Renderer::Vertex> modelVerts;
     std::vector<uint32_t> modelIdx;
     ExhaustCone exhaust;   // 噴射炎。円錐メッシュ1つをスケールで伸縮させる
+    Renderer::SpeedLineSettings speedLineSettings;  // 画面端の疾走感エフェクトの調整値
     std::vector<SmokeParticle> smokeParticles;
 
    
