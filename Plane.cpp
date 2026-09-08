@@ -34,6 +34,8 @@ void Plane::UpdateBarrelRoll(float dt)
 
         // 押した瞬間の傾き方向に合わせて回転方向を決定
         const float deadzone = 0.05f; // ほぼ水平とみなす範囲
+        // 傾いている向きへそのまま回し続ける。tiltRollの符号はbankSignの
+        // 影響を受けるので、ここは符号をそのまま採るだけでよい
         if (tiltRoll > deadzone)
         {
             rollDirection = 1.0f;  // 左に傾いている → 左回転で継続
@@ -57,6 +59,40 @@ void Plane::UpdateBarrelRoll(float dt)
     {
         rollAngle = 0.0f;
     }
+}
+
+void Plane::UpdateBank(float dt)
+{
+    // バレルロール中は傾きを凍結する(既存の仕様通り)。
+    // 凍結された値はApplyBankTurnがそのまま使うので、ロール中も旋回は継続する。
+    if (isRolling) return;
+
+    const bool moveLeft = (GetAsyncKeyState('A') & 0x8000) != 0;
+    const bool moveRight = (GetAsyncKeyState('D') & 0x8000) != 0;
+
+    float targetTilt = 0.0f;
+    if (moveLeft)  targetTilt = bankSign * tiltMax;
+    if (moveRight) targetTilt = -bankSign * tiltMax;
+
+    const float t = 1.0f - expf(-tiltSmooth * dt);
+    tiltRoll += (targetTilt - tiltRoll) * t;
+}
+
+void Plane::ApplyBankTurn(float dt)
+{
+    // 傾いているぶんだけ機首が回り込む(協調旋回)。
+    // 使うのはtiltRollだけで、バレルロールのrollAngleは混ぜない。
+    // 混ぜると1回転するあいだに機首が振り回されてしまう。
+    //
+    // tiltRollが正=左バンクで、左旋回はyawが減る向きなので符号を反転する。
+    const float delta = -bankTurnRate * sinf(tiltRoll) * dt;
+
+    // yawとappliedYawの両方へ同じ量を足す。
+    // この2つの差がマウス入力の溜めと角速度制限を成り立たせているので、
+    // 差を保ったまま動かせば、操作の手触りを壊さずに機体ごと向きが回る。
+    // 片方だけに足すと、制限側が差分を食って旋回が効かなくなる。
+    yaw += delta;
+    appliedYaw += delta;
 }
 
 void Plane::UpdateOrientation(float dt)
@@ -95,11 +131,8 @@ void Plane::UpdateMovement(float dt)
 {
     XMMATRIX rotMat = XMMatrixRotationQuaternion(currentRotation);
     XMVECTOR forwardV = XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat);
-    XMVECTOR rightV = XMVector3TransformNormal(XMVectorSet(1, 0, 0, 0), rotMat);
-
-    XMFLOAT3 forward, right;
+    XMFLOAT3 forward;
     XMStoreFloat3(&forward, forwardV);
-    XMStoreFloat3(&right, rightV);
 
     isBoosting = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 
@@ -152,20 +185,7 @@ void Plane::UpdateMovement(float dt)
     if (isBoosting) speed *= boostMultiplier;
     float moveAmount = speed * dt;
 
-    bool moveLeft = (GetAsyncKeyState('A') & 0x8000) != 0;
-    bool moveRight = (GetAsyncKeyState('D') & 0x8000) != 0;
-
-    // --- A/Dによる傾き(tiltRoll)の計算 ---
-    if (!isRolling)
-    {
-        float targetTilt = 0.0f;
-        if (moveLeft)  targetTilt = tiltMax;
-        if (moveRight) targetTilt = -tiltMax;
-
-        float t = 1.0f - expf(-tiltSmooth * dt);
-        tiltRoll = tiltRoll + (targetTilt - tiltRoll) * t;
-    }
-    // isRolling中はtiltRollを凍結(既存の仕様通り)
+    // A/Dは旋回専用になったのでここでは読まない(UpdateBankが扱う)
 
     // --- 移動量の集計 ---
     XMFLOAT3 moveDelta = { 0.0f, 0.0f, 0.0f };
@@ -180,15 +200,6 @@ void Plane::UpdateMovement(float dt)
         moveDelta.y -= forward.y * moveAmount;
         moveDelta.z -= forward.z * moveAmount;
     }
-    if (moveRight) {
-        moveDelta.x += right.x * moveAmount;
-        moveDelta.z += right.z * moveAmount;
-    }
-    if (moveLeft) {
-        moveDelta.x -= right.x * moveAmount;
-        moveDelta.z -= right.z * moveAmount;
-    }
-
     position.x += moveDelta.x;
     position.y += moveDelta.y;
     position.z += moveDelta.z;
@@ -253,6 +264,8 @@ void Plane::UpdateAutoPilot(float dt, float scale)
 void Plane::Update(float dt)
 {
     UpdateBarrelRoll(dt);
+    UpdateBank(dt);       // A/Dから傾きを作る
+    ApplyBankTurn(dt);    // 傾きを旋回へ還元する。オートパイロットからは呼ばない
     UpdateOrientation(dt);
     UpdateMovement(dt);
 }

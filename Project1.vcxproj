@@ -150,6 +150,7 @@
     <ClCompile Include="Model.cpp" />
     <ClCompile Include="ModelLoader.cpp" />
     <ClCompile Include="Plane.cpp" />
+    <ClCompile Include="Radar.cpp" />
     <ClCompile Include="Renderer.cpp" />
     <ClCompile Include="ResultScene.cpp" />
     <ClCompile Include="SceneManager.cpp" />
@@ -177,6 +178,7 @@
     <ClInclude Include="ModelLoader.h" />
     <ClInclude Include="Particle.h" />
     <ClInclude Include="Plane.h" />
+    <ClInclude Include="Radar.h" />
     <ClInclude Include="Renderer.h" />
     <ClInclude Include="ResultScene.h" />
     <ClInclude Include="Scene.h" />

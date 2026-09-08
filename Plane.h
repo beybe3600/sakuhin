@@ -38,6 +38,8 @@ public:
     int GetHP() const { return hp; }
 private:
     void UpdateBarrelRoll(float dt);
+    void UpdateBank(float dt);
+    void ApplyBankTurn(float dt);
     void UpdateOrientation(float dt);
     void UpdateMovement(float dt);
 
@@ -64,6 +66,16 @@ private:
     float tiltRoll = 0.0f;        // 左右移動による傾き
     float tiltMax = XM_PIDIV6;    // 最大傾き（30度）
     float tiltSmooth = 6.0f;      // 傾きの補間速度
+
+    // ---- 協調旋回 ----
+    // バンク角に応じて機首を回り込ませる。旋回角速度 = bankTurnRate * sin(バンク角)。
+    // sinで頭打ちになるので暴走しない。tiltMaxを上げると旋回の効きも強くなる。
+    float bankTurnRate = 1.6f;   // 最大バンク時の旋回角速度の係数(rad/s)
+
+    // 左入力に対するバンクの向き。+1.0fで「左入力 → 左へ倒れて左へ回る」。
+    // 見た目と旋回方向をまとめて反転したいときは、ここだけを -1.0f にする。
+    // A/D入力・バレルロールの向き判定・旋回の符号がすべてこの1箇所を見る。
+    static constexpr float bankSign = 1.0f;
 
     XMFLOAT3 velocity = { 0.0f, 0.0f, 0.0f };
 

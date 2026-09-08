@@ -233,6 +233,31 @@ void GameScene::DrawCameraDebugUI()
     ImGui::End();
 }
 
+void GameScene::DrawRadarDebugUI()
+{
+    ImGui::Begin(u8"レーダー");
+
+    ImGui::SeparatorText(u8"見た目");
+    ImGui::DragFloat(u8"半径(px)", &radar.radius, 1.0f, 30.0f, 300.0f);
+    ImGui::DragFloat(u8"画面端からの余白", &radar.margin, 1.0f, 0.0f, 200.0f);
+    ImGui::DragFloat(u8"点の大きさ", &radar.blipSize, 0.1f, 1.0f, 12.0f);
+    ImGui::DragFloat(u8"矢印の大きさ", &radar.arrowSize, 0.1f, 1.0f, 20.0f);
+
+    ImGui::SeparatorText(u8"探知");
+    ImGui::DragFloat(u8"探知距離", &radar.range, 1.0f, 10.0f, 2000.0f);
+    ImGui::SetItemTooltip(u8"これを超えた敵は円周の矢印で方向だけを示す");
+    ImGui::DragFloat(u8"高度差のしきい値", &radar.altThreshold, 0.5f, 0.0f, 100.0f);
+    ImGui::SetItemTooltip(u8"この差を超えたら色と目印を上下に振り分ける");
+
+    ImGui::SeparatorText(u8"現在の状況");
+    ImGui::Text(u8"表示中の敵 : %d", (int)radarBlips.size());
+
+    if (ImGui::Button(u8"既定値に戻す"))
+        radar = Radar{};
+
+    ImGui::End();
+}
+
 void GameScene::DrawOverlayText(const char* mainText, const char* subText,
                                 float alpha, float r, float g, float b)
 {
@@ -931,6 +956,20 @@ void GameScene::Render()
     DrawCameraDebugUI();
     DrawExhaustDebugUI();
     DrawSpeedLineDebugUI();
+    DrawRadarDebugUI();
+
+    // レーダー。タイトルとリザルトでは自機を操作しないので出さない。
+    // Enemyをそのまま渡さずRadarBlipへ削ぐことで、HUDがAIの内部状態に依存しない
+    if (phase == Phase::Playing)
+    {
+        radarBlips.clear();
+        for (const auto& e : enemies)
+        {
+            if (e.isDestroyed) continue;
+            radarBlips.push_back({ e.position, e.state == EnemyState::Attack });
+        }
+        radar.Draw(plane.GetPosition(), plane.GetRotation(), radarBlips);
+    }
 
     // 文字は3D世界の上に重ねる
     if (phase == Phase::Title || phase == Phase::Transition)

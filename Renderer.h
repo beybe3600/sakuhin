@@ -49,7 +49,7 @@ public:
         float edgeStart = 0.32f;   // これより内側には出ない
         float edgeEnd = 0.75f;     // ここで最大の濃さ
         float flowSpeed = 1.4f;    // 外へ流れる速さ
-        float strength = 0.65f;    // 全体の濃さ
+        float strength = 1.0f;    // 全体の濃さ
     };
     struct SmokeBuffer
     {

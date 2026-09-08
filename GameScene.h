@@ -9,6 +9,7 @@
 #include "Model.h"
 #include "Enemy.h"
 #include "ExhaustCone.h"
+#include "Radar.h"
 
 class GameScene : public Scene
 {
@@ -24,6 +25,7 @@ public:
     void DrawCameraDebugUI();
     void DrawExhaustDebugUI();
     void DrawSpeedLineDebugUI();
+    void DrawRadarDebugUI();
 private:
     // ===== ゲーム進行フェーズ =====
     // タイトルとゲームを1つのシーンで扱うことで、世界を作り直さずに
@@ -133,4 +135,9 @@ private:
     Camera camera;
     Plane plane;
     Weapon weapon;
+
+    // レーダー。radarBlipsは毎フレーム作り直すとヒープ確保が走るので、
+    // メンバに置いてclear()で容量を使い回す
+    Radar radar;
+    std::vector<RadarBlip> radarBlips;
 };
