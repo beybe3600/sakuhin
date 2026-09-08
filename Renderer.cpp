@@ -32,7 +32,15 @@ Renderer::~Renderer()
     if (skyBottomTexture)      skyBottomTexture->Release();
     if (skyBottomSampler)      skyBottomSampler->Release();
 
-    
+    // 背景(ワールドUV+フレネル)
+    if (worldUVVertexShader)   worldUVVertexShader->Release();
+    if (backgroundPixelShader) backgroundPixelShader->Release();
+    if (backgroundCB)          backgroundCB->Release();
+    if (seaPixelShader)        seaPixelShader->Release();
+    if (seaCB)                 seaCB->Release();
+    if (skyPixelShader)        skyPixelShader->Release();
+    if (skyCB)                 skyCB->Release();
+
     if (cloudPixelShader) cloudPixelShader->Release();
     if (cloudCB)           cloudCB->Release();
 
@@ -101,6 +109,9 @@ bool Renderer::Init(HWND hwnd, int width, int height)
     device->CreateBuffer(&bd, nullptr, &matrixBuffer);
     LoadShader();        // 色付きシェーダー
     LoadModelShader();   // テクスチャ付きシェーダー（自機・敵機・炎・空・海 共通）
+    LoadBackgroundShader(); // 空・海用（ワールドUV + フレネル）
+    LoadSeaShader();        // 海をテクスチャなしで描く用（波の生成 + 反射）
+    LoadSkyShader();        // 空をテクスチャなしで描く用（グラデーション + 太陽 + 雲）
     LoadSpeedLineShader();
     LoadCloudShader();
 
@@ -249,16 +260,191 @@ bool Renderer::LoadSkyTextures(const wchar_t* topPath, const wchar_t* bottomPath
     return ok1 && ok2;
 }
 
-void Renderer::DrawSkyTop()
+void Renderer::LoadBackgroundShader()
+{
+    std::vector<char> vsData = LoadFile("VertexShader_WorldUV.cso");
+    std::vector<char> psData = LoadFile("BackgroundPS.cso");
+
+    HRESULT hr = device->CreateVertexShader(vsData.data(), vsData.size(), nullptr, &worldUVVertexShader);
+    if (FAILED(hr)) OutputDebugStringA("WorldUV VS 作成失敗\n");
+
+    hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &backgroundPixelShader);
+    if (FAILED(hr)) OutputDebugStringA("Background PS 作成失敗\n");
+
+    // 頂点フォーマットはModelVertexのままなので、入力レイアウトはmodelInputLayoutを流用できる
+
+    D3D11_BUFFER_DESC bd{};
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.ByteWidth = sizeof(BackgroundBuffer);
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    device->CreateBuffer(&bd, nullptr, &backgroundCB);
+}
+
+void Renderer::LoadSeaShader()
+{
+    std::vector<char> psData = LoadFile("SeaPS.cso");
+
+    HRESULT hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &seaPixelShader);
+    if (FAILED(hr)) OutputDebugStringA("Sea PS 作成失敗\n");
+
+    // 頂点シェーダーはVertexShader_WorldUVを共用する。
+    // 海のPSが必要とするのはワールド座標だけで、それはあのVSが既に渡している。
+    D3D11_BUFFER_DESC bd{};
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.ByteWidth = sizeof(SeaBuffer);
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    device->CreateBuffer(&bd, nullptr, &seaCB);
+}
+
+void Renderer::LoadSkyShader()
+{
+    std::vector<char> psData = LoadFile("SkyPS.cso");
+
+    HRESULT hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &skyPixelShader);
+    if (FAILED(hr)) OutputDebugStringA("Sky PS 作成失敗\n");
+
+    // 海と同じく頂点シェーダーはVertexShader_WorldUVを共用する
+    D3D11_BUFFER_DESC bd{};
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.ByteWidth = sizeof(SkyBuffer);
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    device->CreateBuffer(&bd, nullptr, &skyCB);
+}
+
+// 空の設定をPSのb1へ送る。海のSeaBufferと同じスロットを使うが、
+// 空と海は別々のPSなので競合しない。
+void Renderer::ApplySkyProcSettings(float time)
+{
+    SkyBuffer cb{};
+    cb.time = time;
+    cb.cloudScale = skyProc.cloudScale;
+    cb.cloudCoverage = skyProc.cloudCoverage;
+    cb.cloudSpeed = skyProc.cloudSpeed;
+    cb.sunX = skyProc.sunDirection.x;
+    cb.sunY = skyProc.sunDirection.y;
+    cb.sunZ = skyProc.sunDirection.z;
+    cb.sunSize = skyProc.sunSize;
+    cb.zenithR = skyProc.zenithColor.x;
+    cb.zenithG = skyProc.zenithColor.y;
+    cb.zenithB = skyProc.zenithColor.z;
+    cb.sunIntensity = skyProc.sunIntensity;
+    cb.cloudR = skyProc.cloudColor.x;
+    cb.cloudG = skyProc.cloudColor.y;
+    cb.cloudB = skyProc.cloudColor.z;
+    cb.cloudSoftness = skyProc.cloudSoftness;
+    cb.gradientPower = skyProc.gradientPower;
+    cb.cloudDetailFade = skyProc.cloudDetailFade;
+
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    context->Map(skyCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+    memcpy(mapped.pData, &cb, sizeof(cb));
+    context->Unmap(skyCB, 0);
+
+    context->PSSetConstantBuffers(1, 1, &skyCB);
+}
+
+// 波の設定をPSのb1へ送る。b0のBackgroundBufferとは別枠で、両方を併用する。
+void Renderer::ApplySeaWaveSettings(float time)
+{
+    SeaBuffer cb{};
+    cb.time = time;
+    cb.waveScale = seaWave.waveScale;
+    cb.waveHeight = seaWave.waveHeight;
+    cb.waveSpeed = seaWave.waveSpeed;
+    cb.sunX = seaWave.sunDirection.x;
+    cb.sunY = seaWave.sunDirection.y;
+    cb.sunZ = seaWave.sunDirection.z;
+    cb.specularPower = seaWave.specularPower;
+    cb.deepR = seaWave.deepColor.x;
+    cb.deepG = seaWave.deepColor.y;
+    cb.deepB = seaWave.deepColor.z;
+    cb.specularIntensity = seaWave.specularIntensity;
+    cb.shallowR = seaWave.shallowColor.x;
+    cb.shallowG = seaWave.shallowColor.y;
+    cb.shallowB = seaWave.shallowColor.z;
+    cb.foamIntensity = seaWave.foamIntensity;
+    cb.detailFade = seaWave.detailFade;
+
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    context->Map(seaCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+    memcpy(mapped.pData, &cb, sizeof(cb));
+    context->Unmap(seaCB, 0);
+
+    context->PSSetConstantBuffers(1, 1, &seaCB);
+}
+
+// 同じ定数バッファをVSのb1とPSのb0の両方に挿す。
+// VSはワールド座標からUVを作るのに、PSはディテール合成とフレネルに使う。
+void Renderer::ApplyBackgroundSettings(const BackgroundSettings& settings, const XMFLOAT3& cameraPos)
+{
+    // tileSizeは「タイル1枚が何ワールド長か」なので、UVに掛ける値はその逆数
+    const float scale = (settings.tileSize > 0.0001f) ? (1.0f / settings.tileSize) : 0.0f;
+
+    BackgroundBuffer cb{};
+    cb.uvScaleX = scale;
+    cb.uvScaleY = scale;
+    cb.uvDriftX = 0.0f;   // 波をゆっくり流したくなったらここに時間を入れる
+    cb.uvDriftY = 0.0f;
+    cb.detailScale = settings.detailScale;
+    cb.detailBlend = settings.detailBlend;
+    cb.fresnelPower = settings.fresnelPower;
+    cb.fresnelStrength = settings.fresnelStrength;
+    cb.cameraX = cameraPos.x;
+    cb.cameraY = cameraPos.y;
+    cb.cameraZ = cameraPos.z;
+    cb.padding0 = 0.0f;
+    cb.horizonR = settings.horizonColor.x;
+    cb.horizonG = settings.horizonColor.y;
+    cb.horizonB = settings.horizonColor.z;
+    cb.padding1 = 0.0f;
+    cb.baseR = settings.baseColor.x;
+    cb.baseG = settings.baseColor.y;
+    cb.baseB = settings.baseColor.z;
+    cb.padding2 = 0.0f;
+
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    context->Map(backgroundCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+    memcpy(mapped.pData, &cb, sizeof(cb));
+    context->Unmap(backgroundCB, 0);
+
+    context->VSSetConstantBuffers(1, 1, &backgroundCB);
+    context->PSSetConstantBuffers(0, 1, &backgroundCB);
+}
+
+void Renderer::DrawSkyTop(const XMFLOAT3& cameraPos, float time)
 {
     // 裏面も描画
     context->RSSetState(rasterStateNoCull);
     // 深度は常に通す（空は常に背景）
     context->OMSetDepthStencilState(depthStateSky, 1);
 
-    context->VSSetShader(modelVertexShader, nullptr, 0);
-    context->PSSetShader(modelPixelShader, nullptr, 0);
+    // 頂点はどちらの経路でもModelVertexなので入力レイアウトは共通
     context->IASetInputLayout(modelInputLayout);
+
+    if (skyProc.enabled)
+    {
+        // テクスチャを使わず、グラデーション・太陽・雲をPSの中で作る。
+        // カメラ位置と地平線の色はb0、空の設定はb1から渡す。
+        context->VSSetShader(worldUVVertexShader, nullptr, 0);
+        context->PSSetShader(skyPixelShader, nullptr, 0);
+        ApplyBackgroundSettings(skySettings, cameraPos);
+        ApplySkyProcSettings(time);
+    }
+    else if (skySettings.worldUV)
+    {
+        context->VSSetShader(worldUVVertexShader, nullptr, 0);
+        context->PSSetShader(backgroundPixelShader, nullptr, 0);
+        ApplyBackgroundSettings(skySettings, cameraPos);
+    }
+    else
+    {
+        // 従来の貼り方（板1枚に引き伸ばし）。見比べられるように残してある
+        context->VSSetShader(modelVertexShader, nullptr, 0);
+        context->PSSetShader(modelPixelShader, nullptr, 0);
+    }
 
     context->PSSetShaderResources(0, 1, &skyTopTexture);
     context->PSSetSamplers(0, 1, &skyTopSampler);
@@ -275,14 +461,33 @@ void Renderer::DrawSkyTop()
     context->OMSetDepthStencilState(depthState, 1);
 }
 
-void Renderer::DrawSkyBottom()
+void Renderer::DrawSkyBottom(const XMFLOAT3& cameraPos, float time)
 {
     context->RSSetState(rasterStateNoCull);
     context->OMSetDepthStencilState(depthStateSky, 1);
 
-    context->VSSetShader(modelVertexShader, nullptr, 0);
-    context->PSSetShader(modelPixelShader, nullptr, 0);
     context->IASetInputLayout(modelInputLayout);
+
+    if (seaWave.enabled)
+    {
+        // テクスチャを一切使わず、波の形から光り方までPSの中で作る。
+        // VSは共用。カメラ位置とフレネルはb0、波の設定はb1から渡す。
+        context->VSSetShader(worldUVVertexShader, nullptr, 0);
+        context->PSSetShader(seaPixelShader, nullptr, 0);
+        ApplyBackgroundSettings(seaSettings, cameraPos);
+        ApplySeaWaveSettings(time);
+    }
+    else if (seaSettings.worldUV)
+    {
+        context->VSSetShader(worldUVVertexShader, nullptr, 0);
+        context->PSSetShader(backgroundPixelShader, nullptr, 0);
+        ApplyBackgroundSettings(seaSettings, cameraPos);
+    }
+    else
+    {
+        context->VSSetShader(modelVertexShader, nullptr, 0);
+        context->PSSetShader(modelPixelShader, nullptr, 0);
+    }
 
     context->PSSetShaderResources(0, 1, &skyBottomTexture);
     context->PSSetSamplers(0, 1, &skyBottomSampler);
@@ -297,7 +502,6 @@ void Renderer::DrawSkyBottom()
     context->RSSetState(rasterState);
     context->OMSetDepthStencilState(depthState, 1);
 }
-
 void Renderer::CreateGrid()
 {
     std::vector<Vertex> lines;
@@ -760,7 +964,12 @@ void Renderer::SetViewport()
 
 void Renderer::Begin()
 {
-    float clearColor[4] = { 0.1f, 0.1f, 0.15f, 1.0f }; // 背景色
+    // 背景色は空の地平線の色に合わせる。
+    // 空も海も水平な板なので、ちょうど視線の高さ(=無限遠)だけはどちらにも覆われず、
+    // 細い帯としてこのクリア色が見えてしまう。地平線と同じ色にしておけば溶けて消える。
+    float clearColor[4] = { skySettings.horizonColor.x,
+                            skySettings.horizonColor.y,
+                            skySettings.horizonColor.z, 1.0f };
     context->ClearRenderTargetView(rtv, clearColor);
     context->ClearDepthStencilView(dsv, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
 }

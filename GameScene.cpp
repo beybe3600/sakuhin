@@ -233,6 +233,97 @@ void GameScene::DrawCameraDebugUI()
     ImGui::End();
 }
 
+void GameScene::DrawBackgroundDebugUI()
+{
+    ImGui::Begin(u8"背景(空と海)");
+
+    // タイルの大きさと流れ方は実際に飛んで決める値なのでスライダーにしてある。
+    // worldUVを切ると従来の「板1枚に引き伸ばし」に戻るので、効果を見比べられる。
+    auto section = [](const char* label, Renderer::BackgroundSettings& s)
+    {
+        ImGui::PushID(label);
+        ImGui::SeparatorText(label);
+
+        ImGui::Checkbox(u8"ワールドUV", &s.worldUV);
+        ImGui::SetItemTooltip(u8"切ると従来の貼り方(板1枚に引き伸ばし)に戻る");
+
+        ImGui::DragFloat(u8"タイルの大きさ", &s.tileSize, 1.0f, 5.0f, 3000.0f);
+        ImGui::SetItemTooltip(u8"小さいほど模様が細かくなり、飛んだときに速く流れて見える");
+
+        ImGui::DragFloat(u8"崩し倍率", &s.detailScale, 0.01f, 0.05f, 3.0f);
+        ImGui::DragFloat(u8"崩し混ぜ具合", &s.detailBlend, 0.01f, 0.0f, 1.0f);
+        ImGui::SetItemTooltip(u8"同じ絵を別倍率で重ねてタイルの繰り返しを目立たなくする。0で無効");
+
+        ImGui::DragFloat(u8"フレネルの鋭さ", &s.fresnelPower, 0.1f, 0.5f, 40.0f);
+        ImGui::SetItemTooltip(u8"大きいほど地平線のきわだけが染まる");
+        ImGui::DragFloat(u8"フレネルの強さ", &s.fresnelStrength, 0.01f, 0.0f, 2.0f);
+
+        ImGui::ColorEdit3(u8"素の色", &s.baseColor.x);
+        ImGui::SetItemTooltip(u8"テクスチャが透明な所で使う色。sea.pngの上端の透明部分がこの色になる");
+        ImGui::ColorEdit3(u8"地平線の色", &s.horizonColor.x);
+
+        ImGui::PopID();
+    };
+
+    section(u8"空", renderer.skySettings);
+    section(u8"海", renderer.seaSettings);
+
+    ImGui::SeparatorText(u8"空(テクスチャなし)");
+    ImGui::Checkbox(u8"空をシェーダーで描く", &renderer.skyProc.enabled);
+    ImGui::SetItemTooltip(u8"切るとテクスチャ描画に戻る");
+    if (renderer.skyProc.enabled)
+    {
+        ImGui::DragFloat(u8"雲の細かさ", &renderer.skyProc.cloudScale, 0.0001f, 0.0002f, 0.05f, "%.4f");
+        ImGui::DragFloat(u8"雲の量", &renderer.skyProc.cloudCoverage, 0.01f, 0.0f, 1.0f);
+        ImGui::DragFloat(u8"雲の流れる速さ", &renderer.skyProc.cloudSpeed, 0.01f, 0.0f, 5.0f);
+        ImGui::DragFloat(u8"雲の輪郭のぼかし", &renderer.skyProc.cloudSoftness, 0.005f, 0.0f, 0.5f);
+        ImGui::DragFloat(u8"グラデーションのカーブ", &renderer.skyProc.gradientPower, 0.01f, 0.05f, 4.0f);
+        ImGui::SetItemTooltip(u8"小さいほど地平線の淡い色が上まで広がる");
+        ImGui::DragFloat(u8"太陽の大きさ", &renderer.skyProc.sunSize, 0.001f, 0.0f, 0.2f, "%.4f");
+        ImGui::DragFloat(u8"太陽の明るさ", &renderer.skyProc.sunIntensity, 0.01f, 0.0f, 4.0f);
+        ImGui::DragFloat(u8"遠景の雲の平坦化", &renderer.skyProc.cloudDetailFade, 0.0001f, 0.0f, 0.02f, "%.4f");
+        ImGui::DragFloat3(u8"太陽の向き(空)", &renderer.skyProc.sunDirection.x, 0.01f, -1.0f, 1.0f);
+        ImGui::ColorEdit3(u8"天頂の色", &renderer.skyProc.zenithColor.x);
+        ImGui::ColorEdit3(u8"雲の色", &renderer.skyProc.cloudColor.x);
+        if (ImGui::Button(u8"空を初期値に戻す")) renderer.skyProc = Renderer::SkyProcSettings{};
+    }
+
+    ImGui::SeparatorText(u8"海の波(テクスチャなし)");
+    ImGui::Checkbox(u8"波をシェーダーで描く", &renderer.seaWave.enabled);
+    ImGui::SetItemTooltip(u8"切るとテクスチャ描画に戻る");
+    if (renderer.seaWave.enabled)
+    {
+        ImGui::DragFloat(u8"波の細かさ", &renderer.seaWave.waveScale, 0.001f, 0.005f, 0.5f, "%.4f");
+        ImGui::SetItemTooltip(u8"1/波長。0.05なら基本の波長が20ワールド長");
+        ImGui::DragFloat(u8"波の高さ", &renderer.seaWave.waveHeight, 0.02f, 0.0f, 10.0f);
+        ImGui::DragFloat(u8"波の速さ", &renderer.seaWave.waveSpeed, 0.02f, 0.0f, 6.0f);
+        ImGui::DragFloat(u8"白波の量", &renderer.seaWave.foamIntensity, 0.01f, 0.0f, 1.0f);
+        ImGui::DragFloat(u8"遠景の平坦化", &renderer.seaWave.detailFade, 0.0001f, 0.0f, 0.02f, "%.4f");
+        ImGui::SetItemTooltip(u8"大きいほど手前で波が消える。小さすぎると遠景がざらつく");
+        ImGui::DragFloat(u8"ギラつきの絞り", &renderer.seaWave.specularPower, 1.0f, 1.0f, 400.0f);
+        ImGui::DragFloat(u8"ギラつきの強さ", &renderer.seaWave.specularIntensity, 0.01f, 0.0f, 4.0f);
+        ImGui::DragFloat3(u8"太陽の向き", &renderer.seaWave.sunDirection.x, 0.01f, -1.0f, 1.0f);
+        ImGui::ColorEdit3(u8"波の谷の色", &renderer.seaWave.deepColor.x);
+        ImGui::ColorEdit3(u8"波の峰の色", &renderer.seaWave.shallowColor.x);
+        if (ImGui::Button(u8"波を初期値に戻す")) renderer.seaWave = Renderer::SeaWaveSettings{};
+    }
+
+    ImGui::SeparatorText(u8"そろえる");
+    if (ImGui::Button(u8"地平線の色を空に合わせる"))
+    {
+        renderer.seaSettings.horizonColor = renderer.skySettings.horizonColor;
+    }
+    ImGui::SetItemTooltip(u8"空と海で同じ色にすると継ぎ目が消えて地平線が1本になる");
+
+    if (ImGui::Button(u8"初期値に戻す"))
+    {
+        renderer.skySettings = Renderer::BackgroundSettings{ true, 800.0f, 0.27f, 0.35f, 8.0f, 0.50f, { 0.55f, 0.68f, 0.80f }, { 0.35f, 0.58f, 0.85f } };
+        renderer.seaSettings = Renderer::BackgroundSettings{ true,  60.0f, 0.31f, 0.40f, 13.0f, 0.85f, { 0.55f, 0.68f, 0.80f }, { 0.10f, 0.28f, 0.45f } };
+    }
+
+    ImGui::End();
+}
+
 void GameScene::DrawRadarDebugUI()
 {
     ImGui::Begin(u8"レーダー");
@@ -396,6 +487,8 @@ bool GameScene::CheckClearCondition() const
 
 void GameScene::Update(float dt)
 {
+    sceneTime += dt;
+
     switch (phase)
     {
     case Phase::Title:      UpdateTitle(dt);      break;
@@ -840,21 +933,32 @@ void GameScene::Render()
     XMMATRIX rotMat = XMMatrixRotationQuaternion(plane.GetRotation());
     XMVECTOR shipForward = XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat);
 
+    // 空と海は板を広げ、遠方まで届くprojで描く。
+    // 通常のfar(1000)のままだと板の端が視界の中で切れ、そこから背景色(暗い紺)が
+    // 地平線の上に帯になって覗いてしまう。
+    // 深度は書き込まない設定(depthStateSky)なので、背景だけ別のprojを使っても
+    // このあとの機体やエフェクトの描画には影響しない。
+    // UVはワールド座標から作っているので、板を広げてもテクスチャの細かさは変わらない。
+    const float backgroundExtent = 20.0f;
+    const XMMATRIX backgroundScale = XMMatrixScaling(backgroundExtent, 1.0f, backgroundExtent);
+    const XMMATRIX backgroundProj =
+        XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 80000.0f);
+
     MatrixBuffer skyTop;
-    skyTop.world = XMMatrixTranspose(XMMatrixTranslation(camera.position.x, 100.0f, camera.position.z));
+    skyTop.world = XMMatrixTranspose(
+        backgroundScale * XMMatrixTranslation(camera.position.x, 100.0f, camera.position.z));
     skyTop.view = XMMatrixTranspose(camera.GetViewMatrix());
-    skyTop.proj = XMMatrixTranspose(XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f));
+    skyTop.proj = XMMatrixTranspose(backgroundProj);
     renderer.SetMatrix(skyTop);
-    renderer.DrawSkyTop();
-    
+    renderer.DrawSkyTop(camera.position, sceneTime);
 
     MatrixBuffer skyBottom;
-    skyBottom.world = XMMatrixTranspose(XMMatrixTranslation(camera.position.x, -100.0f, camera.position.z));
+    skyBottom.world = XMMatrixTranspose(
+        backgroundScale * XMMatrixTranslation(camera.position.x, -100.0f, camera.position.z));
     skyBottom.view = XMMatrixTranspose(camera.GetViewMatrix());
-    skyBottom.proj = XMMatrixTranspose(XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f));
+    skyBottom.proj = XMMatrixTranspose(backgroundProj);
     renderer.SetMatrix(skyBottom);
-    renderer.DrawSkyBottom();
-    
+    renderer.DrawSkyBottom(camera.position, sceneTime);
     XMFLOAT3 planePosForCloud = plane.GetPosition();
     const float cloudAltitudeOffset = 15.0f; // 自機より少し上に浮かせる
     renderer.DrawClouds(
@@ -957,6 +1061,7 @@ void GameScene::Render()
     DrawExhaustDebugUI();
     DrawSpeedLineDebugUI();
     DrawRadarDebugUI();
+    DrawBackgroundDebugUI();
 
     // レーダー。タイトルとリザルトでは自機を操作しないので出さない。
     // Enemyをそのまま渡さずRadarBlipへ削ぐことで、HUDがAIの内部状態に依存しない

@@ -26,7 +26,11 @@ public:
     void DrawExhaustDebugUI();
     void DrawSpeedLineDebugUI();
     void DrawRadarDebugUI();
+    void DrawBackgroundDebugUI();
 private:
+    // 海の波を動かすための経過秒。フェーズに関係なく積み続ける
+    float sceneTime = 0.0f;
+
     // ===== ゲーム進行フェーズ =====
     // タイトルとゲームを1つのシーンで扱うことで、世界を作り直さずに
     // カメラだけを連続して動かせるようにしている。

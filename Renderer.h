@@ -51,6 +51,94 @@ public:
         float flowSpeed = 1.4f;    // 外へ流れる速さ
         float strength = 1.0f;    // 全体の濃さ
     };
+    // 空と海の見た目の調整値。ImGuiから触れるようpublicに置く。
+    // worldUV=trueだと、板はカメラに追従したままテクスチャだけが世界に固定される。
+    // その結果、飛んだ距離ぶんだけ景色が後ろへ流れ、旋回すれば流れる向きも変わる。
+    struct BackgroundSettings
+    {
+        bool  worldUV     = true;   // falseで従来の貼り方(板1枚に引き伸ばし)に戻せる
+        float tileSize    = 60.0f;  // タイル1枚のワールド長。小さいほど細かく速く流れる
+        float detailScale = 0.31f;  // 繰り返しを崩すために重ねる2枚目の倍率
+        float detailBlend = 0.5f;   // 2枚目の混ぜ具合。0で無効
+        float fresnelPower    = 5.0f; // 立ち上がりの鋭さ。大きいほど地平線際だけが染まる
+        float fresnelStrength = 1.0f; // 効き具合
+        DirectX::XMFLOAT3 horizonColor = { 0.62f, 0.76f, 0.88f }; // 水平方向で寄っていく色
+        DirectX::XMFLOAT3 baseColor = { 0.10f, 0.28f, 0.45f };    // テクスチャが透明な所で使う素の色
+    };
+
+    // 空は遠いのでタイルを大きく、フレネルは緩く。海は細かく、フレネルは強く。
+    // 地平線を1本に見せるため、horizonColorは空と海で同じ値にしておくのが基本。
+    BackgroundSettings skySettings{ true, 800.0f, 0.27f, 0.35f, 8.0f, 0.50f, { 0.55f, 0.68f, 0.80f }, { 0.35f, 0.58f, 0.85f } };
+    BackgroundSettings seaSettings{ true,  60.0f, 0.31f, 0.40f, 13.0f, 0.85f, { 0.55f, 0.68f, 0.80f }, { 0.10f, 0.28f, 0.45f } };
+
+    // 海面をテクスチャなしで描くときの設定。
+    // 波の形も動きも光り方もシェーダーの中で作るので、画像は一切使わない。
+    struct SeaWaveSettings
+    {
+        bool  enabled = true;      // falseでテクスチャ描画に戻る(見比べ用)
+        float waveScale = 0.05f;   // 1/波長。0.05なら基本の波長が20ワールド長
+        float waveHeight = 1.6f;   // 法線の起伏の強さ。大きいほど荒れて見える
+        float waveSpeed = 0.9f;    // 波が動く速さ
+        float specularPower = 90.0f;    // ギラつきの絞り
+        float specularIntensity = 0.9f; // ギラつきの強さ
+        float foamIntensity = 0.5f;     // 峰に乗せる白波の量
+        float detailFade = 0.0025f;     // 遠景でオクターブを落とす速さ(1/400相当)
+        DirectX::XMFLOAT3 sunDirection = { 0.35f, 0.45f, 0.82f }; // 太陽へ向かうベクトル
+        DirectX::XMFLOAT3 deepColor = { 0.03f, 0.16f, 0.30f };    // 波の谷の色
+        DirectX::XMFLOAT3 shallowColor = { 0.12f, 0.45f, 0.62f }; // 波の峰の色
+    };
+    SeaWaveSettings seaWave;
+
+    // 空をテクスチャなしで描くときの設定。
+    // グラデーション・太陽・流れる雲をすべて計算で作るので、画像は使わない。
+    struct SkyProcSettings
+    {
+        bool  enabled = true;        // falseでテクスチャ描画に戻る(見比べ用)
+        float cloudScale = 0.0025f;  // 1/雲の大きさ。大きいほど雲が細かい
+        float cloudCoverage = 0.42f; // 雲の量 0(快晴)?1(曇天)
+        float cloudSpeed = 0.6f;     // 雲が流れる速さ
+        float cloudSoftness = 0.14f; // 雲の輪郭のぼかし
+        float sunSize = 0.012f;      // 太陽の大きさ
+        float sunIntensity = 1.1f;   // 太陽の明るさ
+        float gradientPower = 0.55f; // 小さいほど地平線の淡い色が広がる
+        float cloudDetailFade = 0.0012f; // 遠景で雲のオクターブを落とす速さ
+        DirectX::XMFLOAT3 sunDirection = { 0.35f, 0.45f, 0.82f }; // 海と同じ向きにそろえる
+        DirectX::XMFLOAT3 zenithColor = { 0.16f, 0.38f, 0.72f };  // 真上の色
+        DirectX::XMFLOAT3 cloudColor = { 0.96f, 0.97f, 1.00f };   // 雲の色
+    };
+    SkyProcSettings skyProc;
+
+    // SkyProcSettingsをGPUへ送る形。HLSL側と並びを合わせること
+    struct SkyBuffer
+    {
+        float time, cloudScale, cloudCoverage, cloudSpeed;
+        float sunX, sunY, sunZ, sunSize;
+        float zenithR, zenithG, zenithB, sunIntensity;
+        float cloudR, cloudG, cloudB, cloudSoftness;
+        float gradientPower, cloudDetailFade, skyPadding0, skyPadding1;
+    };
+
+    // SeaWaveSettingsをGPUへ送る形。HLSL側と並びを合わせること
+    struct SeaBuffer
+    {
+        float time, waveScale, waveHeight, waveSpeed;
+        float sunX, sunY, sunZ, specularPower;
+        float deepR, deepG, deepB, specularIntensity;
+        float shallowR, shallowG, shallowB, foamIntensity;
+        float detailFade, seaPadding0, seaPadding1, seaPadding2;
+    };
+    // 上のBackgroundSettingsをGPUへ送る形。HLSL側と並びを合わせること
+    struct BackgroundBuffer
+    {
+        float uvScaleX, uvScaleY;
+        float uvDriftX, uvDriftY;
+        float detailScale, detailBlend;
+        float fresnelPower, fresnelStrength;
+        float cameraX, cameraY, cameraZ, padding0;
+        float horizonR, horizonG, horizonB, padding1;
+        float baseR, baseG, baseB, padding2;
+    };
+
     struct SmokeBuffer
     {
         float colorR, colorG, colorB;
@@ -122,8 +210,13 @@ public:
     // 空・海の板（SkyPlanes）
     void CreateSkyPlanes();
     bool LoadSkyTextures(const wchar_t* topPath, const wchar_t* bottomPath);
-    void DrawSkyTop();
-    void DrawSkyBottom();
+    void LoadBackgroundShader();
+    void LoadSeaShader();
+    void LoadSkyShader();
+    // cameraPosはフレネル(視線角度による色の寄せ)の計算に使う
+    void DrawSkyTop(const DirectX::XMFLOAT3& cameraPos, float time);
+    // timeは波を動かすための経過秒
+    void DrawSkyBottom(const DirectX::XMFLOAT3& cameraPos, float time);
 
     void CreateBulletMesh();
     void DrawBullet();
@@ -140,6 +233,9 @@ public:
         const XMMATRIX& view, const XMMATRIX& proj);
 private:
     void LoadModelShader();
+    void ApplyBackgroundSettings(const BackgroundSettings& settings, const DirectX::XMFLOAT3& cameraPos);
+    void ApplySeaWaveSettings(float time);
+    void ApplySkyProcSettings(float time);
     bool CreateDeviceAndSwapChain(HWND hwnd);
     bool CreateRenderTarget();
     bool CreateDepthStencil();
@@ -227,6 +323,15 @@ public:
     // エンジン噴射（ExhaustCone用のパイプライン）
     ID3D11PixelShader* exhaustPixelShader = nullptr;
     ID3D11Buffer* exhaustCB = nullptr;
+
+    // 空・海をワールドUV+フレネルで描くためのパイプライン
+    ID3D11VertexShader* worldUVVertexShader = nullptr;
+    ID3D11PixelShader* backgroundPixelShader = nullptr;
+    ID3D11Buffer* backgroundCB = nullptr;
+    ID3D11PixelShader* seaPixelShader = nullptr;
+    ID3D11Buffer* seaCB = nullptr;
+    ID3D11PixelShader* skyPixelShader = nullptr;
+    ID3D11Buffer* skyCB = nullptr;
 
     ID3D11PixelShader* cloudPixelShader = nullptr;
     ID3D11Buffer* cloudCB = nullptr;
