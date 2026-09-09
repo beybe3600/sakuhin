@@ -265,6 +265,10 @@ private:
     int m_height = 720;
 
 public:
+    // 垂直同期。ONのままだとFPSがモニタのリフレッシュレートで頭打ちになり、
+    // 実際の処理速度が分からない。デバッグUIの「性能」タブから切り替える。
+    bool vsync = true;
+
     // デバイス関連
     ID3D11Device* device = nullptr;
     ID3D11DeviceContext* context = nullptr;

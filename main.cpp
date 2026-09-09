@@ -6,6 +6,7 @@
 #include "imgui.h"
 #include "imgui_impl_win32.h"
 #include "imgui_impl_dx11.h"
+#include "Profiler.h"
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow)
 {
@@ -41,28 +42,37 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow)
     ImGui_ImplWin32_Init(window.GetHWND());
     ImGui_ImplDX11_Init(renderer.device, renderer.context);
 
+    // 計測器の初期化。GPU時間はデバイスのタイムスタンプクエリで測るので、
+    // Renderer初期化のあとに渡す。
+    Profiler::Get().Init(renderer.device, renderer.context);
+    Profiler::Get().vsyncFlag = &renderer.vsync;   // 性能タブからVSyncを切り替えられるようにする
+
     SceneManager sceneManager(renderer);
     window.BindSceneManager(&sceneManager);
 
-    DWORD last = timeGetTime();
     while (window.ProcessMessage())
     {
+        Profiler::Get().BeginFrame();
+
         // ウィンドウサイズが変わっていたら、描画命令を積む前にバックバッファを作り直す。
         // 描画中にRTVを差し替えると危険なので、必ずループの先頭で行う。
         int newWidth = 0, newHeight = 0;
         if (window.ConsumePendingResize(newWidth, newHeight))
             renderer.Resize(newWidth, newHeight);
 
-        DWORD now = timeGetTime();
-        float dt = (now - last) / 1000.0f;
-        last = now;
+        // dtはQueryPerformanceCounter基準。timeGetTimeは分解能が1～16msあり、
+        // フレーム時間のグラフが階段状になって実態が読めなくなる。
+        float dt = Profiler::Get().GetLastFrameSeconds();
         if (dt > 0.1f) dt = 0.1f;
 
-        sceneManager.Update(dt);
-        sceneManager.Render();
+        { PROFILE_SCOPE(u8"Update"); sceneManager.Update(dt); }
+        { PROFILE_SCOPE(u8"Render"); sceneManager.Render(); }
+
+        Profiler::Get().EndFrame();
     }
 
     // ★終了処理(メインループを抜けた後)
+    Profiler::Get().Shutdown();
     ImGui_ImplDX11_Shutdown();
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();

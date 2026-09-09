@@ -24,6 +24,7 @@ public:
     // 全デバッグUIを1つのウィンドウにタブでまとめる入口。
     // 下のDraw*DebugUI()はウィンドウを持たず、中身だけを出す。
     void DrawDebugWindow();
+    void DrawPerfDebugUI();
     void DrawPlaneDebugUI();
     void DrawDebugUI();
     void DrawCameraDebugUI();

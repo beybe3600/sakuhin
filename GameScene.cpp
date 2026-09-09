@@ -3,6 +3,7 @@
 #include "imgui.h"
 #include <imgui_impl_win32.h>
 #include <imgui_impl_dx11.h>
+#include "Profiler.h"
 const XMFLOAT3 GameScene::engineOffsets[3] = {
     { 0.0f,   -0.15f, -2.625f },
     { 0.825f, -0.35f, -2.625f },
@@ -90,6 +91,7 @@ void GameScene::DrawDebugWindow()
     // BeginTabItemがタブごとにIDを積むので、タブ間で同じラベルを使っても衝突しない
     if (ImGui::BeginTabBar("DebugTabs"))
     {
+        if (ImGui::BeginTabItem(u8"性能"))     { DrawPerfDebugUI();       ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"自機"))     { DrawPlaneDebugUI();      ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"敵"))       { DrawDebugUI();           ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"カメラ"))   { DrawCameraDebugUI();     ImGui::EndTabItem(); }
@@ -101,6 +103,13 @@ void GameScene::DrawDebugWindow()
     }
 
     ImGui::End();
+}
+
+// FPS・フレーム時間・区間ごとの内訳はProfilerが持っている。
+// ここは他のタブと形をそろえるための入口。
+void GameScene::DrawPerfDebugUI()
+{
+    Profiler::Get().DrawImGui();
 }
 
 void GameScene::DrawPlaneDebugUI()
@@ -870,8 +879,10 @@ void GameScene::UpdateTransition(float dt)
 
 void GameScene::UpdatePlaying(float dt)
 {
+    PROFILE_BEGIN(u8"自機・カメラ");
     plane.Update(dt);
     camera.FollowTarget(plane.GetPosition(), plane.GetCameraRotation(), dt, plane.IsBoosting());
+    PROFILE_END();
 
     bool firing = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
     XMVECTOR forwardV = plane.GetAimDirection();
@@ -892,7 +903,9 @@ void GameScene::UpdatePlaying(float dt)
         gunWorldPositions.push_back(gunPos);
     }
 
+    PROFILE_BEGIN(u8"武器");
     weapon.Update(dt, firing, gunWorldPositions, forwardV, enemies);
+    PROFILE_END();
 
     XMFLOAT3 currentEnginePos[3];
     for (int i = 0; i < 3; i++)
@@ -972,13 +985,17 @@ void GameScene::UpdatePlaying(float dt)
         firstEngineUpdate = true;
     }
 
+    PROFILE_BEGIN(u8"敵AI");
     for (auto& e : enemies)
     {
         e.UpdateAI(dt, planePos, plane.GetVelocity());
     }
+    PROFILE_END();
+
     const float bulletRadius = 0.1f;
     const auto& bullets = weapon.GetBullets();
 
+    PROFILE_BEGIN(u8"当たり判定");
     // ★自機弾 vs 敵 の当たり判定(追加)
     for (size_t bi = 0; bi < bullets.size(); )
     {
@@ -1023,10 +1040,14 @@ void GameScene::UpdatePlaying(float dt)
         }
     }
 
+    PROFILE_END();
+
     prevPlanePos = planePos;
     firstPlaneUpdate = false;
 
+    PROFILE_BEGIN(u8"煙パーティクル更新");
     UpdateSmokeParticles(dt);
+    PROFILE_END();
 
     // 炎はパーティクルではなく1つの円錐メッシュ。長さだけを更新する
     exhaust.Update(dt, plane.IsBoosting() ? 1.0f : 0.0f);
@@ -1054,6 +1075,9 @@ void GameScene::Render()
 
     renderer.Begin();
 
+    // GPU時間の計測はここから。Presentの直前で閉じる
+    Profiler::Get().BeginGPU();
+
     // 射影は9箇所で同じものを作り直していたので、ここで1度だけ作って使い回す。
     // アスペクトはレンダーターゲットの実サイズから取るので、
     // ウィンドウのリサイズやフルスクリーンにそのまま追従する。
@@ -1074,6 +1098,7 @@ void GameScene::Render()
     const XMMATRIX backgroundProj =
         XMMatrixPerspectiveFovLH(XM_PIDIV4, aspect, 0.1f, 80000.0f);
 
+    PROFILE_BEGIN(u8"空・海・雲");
     MatrixBuffer skyTop;
     skyTop.world = XMMatrixTranspose(
         backgroundScale * XMMatrixTranslation(camera.position.x, 100.0f, camera.position.z));
@@ -1105,7 +1130,9 @@ void GameScene::Render()
     grid.proj = XMMatrixTranspose(proj);
     renderer.SetMatrix(grid);
     renderer.DrawGrid();
+    PROFILE_END();
 
+    PROFILE_BEGIN(u8"モデル(自機・敵)");
     XMFLOAT3 planePos = plane.GetPosition();
     XMMATRIX rot = XMMatrixRotationQuaternion(plane.GetRotation());
     const float modelScale = 0.005f;
@@ -1130,8 +1157,10 @@ void GameScene::Render()
         emb.proj = XMMatrixTranspose(proj);
         enemyModel.Draw(renderer, emb);
     }
+    PROFILE_END();
 
     // 噴射炎。3基のノズル位置を求めて、同じ円錐メッシュを3回描く
+    PROFILE_BEGIN(u8"噴射炎");
     {
         XMFLOAT3 nozzles[3];
         for (int i = 0; i < 3; i++)
@@ -1146,14 +1175,17 @@ void GameScene::Render()
                      camera.GetViewMatrix(),
                      proj);
     }
+    PROFILE_END();
 
+    PROFILE_BEGIN(u8"煙パーティクル描画");
     renderer.DrawSmokeParticles(
         smokeParticles,
         camera.GetViewMatrix(),
         proj
     );
+    PROFILE_END();
 
-
+    PROFILE_BEGIN(u8"弾");
     for (const auto& bullet : weapon.GetBullets())
     {
         MatrixBuffer bm;
@@ -1178,18 +1210,25 @@ void GameScene::Render()
             renderer.DrawBullet();
         }
     }
+    PROFILE_END();
+
     // ブースト中に決着するとintensityが最後の値で固まるので、プレイ中だけ描く
+    PROFILE_BEGIN(u8"集中線");
     if (phase == Phase::Playing)
         renderer.DrawSpeedLines(plane.GetSpeedLineIntensity(),
                                 plane.GetSpeedLineTime(),
                                 speedLineSettings);
+    PROFILE_END();
 
 
     // ImGui UIを積む(実際の描画はここ)
+    PROFILE_BEGIN(u8"ImGui構築");
     DrawDebugWindow();
+    PROFILE_END();
 
     // レーダー。タイトルとリザルトでは自機を操作しないので出さない。
     // Enemyをそのまま渡さずRadarBlipへ削ぐことで、HUDがAIの内部状態に依存しない
+    PROFILE_BEGIN(u8"レーダー");
     if (phase == Phase::Playing)
     {
         radarBlips.clear();
@@ -1200,6 +1239,7 @@ void GameScene::Render()
         }
         radar.Draw(plane.GetPosition(), plane.GetRotation(), radarBlips);
     }
+    PROFILE_END();
 
     // 文字は3D世界の上に重ねる
     if (phase == Phase::Title || phase == Phase::Transition)
@@ -1214,10 +1254,19 @@ void GameScene::Render()
             DrawOverlayText("GAME OVER", "PRESS  ENTER", resultTextAlpha, 1.0f, 0.35f, 0.30f);
     }
 
+    PROFILE_BEGIN(u8"ImGui描画");
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+    PROFILE_END();
 
+    // GPUの計測はPresentの前で閉じる。ここまでが1フレームぶんの描画命令
+    Profiler::Get().EndGPU();
+
+    // VSync待ちはCPUが遊んでいる時間なので、独立した区間として測る。
+    // これを引かないと「CPUが重い」と誤読してしまう。
+    PROFILE_BEGIN(Profiler::kPresentSection);
     renderer.End();
+    PROFILE_END();
 }
 
 void GameScene::OnMouseMove(int x, int y)

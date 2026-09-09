@@ -1274,5 +1274,5 @@ void Renderer::DrawSmokeParticles(
 
 void Renderer::End()
 {
-    swapChain->Present(1, 0); // VSync ON
+    swapChain->Present(vsync ? 1 : 0, 0);
 }
