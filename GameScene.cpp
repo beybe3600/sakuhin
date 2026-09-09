@@ -65,7 +65,7 @@ void GameScene::Init()
     e1.patrolCenter = { -10.0f, 10.0f, 60.0f };
     e1.patrolRadiusXZ = 90.0f;
     e1.patrolRadiusY = 25.0f;
-    e1.speed = 50.0f;
+    e1.speed = 40.0f;
     enemies.push_back(e1);
 
     Enemy e2;
@@ -73,16 +73,110 @@ void GameScene::Init()
     e2.patrolCenter = { 20.0f, 15.0f, 90.0f };
     e2.patrolRadiusXZ = 90.0f;
     e2.patrolRadiusY = 25.0f;
-    e2.speed = 50.0f;
+    e2.speed = 40.0f;
     enemies.push_back(e2);
 
     // ★空・海・炎テクスチャはWinMain側でRenderer初期化直後に1回だけ読み込むので、ここでは何もしない
 }
 
+// デバッグUIはここ1つのウィンドウに集約する。
+// 個別にBegin/Endすると画面中にウィンドウが散らばって扱えなくなるため、
+// 各Draw*DebugUI()はウィンドウを持たず中身だけを出し、ここがタブに割り振る。
+void GameScene::DrawDebugWindow()
+{
+    ImGui::SetNextWindowSize(ImVec2(440.0f, 600.0f), ImGuiCond_FirstUseEver);
+    ImGui::Begin(u8"デバッグ");
+
+    // BeginTabItemがタブごとにIDを積むので、タブ間で同じラベルを使っても衝突しない
+    if (ImGui::BeginTabBar("DebugTabs"))
+    {
+        if (ImGui::BeginTabItem(u8"自機"))     { DrawPlaneDebugUI();      ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"敵"))       { DrawDebugUI();           ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"カメラ"))   { DrawCameraDebugUI();     ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"噴射炎"))   { DrawExhaustDebugUI();    ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"疾走感"))   { DrawSpeedLineDebugUI();  ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"レーダー")) { DrawRadarDebugUI();      ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"背景"))     { DrawBackgroundDebugUI(); ImGui::EndTabItem(); }
+        ImGui::EndTabBar();
+    }
+
+    ImGui::End();
+}
+
+void GameScene::DrawPlaneDebugUI()
+{
+    ImGui::SeparatorText(u8"現在の状態");
+    ImGui::Text(u8"実速度   : %.1f", plane.GetCurrentSpeed());
+    ImGui::Text(u8"巡航 / ブースト : %.1f / %.1f",
+        plane.baseSpeed, plane.baseSpeed * plane.boostMultiplier);
+    ImGui::Text(u8"高度     : %.1f", plane.GetPosition().y);
+    ImGui::Text(u8"ブースト : %s", plane.IsBoosting() ? u8"ON" : u8"OFF");
+
+    ImGui::SeparatorText(u8"移動");
+    ImGui::DragFloat(u8"巡航速度", &plane.baseSpeed, 0.5f, 0.5f, 100.0f);
+    ImGui::SetItemTooltip(u8"W押しっぱなしのときの速度");
+    ImGui::DragFloat(u8"ブースト倍率", &plane.boostMultiplier, 0.05f, 1.0f, 10.0f);
+    ImGui::SetItemTooltip(u8"Shift時の倍率。巡航速度×この値がブースト速度になる");
+    ImGui::DragFloat(u8"姿勢追従の速さ", &plane.turnSmoothSpeed, 0.1f, 0.1f, 20.0f);
+
+    // 追尾中の敵より速くないと振り切れなくなるので、ここで気づけるようにしておく
+    float boostSpeed = plane.baseSpeed * plane.boostMultiplier;
+    for (size_t i = 0; i < enemies.size(); i++)
+    {
+        if (enemies[i].combatSpeed >= boostSpeed)
+        {
+            ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.3f, 1.0f),
+                u8"警告: Enemy %d の追尾速度(%.1f)がブースト(%.1f)以上です。振り切れません",
+                (int)i, enemies[i].combatSpeed, boostSpeed);
+        }
+    }
+
+    ImGui::SeparatorText(u8"旋回");
+    ImGui::DragFloat(u8"旋回レート上限", &plane.maxTurnRate, 0.05f, 0.1f, 10.0f);
+    ImGui::SetItemTooltip(u8"マウスをどれだけ速く振っても、機首はこの角速度(rad/s)までしか回らない");
+    ImGui::DragFloat(u8"入力の溜め上限", &plane.maxLookAhead, 0.02f, 0.0f, 3.0f);
+    ImGui::SetItemTooltip(u8"機首が追いつく前に溜め込めるマウス入力の量(rad)");
+
+    ImGui::SeparatorText(u8"バンク(A/Dの傾き)");
+    float tiltMaxDeg = XMConvertToDegrees(plane.tiltMax);
+    if (ImGui::DragFloat(u8"最大傾き(度)", &tiltMaxDeg, 0.5f, 0.0f, 89.0f))
+        plane.tiltMax = XMConvertToRadians(tiltMaxDeg);
+    ImGui::DragFloat(u8"傾きの滑らかさ", &plane.tiltSmooth, 0.1f, 0.1f, 30.0f);
+    ImGui::DragFloat(u8"バンク旋回の効き", &plane.bankTurnRate, 0.05f, 0.0f, 10.0f);
+    ImGui::SetItemTooltip(u8"傾けたときに機首が回り込む強さ。旋回角速度 = この値 × sin(傾き)");
+
+    ImGui::SeparatorText(u8"バレルロール(Space)");
+    ImGui::DragFloat(u8"1回転にかかる時間", &plane.rollDuration, 0.01f, 0.1f, 3.0f);
+
+    ImGui::SeparatorText(u8"高度制限");
+    ImGui::DragFloat(u8"最低高度", &plane.minAltitude, 0.5f, -300.0f, 0.0f);
+    ImGui::DragFloat(u8"最高高度", &plane.maxAltitude, 0.5f, 0.0f, 300.0f);
+
+    ImGui::SeparatorText(u8"タイトルの自動操縦");
+    ImGui::DragFloat(u8"自動操縦の速度", &plane.autoPilotSpeed, 0.5f, 0.0f, 100.0f);
+    ImGui::DragFloat(u8"自動操縦の旋回", &plane.autoPilotYawRate, 0.01f, -3.0f, 3.0f);
+    ImGui::SetItemTooltip(u8"旋回半径 = 速度 / この値");
+
+    if (ImGui::Button(u8"既定値に戻す"))
+    {
+        plane.baseSpeed = 12.0f;
+        plane.boostMultiplier = 3.5f;
+        plane.turnSmoothSpeed = 3.5f;
+        plane.maxTurnRate = 1.6f;
+        plane.maxLookAhead = 0.6f;
+        plane.tiltMax = XM_PI / 6.0f;
+        plane.tiltSmooth = 6.0f;
+        plane.bankTurnRate = 1.6f;
+        plane.rollDuration = 0.6f;
+        plane.minAltitude = -90.0f;
+        plane.maxAltitude = 90.0f;
+        plane.autoPilotSpeed = 8.0f;
+        plane.autoPilotYawRate = 0.35f;
+    }
+}
+
 void GameScene::DrawDebugUI()
 {
-    ImGui::Begin(u8"敵の動き調整");
-
     for (size_t i = 0; i < enemies.size(); i++)
     {
         auto& e = enemies[i];
@@ -91,26 +185,74 @@ void GameScene::DrawDebugUI()
         if (ImGui::CollapsingHeader((std::string(u8"Enemy ") + std::to_string(i)).c_str(),
             ImGuiTreeNodeFlags_DefaultOpen))
         {
+            ImGui::SeparatorText(u8"現在の状態");
+            const char* stateName =
+                (e.state == EnemyState::Attack) ? u8"攻撃" :
+                (e.state == EnemyState::Search) ? u8"捜索" : u8"巡回";
+            const char* phaseName =
+                (e.GetAttackPhase() == AttackPhase::Engage) ? u8"接敵(撃つ)" : u8"離脱";
+
+            ImGui::Text(u8"ステート : %s", stateName);
+            if (e.state == EnemyState::Attack)
+                ImGui::Text(u8"フェーズ : %s  (このパスで %d / %d 発)",
+                    phaseName, e.GetShotsFiredThisPass(), e.shotsPerPass);
+            ImGui::Text(u8"現在位置 : (%.1f, %.1f, %.1f)",
+                e.position.x, e.position.y, e.position.z);
+            ImGui::Checkbox(u8"撃破済み", &e.isDestroyed);
+
+            ImGui::SeparatorText(u8"巡回");
             ImGui::DragFloat3(u8"巡回中心 (patrolCenter)", &e.patrolCenter.x, 0.5f);
             ImGui::DragFloat(u8"水平巡回半径 (XZ)", &e.patrolRadiusXZ, 0.5f, 0.0f, 300.0f);
             ImGui::DragFloat(u8"垂直巡回半径 (Y)", &e.patrolRadiusY, 0.5f, 0.0f, 300.0f);
-            ImGui::DragFloat(u8"速度 (speed)", &e.speed, 0.5f, 0.0f, 100.0f);
+            ImGui::DragFloat(u8"巡回速度 (speed)", &e.speed, 0.5f, 0.0f, 100.0f);
 
-            ImGui::Text(u8"現在位置: (%.1f, %.1f, %.1f)",
-                e.position.x, e.position.y, e.position.z);
-            ImGui::Checkbox(u8"撃破済み", &e.isDestroyed);
+            ImGui::SeparatorText(u8"索敵");
+            ImGui::DragFloat(u8"索敵距離", &e.sightRadius, 0.5f, 0.0f, 300.0f);
+            ImGui::DragFloat(u8"見失う距離", &e.loseSightRadius, 0.5f, 0.0f, 300.0f);
+            ImGui::DragFloat(u8"追い続ける時間", &e.memoryDuration, 0.1f, 0.0f, 20.0f);
+            ImGui::SetItemTooltip(u8"見失ってから最後の目撃位置へ食らいつく秒数");
+
+            ImGui::SeparatorText(u8"追尾");
+            ImGui::DragFloat(u8"追尾速度", &e.combatSpeed, 0.5f, 0.0f, 100.0f);
+            ImGui::SetItemTooltip(u8"自機のブースト(%.1f)より遅くすること。速いと振り切れなくなる",
+                plane.baseSpeed * plane.boostMultiplier);
+            ImGui::DragFloat(u8"追尾旋回レート", &e.combatTurnRate, 0.05f, 0.0f, 5.0f);
+            ImGui::SetItemTooltip(u8"自機の旋回(%.2f)より遅くすること。速いと内側に入れなくなる",
+                plane.maxTurnRate);
+
+            ImGui::SeparatorText(u8"攻撃パス");
+            ImGui::DragInt(u8"1パスの弾数", &e.shotsPerPass, 0.1f, 1, 20);
+            ImGui::SetItemTooltip(u8"これだけ撃ったら必ず離脱する");
+            ImGui::DragFloat(u8"連射間隔", &e.fireInterval, 0.01f, 0.05f, 3.0f);
+            ImGui::DragFloat(u8"接敵の時間切れ", &e.engageTimeout, 0.1f, 0.5f, 30.0f);
+            ImGui::SetItemTooltip(u8"撃てないまま張り付くのを防ぐ保険");
+            ImGui::DragFloat(u8"離脱に入る距離", &e.breakawayRange, 0.5f, 0.0f, 100.0f);
+            ImGui::DragFloat(u8"離脱の最短時間", &e.breakawayDuration, 0.1f, 0.0f, 10.0f);
+            ImGui::DragFloat(u8"離脱時の速度倍率", &e.breakawaySpeedMul, 0.05f, 1.0f, 3.0f);
+            ImGui::DragFloat(u8"再突入する距離", &e.repositionDist, 0.5f, 0.0f, 200.0f);
+            ImGui::DragFloat(u8"再突入の時間切れ", &e.repositionTimeout, 0.1f, 0.0f, 30.0f);
+
+            ImGui::SeparatorText(u8"射撃");
+            ImGui::DragFloat(u8"射程", &e.fireRange, 0.5f, 0.0f, 300.0f);
+            float fireAngleDeg = XMConvertToDegrees(e.fireHalfAngle);
+            if (ImGui::DragFloat(u8"発射する角度(度)", &fireAngleDeg, 0.5f, 0.5f, 90.0f))
+                e.fireHalfAngle = XMConvertToRadians(fireAngleDeg);
+            ImGui::SetItemTooltip(u8"機首がこの角度内に狙点を捉えたときだけ撃つ");
+            ImGui::DragFloat(u8"偏差射撃の強さ", &e.leadFactor, 0.05f, 0.0f, 2.0f);
+            ImGui::SetItemTooltip(u8"0で自機の現在位置を直射。1で弾の到達時間ぶん先読みする");
+            ImGui::DragFloat(u8"弾速", &e.bulletSpeed, 0.5f, 1.0f, 200.0f);
+
+            ImGui::SeparatorText(u8"高度制限");
+            ImGui::DragFloat(u8"最低高度", &e.minAltitude, 0.5f, -300.0f, 0.0f);
+            ImGui::DragFloat(u8"最高高度", &e.maxAltitude, 0.5f, 0.0f, 300.0f);
         }
 
         ImGui::PopID();
     }
-
-    ImGui::End();
 }
 
 void GameScene::DrawSpeedLineDebugUI()
 {
-    ImGui::Begin(u8"疾走感エフェクト");
-
     ImGui::Text(u8"現在の強さ : %.2f", plane.GetSpeedLineIntensity());
     ImGui::TextUnformatted(u8"（Shiftでブースト中のみ出ます）");
 
@@ -128,14 +270,10 @@ void GameScene::DrawSpeedLineDebugUI()
     {
         speedLineSettings = Renderer::SpeedLineSettings{};
     }
-
-    ImGui::End();
 }
 
 void GameScene::DrawExhaustDebugUI()
 {
-    ImGui::Begin(u8"噴射炎");
-
     // ここが 0.00 のままなら、描画以前にメッシュ生成が失敗している
     ImGui::Text(u8"現在の長さ : %.2f", exhaust.GetCurrentLength());
 
@@ -164,14 +302,10 @@ void GameScene::DrawExhaustDebugUI()
         exhaust.colorNear = { 0.6f, 0.8f, 1.0f };
         exhaust.colorFar = { 1.0f, 0.45f, 0.1f };
     }
-
-    ImGui::End();
 }
 
 void GameScene::DrawCameraDebugUI()
 {
-    ImGui::Begin(u8"カメラ調整");
-
     ImGui::SeparatorText(u8"距離");
     ImGui::DragFloat(u8"平常時の距離", &camera.distance, 0.5f, 6.0f, 40.0f);
     ImGui::DragFloat(u8"高さ", &camera.heightOffset, 0.1f, 0.0f, 20.0f);
@@ -229,14 +363,10 @@ void GameScene::DrawCameraDebugUI()
         camera.minDistanceRatio = 0.6f;
         camera.maxDistanceRatio = 1.6f;
     }
-
-    ImGui::End();
 }
 
 void GameScene::DrawBackgroundDebugUI()
 {
-    ImGui::Begin(u8"背景(空と海)");
-
     // タイルの大きさと流れ方は実際に飛んで決める値なのでスライダーにしてある。
     // worldUVを切ると従来の「板1枚に引き伸ばし」に戻るので、効果を見比べられる。
     auto section = [](const char* label, Renderer::BackgroundSettings& s)
@@ -320,14 +450,10 @@ void GameScene::DrawBackgroundDebugUI()
         renderer.skySettings = Renderer::BackgroundSettings{ true, 800.0f, 0.27f, 0.35f, 8.0f, 0.50f, { 0.55f, 0.68f, 0.80f }, { 0.35f, 0.58f, 0.85f } };
         renderer.seaSettings = Renderer::BackgroundSettings{ true,  60.0f, 0.31f, 0.40f, 13.0f, 0.85f, { 0.55f, 0.68f, 0.80f }, { 0.10f, 0.28f, 0.45f } };
     }
-
-    ImGui::End();
 }
 
 void GameScene::DrawRadarDebugUI()
 {
-    ImGui::Begin(u8"レーダー");
-
     ImGui::SeparatorText(u8"見た目");
     ImGui::DragFloat(u8"半径(px)", &radar.radius, 1.0f, 30.0f, 300.0f);
     ImGui::DragFloat(u8"画面端からの余白", &radar.margin, 1.0f, 0.0f, 200.0f);
@@ -345,8 +471,6 @@ void GameScene::DrawRadarDebugUI()
 
     if (ImGui::Button(u8"既定値に戻す"))
         radar = Radar{};
-
-    ImGui::End();
 }
 
 void GameScene::DrawOverlayText(const char* mainText, const char* subText,
@@ -850,7 +974,7 @@ void GameScene::UpdatePlaying(float dt)
 
     for (auto& e : enemies)
     {
-        e.UpdateAI(dt, planePos);
+        e.UpdateAI(dt, planePos, plane.GetVelocity());
     }
     const float bulletRadius = 0.1f;
     const auto& bullets = weapon.GetBullets();
@@ -1056,12 +1180,7 @@ void GameScene::Render()
 
 
     // ImGui UIを積む(実際の描画はここ)
-    DrawDebugUI();
-    DrawCameraDebugUI();
-    DrawExhaustDebugUI();
-    DrawSpeedLineDebugUI();
-    DrawRadarDebugUI();
-    DrawBackgroundDebugUI();
+    DrawDebugWindow();
 
     // レーダー。タイトルとリザルトでは自機を操作しないので出さない。
     // Enemyをそのまま渡さずRadarBlipへ削ぐことで、HUDがAIの内部状態に依存しない
@@ -1071,7 +1190,7 @@ void GameScene::Render()
         for (const auto& e : enemies)
         {
             if (e.isDestroyed) continue;
-            radarBlips.push_back({ e.position, e.state == EnemyState::Attack });
+            radarBlips.push_back({ e.position, e.state != EnemyState::Patrol });
         }
         radar.Draw(plane.GetPosition(), plane.GetRotation(), radarBlips);
     }

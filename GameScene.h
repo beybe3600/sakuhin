@@ -21,7 +21,11 @@ public:
     void Render() override;
     void OnMouseMove(int x, int y) override;
     void OnMouseWheel(int delta) override;
-    void DrawDebugUI(); 
+    // 全デバッグUIを1つのウィンドウにタブでまとめる入口。
+    // 下のDraw*DebugUI()はウィンドウを持たず、中身だけを出す。
+    void DrawDebugWindow();
+    void DrawPlaneDebugUI();
+    void DrawDebugUI();
     void DrawCameraDebugUI();
     void DrawExhaustDebugUI();
     void DrawSpeedLineDebugUI();

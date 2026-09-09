@@ -36,6 +36,46 @@ public:
     }
     bool IsDead() const { return hp <= 0; }
     int GetHP() const { return hp; }
+
+    // 現在の実速度。ImGuiで数値を詰めるときの確認用
+    float GetCurrentSpeed() const
+    {
+        return sqrtf(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
+    }
+
+    // ===== 調整パラメータ =====
+    // 飛び心地は実際に飛ばさないと決まらないので、ImGuiから直接触れるようpublicに置く。
+    // 敵の combatSpeed / combatTurnRate はここの値を基準に決めているので、
+    // 速度や旋回を変えたら Enemy 側も合わせて見直すこと。
+
+    // ---- 移動 ----
+    float baseSpeed = 12.0f;        // W押しっぱなしの巡航速度
+    float boostMultiplier = 3.5f;   // Shift時の倍率。baseSpeedと合わせてブースト時 42.0
+    float turnSmoothSpeed = 3.5f;   // 目標姿勢へ追従する速さ
+
+    // ---- 視点移動の制限 ----
+    float maxTurnRate = 1.6f;    // 旋回速度の上限(rad/s) ≒ 92度/秒
+    float maxLookAhead = 0.6f;   // 入力を溜め込める量(rad) ≒ 34度
+
+    // ---- バンク(左右の傾き) ----
+    float tiltMax = XM_PI / 6.0f; // 最大傾き(30度)
+    float tiltSmooth = 6.0f;      // 傾きの補間速度
+    // バンク角に応じて機首を回り込ませる。旋回角速度 = bankTurnRate * sin(バンク角)。
+    // sinで頭打ちになるので暴れない。tiltMaxを上げると旋回の効きも強くなる。
+    float bankTurnRate = 1.6f;    // 最大バンク時の旋回角速度の係数(rad/s)
+
+    // ---- バレルロール ----
+    float rollDuration = 0.6f;
+
+    // ---- 高度制限 ----
+    float minAltitude = -90.0f; // 海に潜れない高さ
+    float maxAltitude = 90.0f;  // 突き抜けられない上限
+
+    // ---- タイトル用の自動操縦 ----
+    float autoPilotSpeed = 8.0f;     // タイトル中の飛行速度
+    float autoPilotYawRate = 0.35f;  // 旋回の角速度(rad/s)
+                                     // 旋回半径 = speed / yawRate ≒ 23
+
 private:
     void UpdateBarrelRoll(float dt);
     void UpdateBank(float dt);
@@ -54,23 +94,12 @@ private:
     bool firstMouse = true;
     float rollDirection = 1.0f;
     XMVECTOR steeringRotation = XMQuaternionIdentity();
-    const float XM_PIDIV6 = XM_PI / 6.0f;
     std::vector<SmokeParticle> smokeParticles;
     float smokeSpawnTimer = 0.0f;
     const float smokeSpawnInterval = 0.03f;
-    // 高度制限
-    const float minAltitude = -90.0f; // 海に潜らない下限
-    const float maxAltitude = 90.0f; // 空を突き抜けない上限
     const std::vector<SmokeParticle>& GetSmokeParticles() const { return smokeParticles; }
 
-    float tiltRoll = 0.0f;        // 左右移動による傾き
-    float tiltMax = XM_PIDIV6;    // 最大傾き（30度）
-    float tiltSmooth = 6.0f;      // 傾きの補間速度
-
-    // ---- 協調旋回 ----
-    // バンク角に応じて機首を回り込ませる。旋回角速度 = bankTurnRate * sin(バンク角)。
-    // sinで頭打ちになるので暴走しない。tiltMaxを上げると旋回の効きも強くなる。
-    float bankTurnRate = 1.6f;   // 最大バンク時の旋回角速度の係数(rad/s)
+    float tiltRoll = 0.0f;        // 左右移動による現在の傾き
 
     // 左入力に対するバンクの向き。+1.0fで「左入力 → 左へ倒れて左へ回る」。
     // 見た目と旋回方向をまとめて反転したいときは、ここだけを -1.0f にする。
@@ -85,29 +114,14 @@ private:
     // バレルロール
     bool isRolling = false;
     float rollTimer = 0.0f;
-    float rollDuration = 0.6f;
     float rollAngle = 0.0f;
     bool prevSpaceDown = false;
 
     float speedLineIntensity = 0.0f;
     float speedLineTime = 0.0f;
 
-    // 移動パラメータ
-    float baseSpeed = 5.0f;
-    float boostMultiplier = 4.5f;
-    float turnSmoothSpeed = 3.5f;
-
-    // 視点移動の制限
-    float maxTurnRate = 1.6f;    // 旋回速度の上限(rad/s) ≒ 92度/秒
-    float maxLookAhead = 0.6f;   // 入力を溜め込める上限(rad) ≒ 34度
-
     // 実際に機体へ適用されている角度。yaw/pitchはマウスが積み上げた目標値で、
     // こちらが上限をかけながらそこへ追いついていく。
     float appliedYaw = 0.0f;
     float appliedPitch = 0.0f;
-
-    // タイトル用の自動操縦パラメータ
-    float autoPilotSpeed = 8.0f;     // タイトル中の飛行速度
-    float autoPilotYawRate = 0.35f;  // 旋回の角速度(rad/s)
-                                     // 旋回半径 = speed / yawRate ≒ 23
 };

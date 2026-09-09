@@ -8,7 +8,17 @@ using namespace DirectX;
 enum class EnemyState
 {
     Patrol,
-    Attack
+    Attack,  // 自機を捕捉し、攻撃パスを繰り返す
+    Search   // 見失った直後。最後に見た位置へしばらく食らいつく
+};
+
+// 1回の攻撃パスは Engage(複数回撃つ) -> Breakaway(離脱) の2フェーズで1周する。
+// 張り付いたまま撃ち続けさせないための区切りであり、
+// Breakaway 中に敵が自機の側方～前方へ抜けることで自機側の反撃の窓が生まれる。
+enum class AttackPhase
+{
+    Engage,
+    Breakaway
 };
 
 class Enemy
@@ -38,24 +48,51 @@ public:
     float bankSmooth = 3.0f;         // バンクの追従速度
     float waypointTimeout = 12.0f;   // 回り込めないまま経過したら目標を選び直す秒数
 
-    // ===== 索敵・攻撃AI =====
+    // ===== 高度制限 =====
+    // 追尾させると巡回エリアの外へ出るため、自機と同様の天井/床が要る
+    float minAltitude = -80.0f;
+    float maxAltitude = 85.0f;
+
+    // ===== 索敵 =====
     EnemyState state = EnemyState::Patrol;
-    float sightRadius = 40.0f;
-    float loseSightRadius = 55.0f;
+    float sightRadius = 40.0f;      // 未捕捉時の索敵距離
+    float loseSightRadius = 55.0f;  // 捕捉後はここまで粘る
     float sightHalfAngle = XM_PIDIV4;
-    float turnSpeed = 3.0f;
+    float memoryDuration = 4.0f;    // 見失ってから追い続ける秒数(Search)
+
+    // ===== 戦闘機動 =====
+    // 速度・旋回とも自機(ブースト42 / 旋回1.6)より必ず低く保つこと。
+    // ここを上回ると「振り切れない・追いつけない」不利な張り付きが起きる。
+    float combatSpeed = 30.0f;      // 追尾中の速度。自機の巡航(12)より速く、ブースト(42)より遅い
+    float combatTurnRate = 1.1f;    // 追尾中の旋回レート上限(rad/s)
+
+    int   shotsPerPass = 3;         // 1回の攻撃パスで撃つ弾数。撃ち切ったら離脱する
+    float engageTimeout = 6.0f;     // 撃ち切れなくてもこの秒数で離脱へ移る
+    float breakawayRange = 14.0f;   // これより近づいたら撃ち切る前でも離脱
+    float breakawayDuration = 1.6f; // 最低限この秒数は離脱を続ける
+    float breakawaySpeedMul = 1.4f; // 離脱中だけ加速して距離を作る
+    float repositionDist = 35.0f;   // ここまで離れたら再突入
+    float repositionTimeout = 5.0f; // 離れられなくても最終的に再突入させる保険
+
+    float fireRange = 45.0f;
+    float fireHalfAngle = 0.2094f;  // 約12度。機首が捉えているときだけ撃つ
+    float leadFactor = 1.0f;        // 偏差射撃の強さ。0で直射
 
     // ===== 攻撃用の弾 =====
     std::vector<Bullet> bullets;
     float fireCooldown = 0.0f;
-    float fireInterval = 1.2f;
+    float fireInterval = 0.45f;   // 1パス内の連射間隔
     float bulletSpeed = 25.0f;
     float bulletLifeTime = 4.0f;
     int bulletDamage = 1;
 
     void Update(float dt);
-    void UpdateAI(float dt, const XMFLOAT3& playerPos);
+    void UpdateAI(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& playerVel);
     bool CheckHit(const XMFLOAT3& bulletPos, float bulletRadius) const;
+
+    // デバッグ表示用
+    AttackPhase GetAttackPhase() const { return attackPhase; }
+    int GetShotsFiredThisPass() const { return shotsFiredThisPass; }
 
     void TakeDamage(int amount)
     {
@@ -79,9 +116,26 @@ private:
     float waypointTimer = 0.0f;
     bool  headingInitialized = false;
 
+    // ===== 戦闘の内部状態 =====
+    AttackPhase attackPhase = AttackPhase::Engage;
+    int   shotsFiredThisPass = 0;
+    float engageTimer = 0.0f;
+    float breakawayTimer = 0.0f;
+    XMFLOAT3 lastKnownPlayerPos = { 0.0f, 0.0f, 0.0f };
+    float searchTimer = 0.0f;
+
+    // 巡回・戦闘・捜索で共通の飛行モデル。
+    // 目標点へ旋回レート上限つきで機首を向け、その向きへ前進する。
+    // 状態ごとに別実装にすると遷移時に姿勢が飛ぶので必ずここを通す。
+    void FlyToward(float dt, const XMFLOAT3& target, float turnRate, float moveSpeed);
     void UpdateBank(float dt, float targetBank);
     void PickNewWaypoint();
     void UpdatePatrol(float dt);
-    void UpdateAttack(float dt, const XMFLOAT3& playerPos);
+    void UpdateCombat(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& playerVel);
+    void UpdateSearch(float dt);
     void UpdateBullets(float dt);
+    void EnterAttack();
+    void EnterPatrol();
+    XMFLOAT3 PredictPlayerPos(const XMFLOAT3& playerPos, const XMFLOAT3& playerVel, float dist) const;
+    void TryFire(const XMFLOAT3& aimPoint, float distToPlayer);
 };

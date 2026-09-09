@@ -6,54 +6,83 @@ void Enemy::Update(float dt)
     UpdatePatrol(dt);
 }
 
-void Enemy::UpdateAI(float dt, const XMFLOAT3& playerPos)
+void Enemy::UpdateAI(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& playerVel)
 {
-    if (isDestroyed) return;
+    // 撃墜済みでも残弾は飛ばし続ける。
+    // ここで即returnすると弾のlifeTimeが進まず、空中で静止したまま
+    // 永久に残って被弾判定だけが生き続ける。
+    if (isDestroyed)
+    {
+        UpdateBullets(dt);
+        return;
+    }
 
     XMVECTOR pos = XMLoadFloat3(&position);
     XMVECTOR ppos = XMLoadFloat3(&playerPos);
     XMVECTOR toPlayer = ppos - pos;
     float dist = XMVectorGetX(XMVector3Length(toPlayer));
 
-    XMVECTOR forward = XMVector3Rotate(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), rotation);
+    // 未捕捉なら sightRadius、捕捉後は loseSightRadius まで粘る
+    float range = (state == EnemyState::Patrol) ? sightRadius : loseSightRadius;
 
     bool canSeePlayer = false;
-    if (dist > 0.0001f && dist <= sightRadius)
+    if (dist > 0.0001f && dist <= range)
     {
-        XMVECTOR dirToPlayer = XMVector3Normalize(toPlayer);
-        float dot = XMVectorGetX(XMVector3Dot(forward, dirToPlayer));
-        float angleCos = cosf(sightHalfAngle);
-        if (dot >= angleCos)
-        {
-            canSeePlayer = true;
-        }
+        XMVECTOR forward = XMVector3Rotate(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), rotation);
+        float dot = XMVectorGetX(XMVector3Dot(forward, toPlayer / dist));
+        canSeePlayer = (dot >= cosf(sightHalfAngle));
     }
 
-    if (state == EnemyState::Attack)
+    // 離脱中は自機に背を向けるので必ず視界を失う。
+    // そこでSearchへ落とすとAttackとの間で発振するため、離脱中は遷移を凍結する。
+    bool inBreakaway = (state == EnemyState::Attack && attackPhase == AttackPhase::Breakaway);
+
+    if (canSeePlayer)
     {
-        if (dist > loseSightRadius)
-        {
-            state = EnemyState::Patrol;
-        }
+        if (state != EnemyState::Attack) EnterAttack();
     }
-    else
+    else if (state == EnemyState::Attack && !inBreakaway)
     {
-        if (canSeePlayer)
-        {
-            state = EnemyState::Attack;
-        }
+        state = EnemyState::Search;
+        searchTimer = 0.0f;
     }
 
-    if (state == EnemyState::Attack)
+    // 交戦中は毎フレーム記憶を更新しておく。
+    // これが無いと離脱明けにSearchへ落ちたとき、古い位置へ飛んでいってしまう。
+    if (state == EnemyState::Attack) lastKnownPlayerPos = playerPos;
+
+    switch (state)
     {
-        UpdateAttack(dt, playerPos);
-    }
-    else
-    {
+    case EnemyState::Attack:
+        UpdateCombat(dt, playerPos, playerVel);
+        break;
+    case EnemyState::Search:
+        UpdateSearch(dt);
+        break;
+    default:
         UpdatePatrol(dt);
+        break;
     }
 
     UpdateBullets(dt);
+}
+
+void Enemy::EnterAttack()
+{
+    state = EnemyState::Attack;
+    attackPhase = AttackPhase::Engage;
+    shotsFiredThisPass = 0;
+    engageTimer = 0.0f;
+    breakawayTimer = 0.0f;
+    fireCooldown = 0.0f;
+}
+
+void Enemy::EnterPatrol()
+{
+    state = EnemyState::Patrol;
+    // 交戦中に巡回エリアから離れているので、古い目標へ引き返さないよう選び直す
+    waypointInitialized = false;
+    waypointTimer = 0.0f;
 }
 
 void Enemy::PickNewWaypoint()
@@ -78,33 +107,18 @@ void Enemy::UpdateBank(float dt, float targetBank)
     rotation = XMQuaternionNormalize(rotation);
 }
 
-void Enemy::UpdatePatrol(float dt)
+void Enemy::FlyToward(float dt, const XMFLOAT3& target, float turnRate, float moveSpeed)
 {
-    if (!waypointInitialized)
-    {
-        PickNewWaypoint();
-        waypointInitialized = true;
-        waypointTimer = 0.0f;
-    }
-
     XMVECTOR pos = XMLoadFloat3(&position);
-    XMVECTOR tgt = XMLoadFloat3(&currentWaypoint);
-    XMVECTOR toTarget = tgt - pos;
+    XMVECTOR toTarget = XMLoadFloat3(&target) - pos;
     float dist = XMVectorGetX(XMVector3Length(toTarget));
 
-    waypointTimer += dt;
-
-    // 旋回半径より内側に目標が入ると永久に回り続けるので、時間切れでも選び直す
-    if (dist <= waypointReachDist || waypointTimer >= waypointTimeout)
-    {
-        PickNewWaypoint();
-        waypointTimer = 0.0f;
-        tgt = XMLoadFloat3(&currentWaypoint);
-        toTarget = tgt - pos;
-    }
-
     // --- 向きたい姿勢を目標方向から作る ---
-    XMVECTOR desiredDir = XMVector3Normalize(toTarget);
+    // 目標に重なっているときは今の向きを維持する（正規化でNaNを出さない）
+    XMVECTOR desiredDir = (dist > 0.0001f)
+        ? toTarget / dist
+        : XMVector3Rotate(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), headingRotation);
+
     XMFLOAT3 dirF;
     XMStoreFloat3(&dirF, desiredDir);
 
@@ -127,7 +141,7 @@ void Enemy::UpdatePatrol(float dt)
 
     if (angle > 0.0001f)
     {
-        float maxStep = patrolTurnRate * dt;
+        float maxStep = turnRate * dt;
         float t = (std::min)(1.0f, maxStep / angle);
         headingRotation = XMQuaternionSlerp(headingRotation, desiredRotation, t);
         headingRotation = XMQuaternionNormalize(headingRotation);
@@ -148,43 +162,146 @@ void Enemy::UpdatePatrol(float dt)
     UpdateBank(dt, targetBank);
 
     // --- 移動は「今向いている方向」へ。目標へ直行しないので進路が弧を描く ---
-    XMVECTOR newPos = pos + currentFwd * (speed * dt);
+    XMVECTOR newPos = pos + currentFwd * (moveSpeed * dt);
     XMStoreFloat3(&position, newPos);
+
+    // 海に突っ込む/際限なく上昇するのを防ぐ
+    position.y = (std::max)(minAltitude, (std::min)(maxAltitude, position.y));
 }
 
-void Enemy::UpdateAttack(float dt, const XMFLOAT3& playerPos)
+void Enemy::UpdatePatrol(float dt)
 {
+    if (!waypointInitialized)
+    {
+        PickNewWaypoint();
+        waypointInitialized = true;
+        waypointTimer = 0.0f;
+    }
+
+    XMVECTOR pos = XMLoadFloat3(&position);
+    XMVECTOR tgt = XMLoadFloat3(&currentWaypoint);
+    float dist = XMVectorGetX(XMVector3Length(tgt - pos));
+
+    waypointTimer += dt;
+
+    // 旋回半径より内側に目標が入ると永久に回り続けるので、時間切れでも選び直す
+    if (dist <= waypointReachDist || waypointTimer >= waypointTimeout)
+    {
+        PickNewWaypoint();
+        waypointTimer = 0.0f;
+    }
+
+    FlyToward(dt, currentWaypoint, patrolTurnRate, speed);
+}
+
+void Enemy::UpdateSearch(float dt)
+{
+    searchTimer += dt;
+
+    FlyToward(dt, lastKnownPlayerPos, combatTurnRate, combatSpeed);
+
+    if (searchTimer >= memoryDuration)
+    {
+        EnterPatrol();
+    }
+}
+
+XMFLOAT3 Enemy::PredictPlayerPos(const XMFLOAT3& playerPos, const XMFLOAT3& playerVel, float dist) const
+{
+    // 弾が届くまでの時間だけ自機の速度で外挿する。
+    // leadFactorを0にすると偏差なしの直射になる（難易度調整用）。
+    float travel = (bulletSpeed > 0.0001f) ? (dist / bulletSpeed) * leadFactor : 0.0f;
+
+    XMVECTOR predicted = XMLoadFloat3(&playerPos) + XMLoadFloat3(&playerVel) * travel;
+    XMFLOAT3 result;
+    XMStoreFloat3(&result, predicted);
+    return result;
+}
+
+void Enemy::TryFire(const XMFLOAT3& aimPoint, float distToPlayer)
+{
+    if (distToPlayer > fireRange) return;
+    if (fireCooldown > 0.0f) return;
+    if (shotsFiredThisPass >= shotsPerPass) return;
+
+    XMVECTOR pos = XMLoadFloat3(&position);
+    XMVECTOR toAim = XMLoadFloat3(&aimPoint) - pos;
+    float len = XMVectorGetX(XMVector3Length(toAim));
+    if (len < 0.0001f) return;
+    XMVECTOR dir = toAim / len;
+
+    // 機首が狙点を捉えているときだけ撃つ。
+    // これが無いと真横や背後へ弾が出て、機首と弾道が別方向という破綻になる。
+    XMVECTOR forward = XMVector3Rotate(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), rotation);
+    if (XMVectorGetX(XMVector3Dot(forward, dir)) < cosf(fireHalfAngle)) return;
+
+    fireCooldown = fireInterval;
+    shotsFiredThisPass++;
+
+    Bullet b;
+    XMStoreFloat3(&b.position, pos + dir * 1.0f);
+    XMStoreFloat3(&b.velocity, dir * bulletSpeed);
+    b.lifeTime = 0.0f;
+    b.damage = bulletDamage;
+    bullets.push_back(b);
+}
+
+void Enemy::UpdateCombat(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& playerVel)
+{
+    // クールダウンは離脱中も進める（再突入直後に即撃てるようにするため）
+    if (fireCooldown > 0.0f) fireCooldown -= dt;
+
     XMVECTOR pos = XMLoadFloat3(&position);
     XMVECTOR ppos = XMLoadFloat3(&playerPos);
-    XMVECTOR dir = XMVector3Normalize(ppos - pos);
+    XMVECTOR toPlayer = ppos - pos;
+    float dist = XMVectorGetX(XMVector3Length(toPlayer));
 
-    XMFLOAT3 dirF;
-    XMStoreFloat3(&dirF, dir);
-    float targetYaw = atan2f(dirF.x, dirF.z);
-    XMVECTOR targetRot = XMQuaternionRotationRollPitchYaw(0.0f, targetYaw, 0.0f);
-
-    // 巡回と同じ headingRotation を回す。
-    // これを介さないと Attack→Patrol に戻った瞬間に姿勢が飛ぶ。
-    float t = 1.0f - expf(-turnSpeed * dt);
-    headingRotation = XMQuaternionSlerp(headingRotation, targetRot, t);
-    headingRotation = XMQuaternionNormalize(headingRotation);
-    headingInitialized = true;
-
-    UpdateBank(dt, 0.0f); // 攻撃中は水平に構える
-
-    fireCooldown -= dt;
-    if (fireCooldown <= 0.0f)
+    if (attackPhase == AttackPhase::Engage)
     {
-        fireCooldown = fireInterval;
+        engageTimer += dt;
 
-        XMVECTOR muzzle = pos + dir * 1.0f;
-        Bullet b;
-        XMStoreFloat3(&b.position, muzzle);
-        XMVECTOR vel = dir * bulletSpeed;
-        XMStoreFloat3(&b.velocity, vel);
-        b.lifeTime = 0.0f;
-        b.damage = bulletDamage;
-        bullets.push_back(b);
+        XMFLOAT3 aimPoint = PredictPlayerPos(playerPos, playerVel, dist);
+        FlyToward(dt, aimPoint, combatTurnRate, combatSpeed);
+        TryFire(aimPoint, dist);
+
+        // 離脱条件は3つ。どれか1つでも満たしたら必ず離れる。
+        //   1) 規定弾数を撃ち切った  … 本来の攻撃パスの終わり
+        //   2) 近づきすぎた          … オーバーシュートと自機貫通の防止
+        //   3) 撃てないまま時間切れ  … 撃てない位置で延々張り付くのを防ぐ保険
+        if (shotsFiredThisPass >= shotsPerPass ||
+            dist <= breakawayRange ||
+            engageTimer >= engageTimeout)
+        {
+            attackPhase = AttackPhase::Breakaway;
+            breakawayTimer = 0.0f;
+        }
+    }
+    else // AttackPhase::Breakaway
+    {
+        breakawayTimer += dt;
+
+        // 自機から見て真っ直ぐ遠ざかる方向へ抜ける。
+        // 背を向けて直線的に離れるこの間が、自機側の反撃の窓になる。
+        XMVECTOR awayDir = (dist > 0.0001f)
+            ? -(toPlayer / dist)
+            : XMVector3Rotate(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), headingRotation);
+
+        XMFLOAT3 target;
+        XMStoreFloat3(&target, pos + awayDir * 200.0f);
+
+        FlyToward(dt, target, combatTurnRate, combatSpeed * breakawaySpeedMul);
+
+        // 十分離れたら再突入。自機に追い回されて離れられない場合も
+        // repositionTimeout で必ず攻撃へ戻し、逃げ続けるだけの状態を作らない。
+        bool farEnough = (breakawayTimer >= breakawayDuration && dist >= repositionDist);
+        bool timedOut = (breakawayTimer >= breakawayDuration + repositionTimeout);
+
+        if (farEnough || timedOut)
+        {
+            attackPhase = AttackPhase::Engage;
+            shotsFiredThisPass = 0;
+            engageTimer = 0.0f;
+        }
     }
 }
 
