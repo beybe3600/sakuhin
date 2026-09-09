@@ -47,6 +47,12 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow)
     DWORD last = timeGetTime();
     while (window.ProcessMessage())
     {
+        // ウィンドウサイズが変わっていたら、描画命令を積む前にバックバッファを作り直す。
+        // 描画中にRTVを差し替えると危険なので、必ずループの先頭で行う。
+        int newWidth = 0, newHeight = 0;
+        if (window.ConsumePendingResize(newWidth, newHeight))
+            renderer.Resize(newWidth, newHeight);
+
         DWORD now = timeGetTime();
         float dt = (now - last) / 1000.0f;
         last = now;

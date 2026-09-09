@@ -83,10 +83,48 @@ Renderer::~Renderer()
     if (dsv)                 dsv->Release();
     if (rtv)                 rtv->Release();
 
+    // フルスクリーンのままスワップチェーンを解放するとD3Dが警告を出して落ちることがあるので、
+    // 必ずウィンドウモードへ戻してから解放する
+    if (swapChain)           swapChain->SetFullscreenState(FALSE, nullptr);
+
     // コンテキスト → スワップチェーン → デバイスの順で解放
     if (context)             context->Release();
     if (swapChain)           swapChain->Release();
     if (device)              device->Release();
+}
+
+void Renderer::Resize(int width, int height)
+{
+    // 最小化すると 0×0 で飛んでくる。ResizeBuffersに0は渡せないので何もしない
+    if (!swapChain || width <= 0 || height <= 0) return;
+    if (width == m_width && height == m_height) return;
+
+    // バックバッファを参照しているビューを全て手放してからでないとResizeBuffersが失敗する
+    context->OMSetRenderTargets(0, nullptr, nullptr);
+    if (dsv) { dsv->Release(); dsv = nullptr; }
+    if (rtv) { rtv->Release(); rtv = nullptr; }
+
+    // 第1引数0 = バッファ枚数を維持、DXGI_FORMAT_UNKNOWN = 現在のフォーマットを維持。
+    // 最後のフラグはCreateDeviceAndSwapChainのsd.Flagsと必ず一致させること
+    HRESULT hr = swapChain->ResizeBuffers(0, static_cast<UINT>(width), static_cast<UINT>(height),
+                                          DXGI_FORMAT_UNKNOWN, 0);
+    if (FAILED(hr))
+    {
+        OutputDebugStringA("ResizeBuffers に失敗しました\n");
+        // ビューを手放したままだと以降の描画が全て落ちるので、元のサイズで作り直して復帰する
+        CreateRenderTarget();
+        CreateDepthStencil();
+        SetViewport();
+        return;
+    }
+
+    m_width = width;
+    m_height = height;
+
+    // 深度バッファはスワップチェーンとは別のテクスチャなので、こちらは自前で作り直す
+    CreateRenderTarget();
+    CreateDepthStencil();  // 中で OMSetRenderTargets まで行う
+    SetViewport();
 }
 
 bool Renderer::Init(HWND hwnd, int width, int height)

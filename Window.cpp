@@ -30,6 +30,16 @@ bool Window::Create(HINSTANCE hInstance, int nCmdShow, int width, int height, co
     return true;
 }
 
+bool Window::ConsumePendingResize(int& outWidth, int& outHeight)
+{
+    if (!resizePending) return false;
+
+    outWidth = pendingWidth;
+    outHeight = pendingHeight;
+    resizePending = false;
+    return true;
+}
+
 bool Window::ProcessMessage()
 {
     MSG msg{};
@@ -58,6 +68,16 @@ LRESULT CALLBACK Window::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
     else
     {
         window = reinterpret_cast<Window*>(GetWindowLongPtr(hwnd, GWLP_USERDATA));
+    }
+
+    // WM_SIZE は SceneManager をバインドする前(ウィンドウ生成中)にも飛んでくるので、
+    // 下の sceneManager 必須のブロックとは分けて処理する。
+    // 最小化は 0x0 で来るため無視する。実際のリサイズはメインループ側で行う。
+    if (window && msg == WM_SIZE && wParam != SIZE_MINIMIZED)
+    {
+        window->pendingWidth = LOWORD(lParam);
+        window->pendingHeight = HIWORD(lParam);
+        window->resizePending = true;
     }
 
     if (window && window->sceneManager)

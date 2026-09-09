@@ -155,6 +155,21 @@ public:
     ~Renderer();
 
     bool Init(HWND hwnd, int width = 1280, int height = 720);
+
+    // クライアント領域のサイズが変わったときに、スワップチェーンと深度バッファを作り直す。
+    // これを呼ばないとバックバッファは生成時のサイズのままで、
+    // ImGuiは実サイズのビューポートに描くため、はみ出した部分(右下のレーダー等)が消える。
+    // 描画中に呼ぶとRTVが差し替わって危険なので、メインループの先頭から呼ぶこと。
+    void Resize(int width, int height);
+
+    // 射影行列用。バックバッファの実サイズから求めるのでリサイズに追従する
+    float GetAspect() const
+    {
+        // Resize()が0サイズを弾いているので通常ここは通らないが、保険として置く
+        return (m_height > 0) ? static_cast<float>(m_width) / static_cast<float>(m_height)
+                              : 16.0f / 9.0f;
+    }
+
     void Begin();
     void End();
 

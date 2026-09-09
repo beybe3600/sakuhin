@@ -1054,6 +1054,12 @@ void GameScene::Render()
 
     renderer.Begin();
 
+    // 射影は9箇所で同じものを作り直していたので、ここで1度だけ作って使い回す。
+    // アスペクトはレンダーターゲットの実サイズから取るので、
+    // ウィンドウのリサイズやフルスクリーンにそのまま追従する。
+    const float aspect = renderer.GetAspect();
+    const XMMATRIX proj = XMMatrixPerspectiveFovLH(XM_PIDIV4, aspect, 0.1f, 1000.0f);
+
     XMMATRIX rotMat = XMMatrixRotationQuaternion(plane.GetRotation());
     XMVECTOR shipForward = XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat);
 
@@ -1066,7 +1072,7 @@ void GameScene::Render()
     const float backgroundExtent = 20.0f;
     const XMMATRIX backgroundScale = XMMatrixScaling(backgroundExtent, 1.0f, backgroundExtent);
     const XMMATRIX backgroundProj =
-        XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 80000.0f);
+        XMMatrixPerspectiveFovLH(XM_PIDIV4, aspect, 0.1f, 80000.0f);
 
     MatrixBuffer skyTop;
     skyTop.world = XMMatrixTranspose(
@@ -1090,13 +1096,13 @@ void GameScene::Render()
         planePosForCloud.y + cloudAltitudeOffset,
         camera.position.z,
         camera.GetViewMatrix(),
-        XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f)
+        proj
     );
 
     MatrixBuffer grid;
     grid.world = XMMatrixIdentity();
     grid.view = XMMatrixTranspose(camera.GetViewMatrix());
-    grid.proj = XMMatrixTranspose(XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f));
+    grid.proj = XMMatrixTranspose(proj);
     renderer.SetMatrix(grid);
     renderer.DrawGrid();
 
@@ -1108,7 +1114,7 @@ void GameScene::Render()
         XMMatrixScaling(modelScale, modelScale, modelScale) * rot *
         XMMatrixTranslation(planePos.x, planePos.y, planePos.z));
     mb.view = XMMatrixTranspose(camera.GetViewMatrix());
-    mb.proj = XMMatrixTranspose(XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f));
+    mb.proj = XMMatrixTranspose(proj);
     playerModel.Draw(renderer, mb);
 
     for (auto& e : enemies)
@@ -1121,7 +1127,7 @@ void GameScene::Render()
             XMMatrixScaling(modelScale, modelScale, modelScale) * enemyRot *
             XMMatrixTranslation(e.position.x, e.position.y, e.position.z));
         emb.view = XMMatrixTranspose(camera.GetViewMatrix());
-        emb.proj = XMMatrixTranspose(XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f));
+        emb.proj = XMMatrixTranspose(proj);
         enemyModel.Draw(renderer, emb);
     }
 
@@ -1138,13 +1144,13 @@ void GameScene::Render()
 
         exhaust.Draw(renderer, nozzles, 3, plane.GetRotation(),
                      camera.GetViewMatrix(),
-                     XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f));
+                     proj);
     }
 
     renderer.DrawSmokeParticles(
         smokeParticles,
         camera.GetViewMatrix(),
-        XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f)
+        proj
     );
 
 
@@ -1154,7 +1160,7 @@ void GameScene::Render()
         bm.world = XMMatrixTranslation(bullet.position.x, bullet.position.y, bullet.position.z);
         bm.world = XMMatrixTranspose(bm.world);
         bm.view = XMMatrixTranspose(camera.GetViewMatrix());
-        bm.proj = XMMatrixTranspose(XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f));
+        bm.proj = XMMatrixTranspose(proj);
         renderer.SetMatrix(bm);
         renderer.DrawBullet();
     }
@@ -1167,7 +1173,7 @@ void GameScene::Render()
             MatrixBuffer bm;
             bm.world = XMMatrixTranspose(XMMatrixTranslation(bullet.position.x, bullet.position.y, bullet.position.z));
             bm.view = XMMatrixTranspose(camera.GetViewMatrix());
-            bm.proj = XMMatrixTranspose(XMMatrixPerspectiveFovLH(XM_PIDIV4, 1280.0f / 720.0f, 0.1f, 1000.0f));
+            bm.proj = XMMatrixTranspose(proj);
             renderer.SetMatrix(bm);
             renderer.DrawBullet();
         }

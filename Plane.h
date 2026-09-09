@@ -49,8 +49,8 @@ public:
     // 速度や旋回を変えたら Enemy 側も合わせて見直すこと。
 
     // ---- 移動 ----
-    float baseSpeed = 12.0f;        // W押しっぱなしの巡航速度
-    float boostMultiplier = 3.5f;   // Shift時の倍率。baseSpeedと合わせてブースト時 42.0
+    float baseSpeed = 30.0f;        // W押しっぱなしの巡航速度
+    float boostMultiplier = 1.5f;   // Shift時の倍率。baseSpeedと合わせてブースト時 42.0
     float turnSmoothSpeed = 3.5f;   // 目標姿勢へ追従する速さ
 
     // ---- 視点移動の制限 ----
