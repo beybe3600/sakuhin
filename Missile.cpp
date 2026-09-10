@@ -75,6 +75,14 @@ void MissileLauncher::UpdateLockOn(float dt, const XMFLOAT3& selfPos, XMVECTOR f
         return;
     }
 
+    // 別の敵へ乗り換えたら進行度は捨てる。
+    // 同じ敵を捉え直した場合は、上の減衰で目減りしたぶんだけを引き継ぐ。
+    if (lockTargetIndex != lockTimerOwner)
+    {
+        lockTimer = 0.0f;
+        lockTimerOwner = lockTargetIndex;
+    }
+
     lockTimer = (std::min)(lockTime, lockTimer + dt);
     lockState = (lockTimer >= lockTime) ? LockState::Locked : LockState::Acquiring;
 }
@@ -86,11 +94,21 @@ void MissileLauncher::TryFire(bool triggerPressed, const std::vector<XMFLOAT3>& 
     if (fireCooldown > 0.0f) return;
     if (origins.empty()) return;
 
+    // 残っているパイロンを左右交互に探す。両方空なら撃てない
+    int slot = -1;
+    for (int n = 0; n < hardpointCount; n++)
+    {
+        int i = (hardpointIndex + n) % hardpointCount;
+        if (hardpointLoaded[i] && i < (int)origins.size()) { slot = i; break; }
+    }
+    if (slot < 0) return;
+
     XMFLOAT3 dir;
     XMStoreFloat3(&dir, XMVector3Normalize(forwardDir));
 
     Missile m;
-    m.position = origins[hardpointIndex % origins.size()];
+    // 搭載表示に使ったのと同じ座標から出す。ずれていると発射の瞬間に瞬間移動して見える
+    m.position = origins[slot];
     m.velocity = { dir.x * missileSpeed, dir.y * missileSpeed, dir.z * missileSpeed };
 
     // ロックしきっていなければ無誘導。まっすぐ飛ぶだけなので当たらない
@@ -98,7 +116,8 @@ void MissileLauncher::TryFire(bool triggerPressed, const std::vector<XMFLOAT3>& 
     m.damage = missileDamage;
     missiles.push_back(m);
 
-    hardpointIndex++;
+    hardpointLoaded[slot] = false;   // 翼下から消える
+    hardpointIndex = slot + 1;
     fireCooldown = fireInterval;
 
     // 発射してもロックは解除しない。解除すると連射のたびに再ロックを待たされる
@@ -141,6 +160,26 @@ void MissileLauncher::Home(Missile& m, const Enemy& target, float dt) const
 void MissileLauncher::UpdateMissiles(float dt, const std::vector<Enemy>& enemies)
 {
     if (fireCooldown > 0.0f) fireCooldown -= dt;
+
+    // 再装填。空きがあるときだけ時間が進み、reloadTimeごとに1発ずつ翼下へ戻る
+    int emptySlot = -1;
+    for (int i = 0; i < hardpointCount; i++)
+    {
+        if (!hardpointLoaded[i]) { emptySlot = i; break; }
+    }
+    if (emptySlot < 0)
+    {
+        reloadTimer = 0.0f;
+    }
+    else
+    {
+        reloadTimer += dt;
+        if (reloadTimer >= reloadTime)
+        {
+            reloadTimer = 0.0f;
+            hardpointLoaded[emptySlot] = true;
+        }
+    }
 
     for (auto& m : missiles)
     {
@@ -185,6 +224,17 @@ void MissileLauncher::ClearLock()
     lockState = LockState::None;
     lockTargetIndex = -1;
     lockTimer = 0.0f;
+    lockTimerOwner = -1;
+}
+
+int MissileLauncher::GetRemaining() const
+{
+    int n = 0;
+    for (int i = 0; i < hardpointCount; i++)
+    {
+        if (hardpointLoaded[i]) n++;
+    }
+    return n;
 }
 
 void MissileLauncher::RemoveMissileAt(size_t index)

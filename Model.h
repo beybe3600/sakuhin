@@ -13,6 +13,13 @@ public:
 
     void Draw(Renderer& renderer, const MatrixBuffer& mb);
 
+    // 読み込み結果の確認用。
+    // LoadFromFile()はCreateBufferの失敗を見ていないので、trueを返しても
+    // 中身が空のことがある。描かれないときはここを見る。
+    bool IsReady() const { return vertexBuffer && indexBuffer && indexCount > 0; }
+    UINT GetIndexCount() const { return indexCount; }
+    bool HasTexture() const { return texture != nullptr; }
+
 private:
     ID3D11Buffer* vertexBuffer = nullptr;
     ID3D11Buffer* indexBuffer = nullptr;

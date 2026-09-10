@@ -59,7 +59,7 @@ public:
 
     // ===== õ“G =====
     EnemyState state = EnemyState::Patrol;
-    float sightRadius = 40.0f;      // –¢•ß‘¨‚Ìõ“G‹——£
+    float sightRadius = 20.0f;      // –¢•ß‘¨‚Ìõ“G‹——£
     float loseSightRadius = 55.0f;  // •ß‘¨Œã‚Í‚±‚±‚Ü‚Å”S‚é
     float sightHalfAngle = XM_PIDIV4;
     float memoryDuration = 4.0f;    // Œ©¸‚Á‚Ä‚©‚ç’Ç‚¢‘±‚¯‚é•b”(Search)

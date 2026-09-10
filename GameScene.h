@@ -135,10 +135,17 @@ private:
                         const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);
     static const XMFLOAT3 engineOffsets[3];
     static const XMFLOAT3 gunOffsets[2];
+    static const XMFLOAT3 missileOffsets[2];   // 翼下のパイロン
     static const XMFLOAT3 wingVaporOffsets[2];
     Model enemyModel;
     std::vector<Enemy> enemies;
     Model playerModel;
+    Model missileModel;
+
+    // AVMT300.objはゲームの流儀に合っていないので、描画時に補正する。
+    // 実測で全長35.6、機首は-X方向、中心は原点から離れた位置にある。
+    float missileLength = 2.5f;     // ワールド単位での全長。自機(約5?7)との比で決める
+    float missileModelYaw = 90.0f;  // 機首を+Zへ向け直すための補正角(度)
     XMFLOAT3 prevPlanePos = { 0.0f, 0.0f, 0.0f };
     bool firstPlaneUpdate = true;
 
@@ -165,6 +172,9 @@ private:
     void UpdateWeaponInput();
     void DrawWeaponHud();
     void DrawLockOnHud(const XMMATRIX& view, const XMMATRIX& proj);
+
+    // ミサイルモデルをゲームの流儀へ直す部分。搭載中と飛翔中で共通
+    XMMATRIX MissileModelFix() const;
 
     // 左クリックの「押した瞬間」。ミサイルは押しっぱなしで連射させない
     bool triggerPressed = false;

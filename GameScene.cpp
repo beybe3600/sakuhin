@@ -14,6 +14,18 @@ const XMFLOAT3 GameScene::gunOffsets[2] = {
     { 0.75f, -0.05f, -0.8f },
     {-0.75f, -0.05f, -0.8f },
 };
+// AVMT300.objはBlenderの原点から離れた場所に、機首を-X方向に向けて置かれている。
+// ゲーム側は「+Zが前方」で位置は中心基準なので、描画時にまとめて補正する。
+// 値は頂点の実測(バウンディングボックスの中心と全長)。
+static const XMFLOAT3 missileModelCenter = { -2.101f, 7.146f, 10.873f };
+static constexpr float missileModelLength = 35.6f;
+
+// 翼下のパイロン。主翼の付け根(±1.4)より内側、機体より下に吊る
+const XMFLOAT3 GameScene::missileOffsets[2] = {
+    { 1.1f, -0.25f, -0.1f },
+    {-1.1f, -0.25f, -0.1f },
+};
+
 const XMFLOAT3 GameScene::wingVaporOffsets[2] = {
     { 1.4f, -0.05f, -0.3f },
     {-1.4f, -0.05f, -0.3f },
@@ -59,6 +71,16 @@ void GameScene::Init()
     else
     {
         OutputDebugStringA("敵機モデルの読み込みに失敗しました\n");
+    }
+
+    // .mtlが同梱されていないが、テクスチャは直接指定するので警告が出るだけで問題ない
+    if (missileModel.LoadFromFile(renderer, "Assets/Weapon/AVMT300.obj"))
+    {
+        missileModel.LoadTexture(renderer, L"Assets/Weapon/Texture/texture.jpg");
+    }
+    else
+    {
+        OutputDebugStringA("ミサイルモデルの読み込みに失敗しました\n");
     }
 
     Enemy e1;
@@ -334,6 +356,36 @@ void GameScene::DrawWeaponDebugUI()
     ImGui::SetItemTooltip(u8"ミサイルの旋回性能。下げるほど曲がりきれず大きく回り込む");
     ImGui::DragFloat(u8"近接信管の半径", &missiles.proximityFuse, 0.1f, 0.0f, 20.0f);
 
+    ImGui::Text(u8"残弾 : %d / 2", missiles.GetRemaining());
+    ImGui::DragFloat(u8"再装填(秒)", &missiles.reloadTime, 0.1f, 0.5f, 30.0f);
+    ImGui::SetItemTooltip(u8"空のパイロン1本あたりの時間。1発ずつ順に戻る");
+
+    ImGui::SeparatorText(u8"ミサイル描画の診断");
+    ImGui::Text(u8"モデル : %s", missileModel.IsReady() ? u8"読み込み済み" : u8"未読み込み");
+    ImGui::Text(u8"インデックス数 : %u", missileModel.GetIndexCount());
+    ImGui::Text(u8"テクスチャ : %s", missileModel.HasTexture() ? u8"あり" : u8"なし");
+    ImGui::Text(u8"スケール : %.5f", missileLength / missileModelLength);
+    if (missiles.GetMissiles().empty())
+    {
+        ImGui::TextUnformatted(u8"飛翔中のミサイル : なし");
+    }
+    else
+    {
+        const Missile& m = missiles.GetMissiles()[0];
+        XMFLOAT3 pp = plane.GetPosition();
+        float dx = m.position.x - pp.x, dy = m.position.y - pp.y, dz = m.position.z - pp.z;
+        ImGui::Text(u8"1発目の位置 : (%.1f, %.1f, %.1f)", m.position.x, m.position.y, m.position.z);
+        ImGui::Text(u8"自機からの距離 : %.1f", sqrtf(dx * dx + dy * dy + dz * dz));
+        ImGui::Text(u8"速度の大きさ : %.1f",
+            sqrtf(m.velocity.x * m.velocity.x + m.velocity.y * m.velocity.y + m.velocity.z * m.velocity.z));
+    }
+
+    ImGui::SeparatorText(u8"ミサイルの見た目");
+    ImGui::DragFloat(u8"全長", &missileLength, 0.05f, 0.1f, 20.0f);
+    ImGui::SetItemTooltip(u8"ワールド単位。自機は全長およそ5?7");
+    ImGui::DragFloat(u8"機首の向き補正(度)", &missileModelYaw, 1.0f, 0.0f, 360.0f);
+    ImGui::SetItemTooltip(u8"前後が逆に見えたら270にする");
+
     // 弾速はここで変えても、既に飛んでいる弾には効かない(次に撃つ弾から反映)
     if (ImGui::Button(u8"既定値に戻す"))
     {
@@ -547,6 +599,16 @@ void GameScene::DrawRadarDebugUI()
         radar = Radar{};
 }
 
+// ミサイルモデルは原点も向きも大きさもゲームの流儀に合っていないので、
+// その補正だけをまとめる。搭載中(自機に固定)と飛翔中で共通に使う。
+XMMATRIX GameScene::MissileModelFix() const
+{
+    const float s = missileLength / missileModelLength;
+    return XMMatrixTranslation(-missileModelCenter.x, -missileModelCenter.y, -missileModelCenter.z) *
+           XMMatrixScaling(s, s, s) *
+           XMMatrixRotationY(XMConvertToRadians(missileModelYaw));
+}
+
 // ロック中の敵を枠で囲う。進行度に応じて外から締まってくる。
 // レーダー(Radar.cpp)と同じく、入力を取らない透明ウィンドウのDrawListに載せる。
 void GameScene::DrawLockOnHud(const XMMATRIX& view, const XMMATRIX& proj)
@@ -655,6 +717,16 @@ void GameScene::DrawWeaponHud()
             ? IM_COL32(90, 255, 170, 255)
             : IM_COL32(150, 150, 150, 120);
         dl->AddText(ImVec2(hudMargin, y), col, e.label);
+
+        // 残弾。パイロンは2本なので3通りしかない
+        if (e.type == WeaponType::Missile)
+        {
+            const int remaining = missiles.GetRemaining();
+            const char* countText = (remaining >= 2) ? "x2" : (remaining == 1) ? "x1" : "x0";
+            ImU32 countCol = (remaining > 0) ? col : IM_COL32(255, 120, 90, 200);
+            dl->AddText(ImVec2(hudMargin + 150.0f, y), countCol, countText);
+        }
+
         y += lineHeight;
     }
 
@@ -1136,6 +1208,20 @@ void GameScene::UpdatePlaying(float dt)
         gunWorldPositions.push_back(gunPos);
     }
 
+    // 翼下のパイロンのワールド座標。
+    // 発射位置と搭載表示で同じ値を使わないと、撃った瞬間に瞬間移動して見える
+    std::vector<XMFLOAT3> missileWorldPositions;
+    for (int i = 0; i < 2; i++)
+    {
+        XMVECTOR localOffset = XMVectorSet(
+            missileOffsets[i].x, missileOffsets[i].y, missileOffsets[i].z, 0.0f);
+        XMVECTOR pylonV = planePosV + XMVector3Rotate(localOffset, plane.GetRotation());
+
+        XMFLOAT3 pylonPos;
+        XMStoreFloat3(&pylonPos, pylonV);
+        missileWorldPositions.push_back(pylonPos);
+    }
+
     PROFILE_BEGIN(u8"武器");
     weapon.Update(dt, firing, gunWorldPositions, forwardV, enemies);
 
@@ -1147,7 +1233,7 @@ void GameScene::UpdatePlaying(float dt)
     if (currentWeapon == WeaponType::Missile)
     {
         missiles.UpdateLockOn(dt, planePos, forwardV, enemies);
-        missiles.TryFire(triggerPressed, gunWorldPositions, forwardV);
+        missiles.TryFire(triggerPressed, missileWorldPositions, forwardV);
     }
     PROFILE_END();
 
@@ -1462,7 +1548,7 @@ void GameScene::Render()
         renderer.DrawBullet();
     }
 
-    // ミサイル。弾メッシュを進行方向へ引き伸ばして流用する
+    // ミサイル
     for (const auto& m : missiles.GetMissiles())
     {
         XMFLOAT3 dir;
@@ -1473,13 +1559,43 @@ void GameScene::Render()
 
         MatrixBuffer bm;
         bm.world = XMMatrixTranspose(
-            XMMatrixScaling(1.2f, 1.2f, 6.0f) *
+            MissileModelFix() *
             XMMatrixRotationRollPitchYaw(pitch, yaw, 0.0f) *
             XMMatrixTranslation(m.position.x, m.position.y, m.position.z));
         bm.view = XMMatrixTranspose(camera.GetViewMatrix());
         bm.proj = XMMatrixTranspose(proj);
-        renderer.SetMatrix(bm);
-        renderer.DrawBullet();
+
+        missileModel.Draw(renderer, bm);
+    }
+
+    // 翼下に吊ってあるミサイル。
+    // 位置は状態として持たず、自機の姿勢からここで組み立てる。
+    // 実機同様に武器の選択に関わらず常に見せる。
+    {
+        XMFLOAT3 pylonBase = plane.GetPosition();
+        XMVECTOR pylonBaseV = XMLoadFloat3(&pylonBase);
+
+        for (int i = 0; i < 2; i++)
+        {
+            if (!missiles.IsHardpointLoaded(i)) continue;
+
+            XMVECTOR localOffset = XMVectorSet(
+                missileOffsets[i].x, missileOffsets[i].y, missileOffsets[i].z, 0.0f);
+            XMVECTOR pylonV = pylonBaseV + XMVector3Rotate(localOffset, plane.GetRotation());
+
+            XMFLOAT3 pylonPos;
+            XMStoreFloat3(&pylonPos, pylonV);
+
+            MatrixBuffer bm;
+            bm.world = XMMatrixTranspose(
+                MissileModelFix() *
+                XMMatrixRotationQuaternion(plane.GetRotation()) *   // 自機と同じ姿勢
+                XMMatrixTranslation(pylonPos.x, pylonPos.y, pylonPos.z));
+            bm.view = XMMatrixTranspose(camera.GetViewMatrix());
+            bm.proj = XMMatrixTranspose(proj);
+
+            missileModel.Draw(renderer, bm);
+        }
     }
 
     // 敵弾の描画

@@ -56,7 +56,13 @@ public:
     void ClearLock();
 
     // 決着時。Result中は更新しないので、残すと空中で静止したまま描かれ続ける
-    void Clear() { missiles.clear(); ClearLock(); }
+    void Clear()
+    {
+        missiles.clear();
+        ClearLock();
+        for (int i = 0; i < hardpointCount; i++) hardpointLoaded[i] = true;
+        reloadTimer = 0.0f;
+    }
 
     void RemoveMissileAt(size_t index);
 
@@ -64,6 +70,15 @@ public:
     LockState GetLockState() const { return lockState; }
     int   GetLockTargetIndex() const { return lockTargetIndex; }
     float GetLockProgress() const { return (lockTime > 0.0f) ? (lockTimer / lockTime) : 1.0f; }
+
+    // 搭載中のミサイルは自機に固定なので、位置は持たずフラグだけを持つ。
+    // 描画側が自機の姿勢からパイロンのワールド座標を毎フレーム求める。
+    bool IsHardpointLoaded(int index) const
+    {
+        return (index >= 0 && index < hardpointCount) && hardpointLoaded[index];
+    }
+    int GetRemaining() const;
+    float GetReloadProgress() const { return (reloadTime > 0.0f) ? (reloadTimer / reloadTime) : 1.0f; }
 
     // ===== 調整用パラメータ =====
     // デバッグウィンドウから実行中に触るため公開している(Enemyと同じ流儀)
@@ -78,7 +93,7 @@ public:
     float lockDecayRate = 2.0f;              // 外したとき進行度が戻る速さ。即0にしない
 
     float fireInterval = 0.8f;
-    float missileSpeed = 90.0f;
+    float missileSpeed = 60.0f;
     float missileLifeTime = 10.0f;
     int   missileDamage = 5;
 
@@ -91,6 +106,10 @@ public:
 
     // 高速なので点で当てると擦り抜ける。この距離まで寄ったら起爆する
     float proximityFuse = 4.0f;
+
+    // 空のパイロン1本あたりの再装填時間。
+    // これが無いと1ゲーム2発で打ち止めになる。
+    float reloadTime = 4.0f;
 
 private:
     // 前方コーンと距離の条件を満たしているか。取得と維持で条件を変えるため引数で受ける
@@ -108,7 +127,18 @@ private:
     float fireCooldown = 0.0f;
     int   hardpointIndex = 0;   // 左右の翼から交互に撃つ
 
+    // 翼下のパイロン。残っているかどうかだけを持つ
+    static constexpr int hardpointCount = 2;
+    bool  hardpointLoaded[hardpointCount] = { true, true };
+    float reloadTimer = 0.0f;
+
     LockState lockState = LockState::None;
     int   lockTargetIndex = -1;
     float lockTimer = 0.0f;
+
+    // lockTimerが「どの敵に対して」溜まったものかを覚えておく。
+    // 一瞬見失ってすぐ捉え直したときは進行度を活かしたいが、
+    // 別の敵へ乗り換えたときまで引き継ぐと、溜めた進行度がそのまま
+    // 別の敵のロックに化けて即Lockedになってしまう。
+    int   lockTimerOwner = -1;
 };
