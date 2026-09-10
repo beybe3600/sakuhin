@@ -18,8 +18,6 @@ Renderer::~Renderer()
     if (modelPixelShader)    modelPixelShader->Release();
     if (modelVertexShader)   modelVertexShader->Release();
 
-    // グリッド
-    if (gridVertexBuffer)    gridVertexBuffer->Release();
 
     // SkyPlanes
     if (skyTopVertexBuffer)  skyTopVertexBuffer->Release();
@@ -155,7 +153,6 @@ bool Renderer::Init(HWND hwnd, int width, int height)
 
     CreateCube();
     CreateSkyPlanes();
-    CreateGrid();
     CreateBulletMesh();
     CreateSmokeMesh();
     LoadSmokeShader();
@@ -540,58 +537,6 @@ void Renderer::DrawSkyBottom(const XMFLOAT3& cameraPos, float time)
     context->RSSetState(rasterState);
     context->OMSetDepthStencilState(depthState, 1);
 }
-void Renderer::CreateGrid()
-{
-    std::vector<Vertex> lines;
-
-    const int   halfSize = 20;
-    const float spacing = 1.0f;
-    XMFLOAT3 gridColor = { 0.5f, 0.5f, 0.5f };
-    XMFLOAT3 axisColorX = { 1.0f, 0.0f, 0.0f };
-    XMFLOAT3 axisColorZ = { 0.0f, 0.0f, 1.0f };
-
-    for (int i = -halfSize; i <= halfSize; i++)
-    {
-        float pos = i * spacing;
-
-        XMFLOAT3 colA = (i == 0) ? axisColorZ : gridColor;
-        lines.push_back({ { pos, 0.0f, -halfSize * spacing }, colA, {0.0f, 0.0f} });
-        lines.push_back({ { pos, 0.0f,  halfSize * spacing }, colA, {0.0f, 0.0f} });
-
-        XMFLOAT3 colB = (i == 0) ? axisColorX : gridColor;
-        lines.push_back({ { -halfSize * spacing, 0.0f, pos }, colB, {0.0f, 0.0f} });
-        lines.push_back({ {  halfSize * spacing, 0.0f, pos }, colB, {0.0f, 0.0f} });
-    }
-
-    gridVertexCount = (UINT)lines.size();
-
-    D3D11_BUFFER_DESC vbd{};
-    vbd.Usage = D3D11_USAGE_DEFAULT;
-    vbd.ByteWidth = (UINT)(sizeof(Vertex) * lines.size());
-    vbd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-
-    D3D11_SUBRESOURCE_DATA vinit{};
-    vinit.pSysMem = lines.data();
-
-    device->CreateBuffer(&vbd, &vinit, &gridVertexBuffer);
-}
-
-void Renderer::DrawGrid()
-{
-    context->VSSetShader(vertexShader, nullptr, 0);
-    context->PSSetShader(pixelShader, nullptr, 0);
-    context->IASetInputLayout(inputLayout);
-
-    UINT stride = sizeof(Vertex);
-    UINT offset = 0;
-    context->IASetVertexBuffers(0, 1, &gridVertexBuffer, &stride, &offset);
-    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_LINELIST);
-
-    context->Draw(gridVertexCount, 0);
-
-    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-}
-
 bool Renderer::CreateDeviceAndSwapChain(HWND hwnd)
 {
     DXGI_SWAP_CHAIN_DESC sd{};

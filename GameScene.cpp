@@ -93,6 +93,7 @@ void GameScene::DrawDebugWindow()
     {
         if (ImGui::BeginTabItem(u8"性能"))     { DrawPerfDebugUI();       ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"自機"))     { DrawPlaneDebugUI();      ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"武器"))     { DrawWeaponDebugUI();     ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"敵"))       { DrawDebugUI();           ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"カメラ"))   { DrawCameraDebugUI();     ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"噴射炎"))   { DrawExhaustDebugUI();    ImGui::EndTabItem(); }
@@ -278,6 +279,70 @@ void GameScene::DrawSpeedLineDebugUI()
     if (ImGui::Button(u8"既定値に戻す"))
     {
         speedLineSettings = Renderer::SpeedLineSettings{};
+    }
+}
+
+void GameScene::DrawWeaponDebugUI()
+{
+    ImGui::Text(u8"選択中 : %s",
+        (currentWeapon == WeaponType::Gun) ? u8"機銃" : u8"ミサイル");
+    ImGui::Text(u8"飛翔中の弾 : %d", (int)weapon.GetBullets().size());
+
+    ImGui::SeparatorText(u8"機銃");
+    ImGui::DragFloat(u8"連射間隔(秒)", &weapon.fireInterval, 0.01f, 0.01f, 1.0f);
+    ImGui::DragFloat(u8"弾速", &weapon.bulletSpeed, 1.0f, 1.0f, 300.0f);
+    ImGui::DragFloat(u8"弾の寿命(秒)", &weapon.bulletLifeTime, 0.1f, 0.1f, 20.0f);
+    ImGui::DragInt(u8"威力", &weapon.bulletDamage, 0.1f, 0, 20);
+
+    ImGui::SeparatorText(u8"ホーミング(照準補正)");
+    // 半径を削ると「近いのに曲がらない」不連続な体感になるので、
+    // 効きを弱めたいときは半径ではなく旋回率を下げる
+    ImGui::DragFloat(u8"追尾半径", &weapon.homingRadius, 0.5f, 0.0f, 60.0f);
+
+    // 内部はラジアンだが、感覚で詰めたいので度で見せる
+    float turnDeg = XMConvertToDegrees(weapon.homingTurnRate);
+    if (ImGui::DragFloat(u8"旋回率(度/秒)", &turnDeg, 1.0f, 0.0f, 360.0f))
+    {
+        weapon.homingTurnRate = XMConvertToRadians(turnDeg);
+    }
+
+    ImGui::SeparatorText(u8"ミサイル");
+    ImGui::Text(u8"飛翔中 : %d", (int)missiles.GetMissiles().size());
+    ImGui::Text(u8"ロック : %s (%.0f%%)  対象インデックス %d",
+        (missiles.GetLockState() == LockState::Locked)    ? u8"完了" :
+        (missiles.GetLockState() == LockState::Acquiring) ? u8"進行中" : u8"なし",
+        missiles.GetLockProgress() * 100.0f, missiles.GetLockTargetIndex());
+
+    ImGui::DragFloat(u8"ロック距離", &missiles.lockRange, 0.5f, 0.0f, 300.0f);
+    ImGui::SetItemTooltip(u8"敵の射程(45)より少し外に置くと駆け引きになる");
+    ImGui::DragFloat(u8"ロック維持距離", &missiles.loseLockRange, 0.5f, 0.0f, 400.0f);
+    ImGui::SetItemTooltip(u8"取得より広くしないと、対象がチカチカ入れ替わる");
+
+    float lockDeg = XMConvertToDegrees(missiles.lockHalfAngle);
+    if (ImGui::DragFloat(u8"ロック角度(度)", &lockDeg, 0.5f, 1.0f, 90.0f))
+    {
+        missiles.lockHalfAngle = XMConvertToRadians(lockDeg);
+    }
+    ImGui::DragFloat(u8"ロック時間(秒)", &missiles.lockTime, 0.05f, 0.1f, 5.0f);
+    ImGui::DragFloat(u8"発射間隔(秒)", &missiles.fireInterval, 0.05f, 0.1f, 5.0f);
+    ImGui::DragFloat(u8"ミサイル速度", &missiles.missileSpeed, 1.0f, 10.0f, 300.0f);
+    ImGui::DragInt(u8"ミサイル威力", &missiles.missileDamage, 0.1f, 1, 50);
+
+    ImGui::DragFloat(u8"航法定数(N)", &missiles.navConstant, 0.1f, 1.0f, 10.0f);
+    ImGui::SetItemTooltip(u8"視線の回転にどれだけ強く反応するか。実機でも3?5程度");
+    ImGui::DragFloat(u8"横G上限", &missiles.maxLateralAccel, 5.0f, 10.0f, 1000.0f);
+    ImGui::SetItemTooltip(u8"ミサイルの旋回性能。下げるほど曲がりきれず大きく回り込む");
+    ImGui::DragFloat(u8"近接信管の半径", &missiles.proximityFuse, 0.1f, 0.0f, 20.0f);
+
+    // 弾速はここで変えても、既に飛んでいる弾には効かない(次に撃つ弾から反映)
+    if (ImGui::Button(u8"既定値に戻す"))
+    {
+        weapon.fireInterval = 0.12f;
+        weapon.bulletSpeed = 60.0f;
+        weapon.bulletLifeTime = 3.0f;
+        weapon.bulletDamage = 1;
+        weapon.homingRadius = 12.0f;
+        weapon.homingTurnRate = XM_PI * 0.3f;
     }
 }
 
@@ -482,6 +547,137 @@ void GameScene::DrawRadarDebugUI()
         radar = Radar{};
 }
 
+// ロック中の敵を枠で囲う。進行度に応じて外から締まってくる。
+// レーダー(Radar.cpp)と同じく、入力を取らない透明ウィンドウのDrawListに載せる。
+void GameScene::DrawLockOnHud(const XMMATRIX& view, const XMMATRIX& proj)
+{
+    LockState lock = missiles.GetLockState();
+    if (lock == LockState::None) return;
+
+    int index = missiles.GetLockTargetIndex();
+    if (index < 0 || index >= (int)enemies.size()) return;
+    if (enemies[index].isDestroyed) return;
+
+    XMVECTOR targetPos = XMLoadFloat3(&enemies[index].position);
+
+    // カメラの後ろにいると投影が裏返って画面の変な位置に出るので描かない
+    XMVECTOR viewPos = XMVector3TransformCoord(targetPos, view);
+    if (XMVectorGetZ(viewPos) <= 0.1f) return;
+
+    ImGuiIO& io = ImGui::GetIO();
+    XMVECTOR screen = XMVector3Project(targetPos,
+        0.0f, 0.0f, io.DisplaySize.x, io.DisplaySize.y, 0.0f, 1.0f,
+        proj, view, XMMatrixIdentity());
+
+    const float sx = XMVectorGetX(screen);
+    const float sy = XMVectorGetY(screen);
+
+    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+    ImGui::SetNextWindowSize(io.DisplaySize);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::Begin("##LockOn", nullptr,
+        ImGuiWindowFlags_NoDecoration |
+        ImGuiWindowFlags_NoInputs |
+        ImGuiWindowFlags_NoSavedSettings |
+        ImGuiWindowFlags_NoBringToFrontOnFocus |
+        ImGuiWindowFlags_NoFocusOnAppearing);
+
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+
+    // 進行度0で大きく、1で締まりきる。閉じた瞬間が発射できる合図になる
+    const float t = (std::min)(1.0f, missiles.GetLockProgress());
+    const float half = 70.0f - 40.0f * t;
+
+    if (lock == LockState::Locked)
+    {
+        // 完了は赤で明滅させる。機銃の照準と混ざらないよう色を変えている
+        const bool blink = fmodf(sceneTime, 0.6f) < 0.35f;
+        ImU32 col = IM_COL32(255, 70, 60, blink ? 255 : 120);
+        dl->AddRect(ImVec2(sx - half, sy - half), ImVec2(sx + half, sy + half), col, 0.0f, 0, 2.5f);
+        dl->AddText(ImVec2(sx - half, sy - half - 18.0f), col, u8"LOCK ON");
+    }
+    else
+    {
+        // 進行中は四隅だけを描いて、締まっていく動きを見せる
+        const ImU32 col = IM_COL32(255, 230, 120, 200);
+        const float len = half * 0.4f;
+        const ImVec2 corner[4] = {
+            ImVec2(sx - half, sy - half), ImVec2(sx + half, sy - half),
+            ImVec2(sx - half, sy + half), ImVec2(sx + half, sy + half)
+        };
+        const float dx[4] = {  1.0f, -1.0f,  1.0f, -1.0f };
+        const float dy[4] = {  1.0f,  1.0f, -1.0f, -1.0f };
+        for (int i = 0; i < 4; i++)
+        {
+            dl->AddLine(corner[i], ImVec2(corner[i].x + len * dx[i], corner[i].y), col, 2.0f);
+            dl->AddLine(corner[i], ImVec2(corner[i].x, corner[i].y + len * dy[i]), col, 2.0f);
+        }
+    }
+
+    ImGui::End();
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
+}
+
+// 現在の武器を画面左下に出す。レーダーと同じく透明ウィンドウのDrawListに載せる
+void GameScene::DrawWeaponHud()
+{
+    ImGuiIO& io = ImGui::GetIO();
+
+    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+    ImGui::SetNextWindowSize(io.DisplaySize);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::Begin("##WeaponHud", nullptr,
+        ImGuiWindowFlags_NoDecoration |
+        ImGuiWindowFlags_NoInputs |
+        ImGuiWindowFlags_NoSavedSettings |
+        ImGuiWindowFlags_NoBringToFrontOnFocus |
+        ImGuiWindowFlags_NoFocusOnAppearing);
+
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+
+    const float hudMargin = 24.0f;
+    const float lineHeight = 24.0f;
+
+    struct Entry { WeaponType type; const char* label; };
+    const Entry entries[] = {
+        { WeaponType::Gun,     u8"[1] 機銃" },
+        { WeaponType::Missile, u8"[2] ミサイル" },
+    };
+
+    float y = io.DisplaySize.y - hudMargin - lineHeight * 2.0f;
+    for (const auto& e : entries)
+    {
+        // 選択中はレーダーと同じ緑。非選択は沈める
+        ImU32 col = (e.type == currentWeapon)
+            ? IM_COL32(90, 255, 170, 255)
+            : IM_COL32(150, 150, 150, 120);
+        dl->AddText(ImVec2(hudMargin, y), col, e.label);
+        y += lineHeight;
+    }
+
+    // ロックの状態は枠でも出しているが、撃てるかどうかは文字でも添える。
+    // 「ロックしきらずに撃つと直進する」仕様なので、見えないと理不尽になる
+    if (currentWeapon == WeaponType::Missile)
+    {
+        LockState lock = missiles.GetLockState();
+        const char* text =
+            (lock == LockState::Locked)    ? u8"LOCK ON" :
+            (lock == LockState::Acquiring) ? u8"ロック中..." : u8"目標なし";
+        ImU32 lockCol =
+            (lock == LockState::Locked)    ? IM_COL32(255, 70, 60, 255) :
+            (lock == LockState::Acquiring) ? IM_COL32(255, 230, 120, 220) :
+                                             IM_COL32(150, 150, 150, 120);
+        dl->AddText(ImVec2(hudMargin, y + 6.0f), lockCol, text);
+    }
+
+    ImGui::End();
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
+}
+
 void GameScene::DrawOverlayText(const char* mainText, const char* subText,
                                 float alpha, float r, float g, float b)
 {
@@ -622,6 +818,10 @@ void GameScene::Update(float dt)
 {
     sceneTime += dt;
 
+    // フェーズに関わらず毎フレーム見る。プレイ中だけ見ていると、
+    // 押しっぱなしのままゲームに入ったときに「押した瞬間」と誤認する
+    UpdateWeaponInput();
+
     switch (phase)
     {
     case Phase::Title:      UpdateTitle(dt);      break;
@@ -641,6 +841,7 @@ void GameScene::EnterResult(ResultKind kind)
     // ★決着の瞬間に飛んでいた弾を消す。
     //   Result中は弾を更新しないので、残すと空中で静止したまま描かれ続ける。
     weapon.Clear();
+    missiles.Clear();
     for (auto& e : enemies)
         e.bullets.clear();
 
@@ -877,6 +1078,35 @@ void GameScene::UpdateTransition(float dt)
     }
 }
 
+// GetAsyncKeyStateは押している間ずっと真を返すため、そのまま使うと
+// 1フレームごとに武器が切り替わってしまう。押した瞬間だけを取り出す。
+// 呼ばれたときにしか記録を更新しないので、毎フレーム必ず通すこと。
+bool GameScene::KeyPressed(int vk)
+{
+    bool now = (GetAsyncKeyState(vk) & 0x8000) != 0;
+    bool pressed = now && !prevKey[vk];
+    prevKey[vk] = now;
+    return pressed;
+}
+
+// 数字キーで武器を選ぶ。同じ武器を選び直しても何も起きない。
+// 左クリックのエッジもここで取る。毎フレーム必ず通る場所に置かないと、
+// 押しっぱなしのままゲームに入ったときに「押した瞬間」と誤認する。
+void GameScene::UpdateWeaponInput()
+{
+    if (KeyPressed('1'))
+    {
+        currentWeapon = WeaponType::Gun;
+
+        // 確定済みロックは維持し、溜まりかけのものだけ捨てる。
+        // 機銃で削ってからミサイルへ戻す、という流れを壊さないため
+        missiles.AbortAcquiring();
+    }
+    if (KeyPressed('2')) currentWeapon = WeaponType::Missile;
+
+    triggerPressed = KeyPressed(VK_LBUTTON);
+}
+
 void GameScene::UpdatePlaying(float dt)
 {
     PROFILE_BEGIN(u8"自機・カメラ");
@@ -884,7 +1114,10 @@ void GameScene::UpdatePlaying(float dt)
     camera.FollowTarget(plane.GetPosition(), plane.GetCameraRotation(), dt, plane.IsBoosting());
     PROFILE_END();
 
-    bool firing = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+    // ミサイルは未実装なので、選択中は撃たない。
+    // weapon.Update()自体は毎フレーム呼ぶので、切り替えても飛んでいる弾は進み続ける
+    bool triggerHeld = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+    bool firing = triggerHeld && (currentWeapon == WeaponType::Gun);
     XMVECTOR forwardV = plane.GetAimDirection();
 
     XMFLOAT3 planePos = plane.GetPosition();
@@ -905,6 +1138,17 @@ void GameScene::UpdatePlaying(float dt)
 
     PROFILE_BEGIN(u8"武器");
     weapon.Update(dt, firing, gunWorldPositions, forwardV, enemies);
+
+    // 飛翔中のミサイルは、選択中かどうかに関わらず進める。
+    // ここを分岐の中に入れると、武器を切り替えた瞬間に空中で静止する
+    missiles.UpdateMissiles(dt, enemies);
+
+    // ロックが進むのはミサイルを選んでいる間だけ
+    if (currentWeapon == WeaponType::Missile)
+    {
+        missiles.UpdateLockOn(dt, planePos, forwardV, enemies);
+        missiles.TryFire(triggerPressed, gunWorldPositions, forwardV);
+    }
     PROFILE_END();
 
     XMFLOAT3 currentEnginePos[3];
@@ -1020,6 +1264,33 @@ void GameScene::UpdatePlaying(float dt)
         // hitした場合はRemoveBulletAtで弾が減っているので、biはインクリメントしない
     }
 
+    // ★ミサイル vs 敵。
+    //   弾より速いので点で当てると擦り抜ける。近接信管ぶん判定を膨らませる
+    for (size_t mi = 0; mi < missiles.GetMissiles().size(); )
+    {
+        const XMFLOAT3 missilePos = missiles.GetMissiles()[mi].position;
+        const int missileDamage = missiles.GetMissiles()[mi].damage;
+
+        bool hit = false;
+        for (auto& e : enemies)
+        {
+            if (e.isDestroyed) continue;
+
+            if (e.CheckHit(missilePos, missiles.proximityFuse))
+            {
+                e.TakeDamage(missileDamage);
+                missiles.RemoveMissileAt(mi);
+                hit = true;
+                break;
+            }
+        }
+
+        if (!hit)
+        {
+            ++mi;
+        }
+    }
+
     // ★敵弾 vs 自機 の当たり判定
     for (auto& e : enemies)
     {
@@ -1124,12 +1395,6 @@ void GameScene::Render()
         proj
     );
 
-    MatrixBuffer grid;
-    grid.world = XMMatrixIdentity();
-    grid.view = XMMatrixTranspose(camera.GetViewMatrix());
-    grid.proj = XMMatrixTranspose(proj);
-    renderer.SetMatrix(grid);
-    renderer.DrawGrid();
     PROFILE_END();
 
     PROFILE_BEGIN(u8"モデル(自機・敵)");
@@ -1197,6 +1462,26 @@ void GameScene::Render()
         renderer.DrawBullet();
     }
 
+    // ミサイル。弾メッシュを進行方向へ引き伸ばして流用する
+    for (const auto& m : missiles.GetMissiles())
+    {
+        XMFLOAT3 dir;
+        XMStoreFloat3(&dir, XMVector3Normalize(XMLoadFloat3(&m.velocity)));
+
+        float yaw = atan2f(dir.x, dir.z);
+        float pitch = -atan2f(dir.y, sqrtf(dir.x * dir.x + dir.z * dir.z));
+
+        MatrixBuffer bm;
+        bm.world = XMMatrixTranspose(
+            XMMatrixScaling(1.2f, 1.2f, 6.0f) *
+            XMMatrixRotationRollPitchYaw(pitch, yaw, 0.0f) *
+            XMMatrixTranslation(m.position.x, m.position.y, m.position.z));
+        bm.view = XMMatrixTranspose(camera.GetViewMatrix());
+        bm.proj = XMMatrixTranspose(proj);
+        renderer.SetMatrix(bm);
+        renderer.DrawBullet();
+    }
+
     // 敵弾の描画
     for (auto& e : enemies)
     {
@@ -1238,6 +1523,13 @@ void GameScene::Render()
             radarBlips.push_back({ e.position, e.state != EnemyState::Patrol });
         }
         radar.Draw(plane.GetPosition(), plane.GetRotation(), radarBlips);
+        DrawWeaponHud();
+
+        // ロック枠はミサイルを選んでいる間だけ。常時出すと画面が散らかる
+        if (currentWeapon == WeaponType::Missile)
+        {
+            DrawLockOnHud(camera.GetViewMatrix(), proj);
+        }
     }
     PROFILE_END();
 

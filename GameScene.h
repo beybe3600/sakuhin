@@ -10,6 +10,7 @@
 #include "Enemy.h"
 #include "ExhaustCone.h"
 #include "Radar.h"
+#include "Missile.h"
 
 class GameScene : public Scene
 {
@@ -26,6 +27,7 @@ public:
     void DrawDebugWindow();
     void DrawPerfDebugUI();
     void DrawPlaneDebugUI();
+    void DrawWeaponDebugUI();
     void DrawDebugUI();
     void DrawCameraDebugUI();
     void DrawExhaustDebugUI();
@@ -144,6 +146,28 @@ private:
     Camera camera;
     Plane plane;
     Weapon weapon;
+    MissileLauncher missiles;
+
+    // ===== 武器切替 =====
+    // ミサイルは未実装。先に切替の枠だけ作り、実装できたら発射処理を足す
+    enum class WeaponType
+    {
+        Gun,      // 数字キー1
+        Missile   // 数字キー2
+    };
+    WeaponType currentWeapon = WeaponType::Gun;
+
+    // GetAsyncKeyStateは押している間ずっと真なので、押した瞬間だけを取り出す。
+    // キーが増えるたびにprevXXXを増やさずに済むよう、状態はまとめて持つ
+    bool prevKey[256] = {};
+    bool KeyPressed(int vk);
+
+    void UpdateWeaponInput();
+    void DrawWeaponHud();
+    void DrawLockOnHud(const XMMATRIX& view, const XMMATRIX& proj);
+
+    // 左クリックの「押した瞬間」。ミサイルは押しっぱなしで連射させない
+    bool triggerPressed = false;
 
     // レーダー。radarBlipsは毎フレーム作り直すとヒープ確保が走るので、
     // メンバに置いてclear()で容量を使い回す

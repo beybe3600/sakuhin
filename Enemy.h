@@ -25,6 +25,10 @@ class Enemy
 {
 public:
     XMFLOAT3 position = { 0.0f, 0.0f, 0.0f };
+
+    // ミサイルの比例航法が目標の速度を要るので公開する。
+    // 移動は巡回・戦闘・捜索すべてFlyToward()を通るので、そこで更新している
+    XMFLOAT3 velocity = { 0.0f, 0.0f, 0.0f };
     XMVECTOR rotation = XMQuaternionIdentity();
     XMFLOAT3 patrolStart = { 0.0f, 0.0f, 0.0f };
     XMFLOAT3 patrolEnd = { 0.0f, 0.0f, 0.0f };

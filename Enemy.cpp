@@ -165,6 +165,10 @@ void Enemy::FlyToward(float dt, const XMFLOAT3& target, float turnRate, float mo
     XMVECTOR newPos = pos + currentFwd * (moveSpeed * dt);
     XMStoreFloat3(&position, newPos);
 
+    // 速度ベクトルを残す(ミサイルの比例航法が使う)。
+    // 高度クランプ前の値なので、上下限に張り付いても向きが暴れない
+    XMStoreFloat3(&velocity, currentFwd * moveSpeed);
+
     // 海に突っ込む/際限なく上昇するのを防ぐ
     position.y = (std::max)(minAltitude, (std::min)(maxAltitude, position.y));
 }

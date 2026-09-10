@@ -216,9 +216,6 @@ public:
     // 行列定数バッファ
     void SetMatrix(const MatrixBuffer& mb);
 
-    // グリッド
-    void CreateGrid();
-    void DrawGrid();
 
 
 
@@ -302,9 +299,6 @@ public:
     // 行列定数バッファ
     ID3D11Buffer* matrixBuffer = nullptr;
 
-    // グリッド
-    ID3D11Buffer* gridVertexBuffer = nullptr;
-    UINT gridVertexCount = 0;
 
     // モデル（テクスチャ付き）
     ID3D11VertexShader* modelVertexShader = nullptr;
