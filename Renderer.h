@@ -83,6 +83,10 @@ public:
         float specularIntensity = 0.9f; // ギラつきの強さ
         float foamIntensity = 0.5f;     // 峰に乗せる白波の量
         float detailFade = 0.0025f;     // 遠景でオクターブを落とす速さ(1/400相当)
+        float windAngle = 0.6f;         // 風向き(ラジアン)。波はこの向きへ進む
+        float crossAngle = 0.5f;        // 風向きの左右に振る2本の波列の開き角(約30度)
+        float sharpness = 1.5f;         // 峰の尖り
+        float warpAmount = 2.0f;        // 直線の波をノイズで歪める量
         DirectX::XMFLOAT3 sunDirection = { 0.35f, 0.45f, 0.82f }; // 太陽へ向かうベクトル
         DirectX::XMFLOAT3 deepColor = { 0.03f, 0.16f, 0.30f };    // 波の谷の色
         DirectX::XMFLOAT3 shallowColor = { 0.12f, 0.45f, 0.62f }; // 波の峰の色
@@ -125,7 +129,8 @@ public:
         float sunX, sunY, sunZ, specularPower;
         float deepR, deepG, deepB, specularIntensity;
         float shallowR, shallowG, shallowB, foamIntensity;
-        float detailFade, seaPadding0, seaPadding1, seaPadding2;
+        float detailFade, windAngle, crossAngle, sharpness;
+        float warpAmount, seaPadding0, seaPadding1, seaPadding2;
     };
     // 上のBackgroundSettingsをGPUへ送る形。HLSL側と並びを合わせること
     struct BackgroundBuffer
@@ -150,6 +155,21 @@ public:
         float intensity;
         float colorFarR, colorFarG, colorFarB;
         float padding;
+    };
+
+    // ダッシュ時にエンジン周りへ掛ける放射ブラーの調整値。ImGuiから触れるようGameSceneが保持する
+    struct EngineBlurSettings
+    {
+        float innerRadius = 0.05f;   // ここまでは最大の強さ(画面の高さ=1の単位)
+        float outerRadius = 0.35f;   // ここで効果が0になる
+        float strength = 0.5f;       // 流れの長さ。中心からの距離に対する割合
+        float maxIntensity = 0.34f;   // ブースト最大時の強さ
+    };
+    // EngineBlurSettingsをGPUへ送る形。HLSL側と並びを合わせること
+    struct EngineBlurBuffer
+    {
+        float centerX, centerY, aspect, intensity;
+        float innerRadius, outerRadius, strength, padding;
     };
     Renderer();
     ~Renderer();
@@ -240,6 +260,12 @@ public:
 
     void LoadSpeedLineShader();
     void DrawSpeedLines(float intensity, float time, const SpeedLineSettings& settings);
+
+    void LoadEngineBlurShader();
+    // Begin()以降オフスクリーンへ描いていたシーンをバックバッファへ移す。
+    // 3Dの描画が終わった直後、スピードラインやHUDの前に1回だけ呼ぶ。
+    // (centerX, centerY)はエンジンのスクリーンUV。intensityが0ならブラーなしでコピーする。
+    void ResolveScene(float centerX, float centerY, float intensity, const EngineBlurSettings& settings);
     void LoadCloudShader();
     void DrawClouds(float centerX, float baseY, float centerZ,
         const XMMATRIX& view, const XMMATRIX& proj);
@@ -251,6 +277,9 @@ private:
     bool CreateDeviceAndSwapChain(HWND hwnd);
     bool CreateRenderTarget();
     bool CreateDepthStencil();
+    bool CreateSceneTarget();
+    void ReleaseSceneTarget();
+    bool sceneResolved = false;  // End()でResolveScene未呼び出しを検知してコピーするため
     void CreateCube();        // 色付きキューブ（テスト用）
     bool CreateStates();
     void SetViewport();
@@ -352,4 +381,12 @@ public:
     ID3D11BlendState* blendStateAdditive = nullptr;
 
     ID3D11DepthStencilState* depthStateNoWrite = nullptr; // 半透明パーティクル用
+
+    // シーン全体の描画先。エンジンブラーで読み返すのでSRVも持つ
+    ID3D11Texture2D* sceneTexture = nullptr;
+    ID3D11RenderTargetView* sceneRTV = nullptr;
+    ID3D11ShaderResourceView* sceneSRV = nullptr;
+    ID3D11SamplerState* sceneSampler = nullptr;
+    ID3D11PixelShader* engineBlurPixelShader = nullptr;
+    ID3D11Buffer* engineBlurCB = nullptr;
 };

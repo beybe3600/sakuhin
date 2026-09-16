@@ -43,6 +43,11 @@ cbuffer SeaBuffer : register(b1)
     float  foamIntensity;     // 峰に乗せる白波の量
 
     float  detailFade;        // 遠景でオクターブを落とす速さ
+    float  windAngle;         // 風向き(ラジアン)。波はこの向きへ進む
+    float  crossAngle;        // 風向きの左右に振る2本の波列の開き角
+    float  sharpness;         // 峰の尖り。大きいほど鋭い
+
+    float  warpAmount;        // 直線の波をノイズで歪める量
     float  seaPadding0;
     float  seaPadding1;
     float  seaPadding2;
@@ -77,26 +82,44 @@ float seaNoise(float2 p)
     return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
 }
 
-// 1オクターブぶんのうねり。
-// ノイズをそのまま高さにすると丸い丘が並ぶだけなので、sinに通して峰を尖らせる。
-// 1-|sin| は谷が広く峰が細い形になり、二乗するとさらに水面らしくなる。
-float seaOctave(float2 p, float t)
+// 1本の波列。dirの向きへ進む平面波を、ノイズで歪めて不規則にする。
+//
+// 以前は「固定のノイズ模様の位相だけを進める」作りだったため、
+// 模様が動かず各セルが脈打つだけで、輪が広がったり縮んだりして見えていた。
+// 本物の波は特定の方向へ進むので、位相を「進行方向に沿った距離 - 時間」で作る。
+float seaWaveTrain(float2 p, float2 dir, float freq, float t, float sharp)
 {
-    float n = seaNoise(p) * 6.2831853 + t;
-    float w = 1.0 - abs(sin(n));
-    return w * w;
+    // tを引くほどdirの向きへ進む。
+    // sqrt(freq)は深水波の分散関係(長い波ほど速く進む)の近似。
+    // これで細かい波が大きなうねりに追い抜かれていく動きが出る。
+    float phase = dot(p, dir) * freq - t * sqrt(freq);
+
+    // 直線のままだと定規で引いた縞になるので、ノイズで位相を歪める(domain warp)。
+    // ノイズ自体もゆっくり風下へ流して、歪みの形が固定されないようにする。
+    phase += (seaNoise(p * freq * 0.35 + dir * t * 0.05) - 0.5) * warpAmount;
+
+    float w = 1.0 - abs(sin(phase));   // 谷が広く峰が細い形
+    return pow(w, sharp);              // sharpが大きいほど峰が鋭く尖る
 }
 
 // 複数オクターブを重ねた波の高さ。
 // detailは「何オクターブ使うか」で、遠景ほど少なくする。
 float seaHeight(float2 p, float t, float detail)
 {
-    // オクターブごとに座標を回転させる。
-    // 回さないと全オクターブの格子が同じ向きに並び、市松模様が見えてしまう。
-    const float2x2 rot = float2x2(0.80, -0.60,
-                                  0.60,  0.80);
+    // 風向きの左右にcrossAngleだけ振った2本の波列を作る。
+    // 実際の海面は1方向の縞ではなく、複数のうねりが交差して菱形の模様になる。
+    float2 wind = float2(cos(windAngle), sin(windAngle));
+    float  cs = cos(crossAngle);
+    float  sn = sin(crossAngle);
+    float2 dirA = float2(wind.x * cs - wind.y * sn,  wind.x * sn + wind.y * cs); // 風向き +θ
+    float2 dirB = float2(wind.x * cs + wind.y * sn, -wind.x * sn + wind.y * cs); // 風向き -θ
+
+    // オクターブごとに方向を少しずらして規則性を消す
+    const float2x2 rot = float2x2(0.96, -0.28,
+                                  0.28,  0.96);
 
     float amp = 1.0;
+    float freq = 1.0;
     float sum = 0.0;
     float norm = 0.0;
 
@@ -107,11 +130,16 @@ float seaHeight(float2 p, float t, float detail)
         // 急に消すと、その境界が輪になって見える。
         float w = saturate(detail - (float)i);
 
-        sum  += seaOctave(p, t * (1.0 + i * 0.3)) * amp * w;
+        float h = seaWaveTrain(p, dirA, freq, t, sharpness)
+                + seaWaveTrain(p, dirB, freq, t, sharpness);
+
+        sum  += h * 0.5 * amp * w;
         norm += amp * w;
 
-        p = mul(rot, p) * 2.1;   // 回してから倍の細かさへ
-        amp *= 0.55;             // 細かい波ほど振幅を落とす
+        freq *= 1.9;             // 倍の細かさへ
+        amp  *= 0.5;             // 細かい波ほど振幅を落とす
+        dirA = mul(rot, dirA);
+        dirB = mul(rot, dirB);
     }
 
     return sum / max(norm, 0.0001);

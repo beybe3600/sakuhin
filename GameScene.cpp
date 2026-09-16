@@ -42,6 +42,7 @@ void GameScene::Init()
     // タイトルから始める。Enterが押されるまで自機は動かない
     phase = Phase::Title;
     prevEnterState = false;
+    adjustMode = false;
     titleElapsed = 0.0f;
     titleOrbitAngle = 0.0f;
     titleTextAlpha = 1.0f;
@@ -428,6 +429,17 @@ void GameScene::DrawExhaustDebugUI()
         exhaust.colorNear = { 0.6f, 0.8f, 1.0f };
         exhaust.colorFar = { 1.0f, 0.45f, 0.1f };
     }
+
+    ImGui::SeparatorText(u8"ダッシュ時のブラー");
+    ImGui::Text(u8"現在の強さ : %.2f", engineBlurAmount);
+    ImGui::DragFloat(u8"最大になる半径", &engineBlurSettings.innerRadius, 0.005f, 0.0f, 1.0f);
+    ImGui::DragFloat(u8"消える半径", &engineBlurSettings.outerRadius, 0.005f, 0.0f, 2.0f);
+    ImGui::DragFloat(u8"流れの長さ", &engineBlurSettings.strength, 0.01f, 0.0f, 2.0f);
+    ImGui::DragFloat(u8"強さ", &engineBlurSettings.maxIntensity, 0.05f, 0.0f, 2.0f);
+    if (ImGui::Button(u8"ブラーを初期値に戻す"))
+    {
+        engineBlurSettings = Renderer::EngineBlurSettings{};
+    }
 }
 
 void GameScene::DrawCameraDebugUI()
@@ -553,6 +565,13 @@ void GameScene::DrawBackgroundDebugUI()
         ImGui::SetItemTooltip(u8"1/波長。0.05なら基本の波長が20ワールド長");
         ImGui::DragFloat(u8"波の高さ", &renderer.seaWave.waveHeight, 0.02f, 0.0f, 10.0f);
         ImGui::DragFloat(u8"波の速さ", &renderer.seaWave.waveSpeed, 0.02f, 0.0f, 6.0f);
+        ImGui::SliderAngle(u8"風向き", &renderer.seaWave.windAngle, -180.0f, 180.0f);
+        ImGui::SetItemTooltip(u8"波はこの向きへ進む");
+        ImGui::SliderAngle(u8"うねりの交差角", &renderer.seaWave.crossAngle, 0.0f, 80.0f);
+        ImGui::SetItemTooltip(u8"風向きの左右に振る2本の波列の開き。0で一方向の縞、大きいほど菱形");
+        ImGui::DragFloat(u8"峰の尖り", &renderer.seaWave.sharpness, 0.02f, 0.3f, 6.0f);
+        ImGui::DragFloat(u8"直線崩し", &renderer.seaWave.warpAmount, 0.05f, 0.0f, 8.0f);
+        ImGui::SetItemTooltip(u8"0だと定規で引いた縞になる。大きいほど不規則");
         ImGui::DragFloat(u8"白波の量", &renderer.seaWave.foamIntensity, 0.01f, 0.0f, 1.0f);
         ImGui::DragFloat(u8"遠景の平坦化", &renderer.seaWave.detailFade, 0.0001f, 0.0f, 0.02f, "%.4f");
         ImGui::SetItemTooltip(u8"大きいほど手前で波が消える。小さすぎると遠景がざらつく");
@@ -1177,6 +1196,13 @@ void GameScene::UpdateWeaponInput()
     if (KeyPressed('2')) currentWeapon = WeaponType::Missile;
 
     triggerPressed = KeyPressed(VK_LBUTTON);
+
+    // 調整モードの切り替え。タイトル・リザルトではEnterが別の意味を持つのでプレイ中だけ
+    if (KeyPressed(VK_RETURN) && phase == Phase::Playing)
+    {
+        adjustMode = !adjustMode;
+        if (!adjustMode) plane.ResetMouse();
+    }
 }
 
 void GameScene::UpdatePlaying(float dt)
@@ -1188,7 +1214,7 @@ void GameScene::UpdatePlaying(float dt)
 
     // ミサイルは未実装なので、選択中は撃たない。
     // weapon.Update()自体は毎フレーム呼ぶので、切り替えても飛んでいる弾は進み続ける
-    bool triggerHeld = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+    bool triggerHeld = !adjustMode && (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
     bool firing = triggerHeld && (currentWeapon == WeaponType::Gun);
     XMVECTOR forwardV = plane.GetAimDirection();
 
@@ -1409,6 +1435,10 @@ void GameScene::UpdatePlaying(float dt)
     // 炎はパーティクルではなく1つの円錐メッシュ。長さだけを更新する
     exhaust.Update(dt, plane.IsBoosting() ? 1.0f : 0.0f);
 
+    // ブラーはON/OFFで切り替わると目に付くので、炎と同じ流儀で指数補間する
+    engineBlurAmount += ((plane.IsBoosting() ? 1.0f : 0.0f) - engineBlurAmount)
+                        * (1.0f - expf(-6.0f * dt));
+
     // シーンを切り替えず、同じ世界のままResultフェーズへ入る。
     // これで決着時の自機の位置をカメラがそのまま周回できる。
     if (plane.IsDead())
@@ -1511,6 +1541,8 @@ void GameScene::Render()
     PROFILE_END();
 
     // 噴射炎。3基のノズル位置を求めて、同じ円錐メッシュを3回描く
+    XMFLOAT2 engineScreenUV = { 0.5f, 0.5f };
+    bool engineOnScreen = false;
     PROFILE_BEGIN(u8"噴射炎");
     {
         XMFLOAT3 nozzles[3];
@@ -1525,6 +1557,21 @@ void GameScene::Render()
         exhaust.Draw(renderer, nozzles, 3, plane.GetRotation(),
                      camera.GetViewMatrix(),
                      proj);
+
+        // ブラーの中心は3ノズルの平均をスクリーンへ投影したもの。
+        // カメラの後ろ(w<=0)に回ったときは投影が反転するのでブラーを切る
+        XMVECTOR center = XMVectorZero();
+        for (int i = 0; i < 3; i++) center += XMLoadFloat3(&nozzles[i]);
+        center = XMVectorScale(center, 1.0f / 3.0f);
+        XMVECTOR clip = XMVector4Transform(XMVectorSetW(center, 1.0f),
+                                           camera.GetViewMatrix() * proj);
+        float w = XMVectorGetW(clip);
+        if (w > 0.001f)
+        {
+            engineScreenUV.x = (XMVectorGetX(clip) / w + 1.0f) * 0.5f;
+            engineScreenUV.y = (1.0f - XMVectorGetY(clip) / w) * 0.5f;
+            engineOnScreen = true;
+        }
     }
     PROFILE_END();
 
@@ -1613,6 +1660,13 @@ void GameScene::Render()
     }
     PROFILE_END();
 
+    // 3Dはここまで。エンジン周りをぼかしながらバックバッファへ移し、以降のHUDはぼかさない
+    PROFILE_BEGIN(u8"エンジンブラー");
+    renderer.ResolveScene(engineScreenUV.x, engineScreenUV.y,
+                          (phase == Phase::Playing && engineOnScreen) ? engineBlurAmount : 0.0f,
+                          engineBlurSettings);
+    PROFILE_END();
+
     // ブースト中に決着するとintensityが最後の値で固まるので、プレイ中だけ描く
     PROFILE_BEGIN(u8"集中線");
     if (phase == Phase::Playing)
@@ -1663,6 +1717,10 @@ void GameScene::Render()
     }
 
     PROFILE_BEGIN(u8"ImGui描画");
+    // 調整モード以外ではカーソルを隠す。ImGuiのWin32バックエンドがWM_SETCURSORで
+    // この種別を見てSetCursor(nullptr)するので、ShowCursor()のカウント管理は不要
+    if (!adjustMode)
+        ImGui::SetMouseCursor(ImGuiMouseCursor_None);
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
     PROFILE_END();
@@ -1681,7 +1739,7 @@ void GameScene::OnMouseMove(int x, int y)
 {
     // タイトル・カメラ移動中は機首を動かさない。
     // Plane側のfirstMouseが立ったままなので、開始直後に視点が飛ぶこともない。
-    if (phase != Phase::Playing) return;
+    if (phase != Phase::Playing || adjustMode) return;
 
     plane.OnMouseMove(x, y);
 }

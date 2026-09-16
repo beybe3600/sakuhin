@@ -14,6 +14,8 @@ public:
     float hitRadius = 1.0f;
 
     void OnMouseMove(int x, int y);
+    // 調整モードから戻ったとき、カーソルを動かした分だけ機首が飛ぶのを防ぐ
+    void ResetMouse() { firstMouse = true; }
     void Update(float dt);
 
     // タイトル用の自動操縦。キーボードを一切読まないので、

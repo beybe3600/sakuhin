@@ -113,6 +113,8 @@ private:
     std::vector<Renderer::Vertex> modelVerts;
     std::vector<uint32_t> modelIdx;
     ExhaustCone exhaust;   // 噴射炎。円錐メッシュ1つをスケールで伸縮させる
+    Renderer::EngineBlurSettings engineBlurSettings;  // ダッシュ時にエンジン周りへ掛ける放射ブラーの調整値
+    float engineBlurAmount = 0.0f;                    // ブースト状態を滑らかにした0～1。ブラーの強さに使う
     Renderer::SpeedLineSettings speedLineSettings;  // 画面端の疾走感エフェクトの調整値
     std::vector<SmokeParticle> smokeParticles;
 
@@ -178,6 +180,10 @@ private:
 
     // 左クリックの「押した瞬間」。ミサイルは押しっぱなしで連射させない
     bool triggerPressed = false;
+
+    // プレイ中にEnterで切り替える調整モード。
+    // カーソルを出してImGuiのデバッグウィンドウを触れるようにし、その間は機首操作と射撃を止める
+    bool adjustMode = false;
 
     // レーダー。radarBlipsは毎フレーム作り直すとヒープ確保が走るので、
     // メンバに置いてclear()で容量を使い回す

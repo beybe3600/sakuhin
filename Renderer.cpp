@@ -77,6 +77,12 @@ Renderer::~Renderer()
     if (depthStateUI)           depthStateUI->Release();
     if (depthStateNoWrite) depthStateNoWrite->Release();
 
+    // エンジンブラー(オフスクリーンシーン)
+    if (engineBlurCB)          engineBlurCB->Release();
+    if (engineBlurPixelShader) engineBlurPixelShader->Release();
+    if (sceneSampler)          sceneSampler->Release();
+    ReleaseSceneTarget();
+
     // RTV/DSV
     if (dsv)                 dsv->Release();
     if (rtv)                 rtv->Release();
@@ -101,6 +107,8 @@ void Renderer::Resize(int width, int height)
     context->OMSetRenderTargets(0, nullptr, nullptr);
     if (dsv) { dsv->Release(); dsv = nullptr; }
     if (rtv) { rtv->Release(); rtv = nullptr; }
+    // シーン用テクスチャはバックバッファと同じ大きさでないとCopyResourceできないので一緒に作り直す
+    ReleaseSceneTarget();
 
     // 第1引数0 = バッファ枚数を維持、DXGI_FORMAT_UNKNOWN = 現在のフォーマットを維持。
     // 最後のフラグはCreateDeviceAndSwapChainのsd.Flagsと必ず一致させること
@@ -112,6 +120,7 @@ void Renderer::Resize(int width, int height)
         // ビューを手放したままだと以降の描画が全て落ちるので、元のサイズで作り直して復帰する
         CreateRenderTarget();
         CreateDepthStencil();
+        CreateSceneTarget();
         SetViewport();
         return;
     }
@@ -122,6 +131,7 @@ void Renderer::Resize(int width, int height)
     // 深度バッファはスワップチェーンとは別のテクスチャなので、こちらは自前で作り直す
     CreateRenderTarget();
     CreateDepthStencil();  // 中で OMSetRenderTargets まで行う
+    CreateSceneTarget();
     SetViewport();
 }
 
@@ -133,6 +143,7 @@ bool Renderer::Init(HWND hwnd, int width, int height)
     if (!CreateDeviceAndSwapChain(hwnd)) return false;
     if (!CreateRenderTarget())           return false;
     if (!CreateDepthStencil())           return false;
+    if (!CreateSceneTarget())            return false;
     if (!CreateStates())                 return false;
 
     // 行列用の定数バッファ作成
@@ -149,6 +160,7 @@ bool Renderer::Init(HWND hwnd, int width, int height)
     LoadSeaShader();        // 海をテクスチャなしで描く用（波の生成 + 反射）
     LoadSkyShader();        // 空をテクスチャなしで描く用（グラデーション + 太陽 + 雲）
     LoadSpeedLineShader();
+    LoadEngineBlurShader(); // 全画面三角形のVSはSpeedLineのものを共用するので、この後に呼ぶ
     LoadCloudShader();
 
     CreateCube();
@@ -402,6 +414,10 @@ void Renderer::ApplySeaWaveSettings(float time)
     cb.shallowB = seaWave.shallowColor.z;
     cb.foamIntensity = seaWave.foamIntensity;
     cb.detailFade = seaWave.detailFade;
+    cb.windAngle = seaWave.windAngle;
+    cb.crossAngle = seaWave.crossAngle;
+    cb.sharpness = seaWave.sharpness;
+    cb.warpAmount = seaWave.warpAmount;
 
     D3D11_MAPPED_SUBRESOURCE mapped{};
     context->Map(seaCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
@@ -648,6 +664,34 @@ bool Renderer::CreateDepthStencil()
     return true;
 }
 
+bool Renderer::CreateSceneTarget()
+{
+    ReleaseSceneTarget();
+
+    // Begin()からResolveScene()までの3D描画はここへ描く。
+    // ブラーのパスでテクスチャとして読み返すので、RTとSRVの両方で使えるようにしておく
+    D3D11_TEXTURE2D_DESC td{};
+    td.Width = m_width;
+    td.Height = m_height;
+    td.MipLevels = 1;
+    td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;   // CopyResourceできるようバックバッファと同じ形式
+    td.SampleDesc.Count = 1;
+    td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+
+    if (FAILED(device->CreateTexture2D(&td, nullptr, &sceneTexture)))            return false;
+    if (FAILED(device->CreateRenderTargetView(sceneTexture, nullptr, &sceneRTV)))   return false;
+    if (FAILED(device->CreateShaderResourceView(sceneTexture, nullptr, &sceneSRV))) return false;
+    return true;
+}
+
+void Renderer::ReleaseSceneTarget()
+{
+    if (sceneSRV)     { sceneSRV->Release();     sceneSRV = nullptr; }
+    if (sceneRTV)     { sceneRTV->Release();     sceneRTV = nullptr; }
+    if (sceneTexture) { sceneTexture->Release(); sceneTexture = nullptr; }
+}
+
 void Renderer::CreateCube()
 {
     Vertex cubeVertices[] =
@@ -730,6 +774,89 @@ void Renderer::LoadSpeedLineShader()
     bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
     bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
     device->CreateBuffer(&bd, nullptr, &speedLineCB);
+}
+
+void Renderer::LoadEngineBlurShader()
+{
+    std::vector<char> psData = LoadFile("EngineBlurPS.cso");
+
+    HRESULT hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &engineBlurPixelShader);
+    if (FAILED(hr)) OutputDebugStringA("EngineBlur PS 作成失敗\n");
+
+    D3D11_BUFFER_DESC bd{};
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.ByteWidth = sizeof(EngineBlurBuffer);
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    device->CreateBuffer(&bd, nullptr, &engineBlurCB);
+
+    // 画面端でサンプルがはみ出しても縁の色を引き伸ばすだけにする
+    D3D11_SAMPLER_DESC sd{};
+    sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+    sd.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
+    sd.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
+    sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+    sd.MaxLOD = D3D11_FLOAT32_MAX;
+    device->CreateSamplerState(&sd, &sceneSampler);
+}
+
+void Renderer::ResolveScene(float centerX, float centerY, float intensity, const EngineBlurSettings& settings)
+{
+    sceneResolved = true;
+
+    // ここから先はバックバッファへ描く。深度バッファはそのまま使い回す
+    context->OMSetRenderTargets(1, &rtv, dsv);
+
+    if (intensity <= 0.001f || !engineBlurPixelShader)
+    {
+        // ブラー無しなら全画面パスを走らせず、GPUコピーで済ませる
+        ID3D11Texture2D* backBuffer = nullptr;
+        if (SUCCEEDED(swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&backBuffer)))
+        {
+            context->CopyResource(backBuffer, sceneTexture);
+            backBuffer->Release();
+        }
+        return;
+    }
+
+    EngineBlurBuffer cb{};
+    cb.centerX = centerX;
+    cb.centerY = centerY;
+    cb.aspect = GetAspect();
+    cb.intensity = intensity * settings.maxIntensity;
+    cb.innerRadius = settings.innerRadius;
+    cb.outerRadius = settings.outerRadius;
+    cb.strength = settings.strength;
+    cb.padding = 0.0f;
+
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    context->Map(engineBlurCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+    memcpy(mapped.pData, &cb, sizeof(cb));
+    context->Unmap(engineBlurCB, 0);
+    context->PSSetConstantBuffers(0, 1, &engineBlurCB);
+    context->PSSetShaderResources(0, 1, &sceneSRV);
+    context->PSSetSamplers(0, 1, &sceneSampler);
+
+    // 全画面を上書きするので深度は無視、ブレンドもしない
+    context->OMSetDepthStencilState(depthStateUI, 1);
+    context->OMSetBlendState(nullptr, nullptr, 0xFFFFFFFF);
+
+    context->VSSetShader(speedLineVertexShader, nullptr, 0);  // 全画面三角形のVSを共用
+    context->PSSetShader(engineBlurPixelShader, nullptr, 0);
+
+    context->IASetInputLayout(nullptr);
+    ID3D11Buffer* nullVB = nullptr;
+    UINT stride = 0, offset = 0;
+    context->IASetVertexBuffers(0, 1, &nullVB, &stride, &offset);
+    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    context->Draw(3, 0);
+
+    // 次のBegin()でsceneRTVをクリアするとき、SRVとして繋がったままだと警告が出るので外す
+    ID3D11ShaderResourceView* nullSRV = nullptr;
+    context->PSSetShaderResources(0, 1, &nullSRV);
+
+    context->OMSetDepthStencilState(depthState, 1);
+    context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
 }
 
 
@@ -953,8 +1080,12 @@ void Renderer::Begin()
     float clearColor[4] = { skySettings.horizonColor.x,
                             skySettings.horizonColor.y,
                             skySettings.horizonColor.z, 1.0f };
-    context->ClearRenderTargetView(rtv, clearColor);
+    // 3Dはまずオフスクリーンのシーン用テクスチャへ描く。
+    // ResolveScene()でエンジン周りをぼかしながらバックバッファへ移し、HUDはその後に重ねる
+    context->ClearRenderTargetView(sceneRTV, clearColor);
     context->ClearDepthStencilView(dsv, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+    context->OMSetRenderTargets(1, &sceneRTV, dsv);
+    sceneResolved = false;
 }
 
 void Renderer::DrawTexturedMesh(
@@ -1219,5 +1350,8 @@ void Renderer::DrawSmokeParticles(
 
 void Renderer::End()
 {
+    // ResolveScene()を呼ばないシーン(タイトル等)でも画面が真っ黒にならないよう、ここでコピーする
+    if (!sceneResolved) ResolveScene(0.5f, 0.5f, 0.0f, EngineBlurSettings{});
+
     swapChain->Present(vsync ? 1 : 0, 0);
 }
