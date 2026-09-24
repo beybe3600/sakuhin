@@ -52,6 +52,7 @@ public:
 
     // ---- 移動 ----
     float baseSpeed = 30.0f;        // W押しっぱなしの巡航速度
+    float idleSpeed = 12.0f;        // 未操作時に勝手に進む速度。W押下でbaseSpeedに切り替わる
     float boostMultiplier = 1.5f;   // Shift時の倍率。baseSpeedと合わせてブースト時 42.0
     float turnSmoothSpeed = 3.5f;   // 目標姿勢へ追従する速さ
 

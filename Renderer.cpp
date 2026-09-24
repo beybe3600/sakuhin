@@ -36,6 +36,9 @@ Renderer::~Renderer()
     if (backgroundCB)          backgroundCB->Release();
     if (seaPixelShader)        seaPixelShader->Release();
     if (seaCB)                 seaCB->Release();
+    if (waveSampler)           waveSampler->Release();
+    if (waveSRV)               waveSRV->Release();
+    if (waveTexture)           waveTexture->Release();
     if (skyPixelShader)        skyPixelShader->Release();
     if (skyCB)                 skyCB->Release();
 
@@ -393,6 +396,60 @@ void Renderer::ApplySkyProcSettings(float time)
     context->PSSetConstantBuffers(1, 1, &skyCB);
 }
 
+void Renderer::CreateWaveTexture(int gridSize)
+{
+    if (waveSRV)     { waveSRV->Release();     waveSRV = nullptr; }
+    if (waveTexture) { waveTexture->Release(); waveTexture = nullptr; }
+
+    // 1チャンネルの浮動小数点。高さは正負どちらも取るので8bitではなくfloatにする
+    D3D11_TEXTURE2D_DESC td{};
+    td.Width = gridSize;
+    td.Height = gridSize;
+    td.MipLevels = 1;
+    td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_R32_FLOAT;
+    td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_DYNAMIC;          // 毎フレームCPUから書き換える
+    td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    td.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+
+    HRESULT hr = device->CreateTexture2D(&td, nullptr, &waveTexture);
+    if (FAILED(hr)) { OutputDebugStringA("Wave texture 作成失敗\n"); return; }
+
+    hr = device->CreateShaderResourceView(waveTexture, nullptr, &waveSRV);
+    if (FAILED(hr)) OutputDebugStringA("Wave SRV 作成失敗\n");
+
+    if (!waveSampler)
+    {
+        // WRAPにすることで、グリッドの周期境界とそのまま噛み合う
+        D3D11_SAMPLER_DESC sd{};
+        sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+        sd.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;
+        sd.AddressV = D3D11_TEXTURE_ADDRESS_WRAP;
+        sd.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+        sd.ComparisonFunc = D3D11_COMPARISON_NEVER;
+        sd.MaxLOD = D3D11_FLOAT32_MAX;
+        device->CreateSamplerState(&sd, &waveSampler);
+    }
+}
+
+void Renderer::UploadWaveHeights(const float* heights, int gridSize, float tileSize)
+{
+    if (!waveTexture || !heights) return;
+    waveTileSize = tileSize;
+
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    if (FAILED(context->Map(waveTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
+
+    // RowPitchは幅*4バイトより大きいことがあるので、1行ずつコピーする
+    const size_t rowBytes = sizeof(float) * gridSize;
+    for (int y = 0; y < gridSize; y++)
+    {
+        memcpy((char*)mapped.pData + mapped.RowPitch * y, heights + y * gridSize, rowBytes);
+    }
+    context->Unmap(waveTexture, 0);
+}
+
 // 波の設定をPSのb1へ送る。b0のBackgroundBufferとは別枠で、両方を併用する。
 void Renderer::ApplySeaWaveSettings(float time)
 {
@@ -418,6 +475,13 @@ void Renderer::ApplySeaWaveSettings(float time)
     cb.crossAngle = seaWave.crossAngle;
     cb.sharpness = seaWave.sharpness;
     cb.warpAmount = seaWave.warpAmount;
+    cb.zenithR = skyProc.zenithColor.x;   // 空と同じ天頂色を映り込みに使う
+    cb.zenithG = skyProc.zenithColor.y;
+    cb.zenithB = skyProc.zenithColor.z;
+    cb.simStrength = seaWave.simStrength;
+    cb.simTileScale = (waveTileSize > 0.0001f) ? (1.0f / waveTileSize) : 0.0f;
+    cb.simEnabled = (seaWave.simEnabled && waveSRV) ? 1.0f : 0.0f;
+    cb.simPadding = 0.0f;
 
     D3D11_MAPPED_SUBRESOURCE mapped{};
     context->Map(seaCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
@@ -527,6 +591,10 @@ void Renderer::DrawSkyBottom(const XMFLOAT3& cameraPos, float time)
         context->PSSetShader(seaPixelShader, nullptr, 0);
         ApplyBackgroundSettings(seaSettings, cameraPos);
         ApplySeaWaveSettings(time);
+
+        // 波動方程式の高さグリッド。未作成なら simEnabled=0 が渡るので読まれない
+        context->PSSetShaderResources(1, 1, &waveSRV);
+        context->PSSetSamplers(1, 1, &waveSampler);
     }
     else if (seaSettings.worldUV)
     {
@@ -1093,7 +1161,8 @@ void Renderer::DrawTexturedMesh(
     ID3D11Buffer* indexBuffer,
     UINT indexCount,
     ID3D11ShaderResourceView* texture,
-    ID3D11SamplerState* sampler)
+    ID3D11SamplerState* sampler,
+    UINT startIndex)
 {
     context->VSSetShader(modelVertexShader, nullptr, 0);
     context->PSSetShader(modelPixelShader, nullptr, 0);
@@ -1108,7 +1177,12 @@ void Renderer::DrawTexturedMesh(
     context->IASetIndexBuffer(indexBuffer, DXGI_FORMAT_R32_UINT, 0);
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-    context->DrawIndexed(indexCount, 0, 0);
+    context->DrawIndexed(indexCount, startIndex, 0);
+}
+
+void Renderer::SetBackfaceCulling(bool enable)
+{
+    context->RSSetState(enable ? rasterState : rasterStateNoCull);
 }
 
 void Renderer::LoadExhaustShader()

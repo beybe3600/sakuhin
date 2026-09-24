@@ -11,6 +11,8 @@
 #include "ExhaustCone.h"
 #include "Radar.h"
 #include "Missile.h"
+#include "WaveSim.h"
+#include "FracturedModel.h"
 
 class GameScene : public Scene
 {
@@ -37,6 +39,27 @@ public:
 private:
     // 海の波を動かすための経過秒。フェーズに関係なく積み続ける
     float sceneTime = 0.0f;
+
+    // ===== 波動方程式の波紋 =====
+    // 海面のうねりとは別に、弾着や航跡から広がる波紋をシミュレーションで作る。
+    // 差分法は固定ステップでないと安定しないので、dtを溜めて1/60秒ごとに進める。
+    void UpdateWaveSim(float dt);
+    void DrawWaveSimDebugUI();
+
+    WaveSim waveSim;
+    float   waveAccum = 0.0f;
+    static constexpr float waveStepDt = 1.0f / 60.0f;
+    static constexpr float seaLevel = -100.0f;      // 海面の高さ(Renderで板を置いている位置)
+
+    // 発生源の調整値
+    float splashRadius = 12.0f;      // 弾着の半径(ワールド)
+    float splashStrength = -1.2f;    // 弾着の深さ。負で凹み
+    float wakeHeight = 25.0f;        // 海面からこの高さ以内を飛ぶと航跡が出る
+    float wakeStrength = -0.06f;     // 航跡の1ステップあたりの強さ
+    float wakeRadius = 8.0f;
+    bool  waveRainTest = false;       // 動作確認用。ランダムな位置に波紋を落とす。確認が済んだらfalseに
+    float waveRainPerSec = 3.0f;
+    float waveRainAccum = 0.0f;
 
     // ===== ゲーム進行フェーズ =====
     // タイトルとゲームを1つのシーンで扱うことで、世界を作り直さずに
@@ -143,6 +166,12 @@ private:
     std::vector<Enemy> enemies;
     Model playerModel;
     Model missileModel;
+
+    // 撃墜時に自機の代わりに描く破片。Renderで自機を描く倍率と同じ値で動かす
+    FracturedModel playerWreck;
+    std::vector<XMFLOAT3> wreckSplashes;   // 今フレーム着水した破片の位置(毎フレームclearして使い回す)
+    static constexpr float modelScale = 0.005f;  // 自機・敵モデルの描画倍率
+    static constexpr int wreckFragmentCount = 12;
 
     // AVMT300.objはゲームの流儀に合っていないので、描画時に補正する。
     // 実測で全長35.6、機首は-X方向、中心は原点から離れた位置にある。

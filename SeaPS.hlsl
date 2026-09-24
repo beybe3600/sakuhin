@@ -48,10 +48,25 @@ cbuffer SeaBuffer : register(b1)
     float  sharpness;         // 峰の尖り。大きいほど鋭い
 
     float  warpAmount;        // 直線の波をノイズで歪める量
-    float  seaPadding0;
-    float  seaPadding1;
-    float  seaPadding2;
+    float3 skyZenithColor;    // 空の天頂色。映り込みのグラデーションに使う(SkyPSと同じ値)
+
+    float  simStrength;       // 波動方程式の波紋を足す強さ
+    float  simTileScale;      // 1 / 波紋グリッド1枚のワールド長
+    float  simEnabled;        // 0で無効
+    float  simPadding;
 };
+
+// 波動方程式(WaveSim)で計算した高さグリッド。
+// CPU側で毎フレーム更新され、周期境界なのでWRAPサンプラーでタイルとして敷き詰められる。
+Texture2D    waveHeightTex : register(t1);
+SamplerState waveSampler   : register(s1);
+
+// ワールド座標(x, z)の位置にある波紋の高さ
+float simHeight(float2 worldXZ)
+{
+    float v = waveHeightTex.Sample(waveSampler, worldXZ * simTileScale).r * simStrength;
+    return (simEnabled < 0.5) ? 0.0 : v;
+}
 
 struct PS_IN
 {
@@ -167,34 +182,89 @@ float4 main(PS_IN input) : SV_TARGET
     float hx = seaHeight(p + float2(eps, 0.0), t, detail);
     float hz = seaHeight(p + float2(0.0, eps), t, detail);
 
+    // 波動方程式の波紋を同じ3点で足す。
+    // pはwaveScaleを掛けた座標なので、ワールド単位のずらし幅はeps/waveScaleになる。
+    // 高さに足してから法線を取るので、波紋の傾きが陰影と反射にそのまま現れる。
+    float2 wxz  = input.worldPos.xz;
+    float  wEps = eps / max(waveScale, 0.0001);
+    h  += simHeight(wxz);
+    hx += simHeight(wxz + float2(wEps, 0.0));
+    hz += simHeight(wxz + float2(0.0, wEps));
+
+    // 遠景ほど波を薄くする。
+    // オクターブを減らしても基本波長の縞は残り、遠くでは1ピクセルに何本も入って固まった筋になる。
+    // 法線の起伏と色の明暗を距離で連続的に弱め、遠くは空を映す平らな面へ近づける。
+    // 0.6を大きくすると近くから薄くなり、小さくすると遠くまで波が残る。
+    float farFade = saturate(1.0 - dist * detailFade * 0.6);
+    farFade *= farFade;
+
     // 傾き(h-hx, h-hz)を横成分、epsを上成分に置くと、その方向が法線になる。
-    float3 normal = normalize(float3((h - hx) * waveHeight,
+    float3 normal = normalize(float3((h - hx) * waveHeight * farFade,
                                      eps,
-                                     (h - hz) * waveHeight));
+                                     (h - hz) * waveHeight * farFade));
+
+    // 色に使う高さも平らへ寄せる(0.45は谷と峰の中間あたり)。差分を取った後に行うこと
+    h = lerp(0.45, h, farFade);
 
     float3 sunDir = normalize(sunDirection);
+    float3 sunColor = float3(1.0, 0.96, 0.88);   // 太陽光はわずかに暖色
 
-    // 谷は暗く深い色、峰は明るい色
-    float3 color = lerp(deepColor, shallowColor, saturate(h));
+    // フレネルと映り込みには、真上へ寄せてなだらかにした法線を使う。
+    // 細かい法線をそのまま使うと、波の面ごとに水の色と空の色がパッと切り替わり、
+    // 画面中が細い筋だらけになる。ギラつきだけ細かい法線で拾えば十分。
+    float3 smoothNormal = normalize(lerp(float3(0.0, 1.0, 0.0), normal, 0.3));
 
-    // 太陽の当たり方。真っ黒にはしたくないので0.5?1.0の範囲に収める
-    float diffuse = saturate(dot(normal, sunDir)) * 0.5 + 0.5;
-    color *= diffuse;
+    // ---- 1. フレネル(Schlick) ----
+    // 水は「真上から見るとほぼ透けて、斜めから見るとほぼ鏡」になる。
+    // 以前は視線の高さだけで決めていたので波ごとの変化がなく、塗った色に光を当てただけに見えた。
+    // 法線を使って面ごとに計算すると、峰の向こう側の斜面だけ空を映す、という水らしい模様になる。
+    float NdotV = saturate(dot(smoothNormal, viewDir));
+    float fresnel = 0.02 + 0.85 * pow(1.0 - NdotV, 5.0);
+
+    // ---- 2. 空の映り込み ----
+    // 反射ベクトルが上を向くほど天頂の色、水平に近いほど地平線の色。
+    // SkyPS.hlslのグラデーションと同じ式(0.55はgradientPowerの既定値)。
+    float3 reflDir = reflect(-viewDir, smoothNormal);
+    float3 skyColor = lerp(horizonColor, skyZenithColor, pow(saturate(reflDir.y), 0.55));
+
+    // 水面は空をそのまま100%では映さない。少し暗く青寄りにすると、
+    // 地平線際でも海が空よりわずかに濃く残り、境界が1本の線として見える
+    skyColor *= float3(0.72, 0.80, 0.92);
+
+    // 太陽の方向を映す面には明るい帯(サンパス)ができる
+    float sunPath = pow(saturate(dot(reflDir, sunDir)), 24.0);
+    skyColor += sunColor * sunPath * 0.5;
+
+    // ---- 3. 水の中の色 ----
+    // 谷は深く暗い色、峰は薄くて光が透けるので明るい色。
+    // 太陽を背にした峰ほど透けて見えるので、その分だけ浅色を足す(散乱の代用)。
+    float3 waterColor = lerp(deepColor, shallowColor, saturate(h) * 0.7);
+    float backlight = saturate(dot(viewDir, -sunDir) * 0.5 + 0.5) * saturate(h);
+    waterColor += shallowColor * backlight * 0.35;
+
+    // 水は拡散反射がほとんど無いので、太陽の当たり方はごく弱くしか乗せない
+    waterColor *= 0.8 + 0.2 * saturate(dot(normal, sunDir));
 
     // 峰の白波。細かい波が見えている近距離だけに出す
     float foam = smoothstep(0.72, 0.95, h) * foamIntensity * saturate(detail - 1.5);
-    color = lerp(color, 1.0, saturate(foam));
+    waterColor = lerp(waterColor, float3(0.9, 0.93, 0.95), saturate(foam));
 
-    // 太陽のギラつき(鏡面反射)。視線と太陽の中間ベクトルに法線が近いほど光る
+    // ---- 4. 合成 ----
+    // 真上から見た面は水の色、斜めから見た面は空の色
+    float3 color = lerp(waterColor, skyColor, saturate(fresnel));
+
+    // 太陽のギラつき。芯(鋭い)と周りの柔らかい光の2段構え。
+    // フレネルを掛けると、遠くの海ほど眩しく、足元は落ち着いた光り方になる
     float3 halfVec = normalize(sunDir + viewDir);
-    float  spec = pow(saturate(dot(normal, halfVec)), specularPower) * specularIntensity;
+    float  NdotH = saturate(dot(normal, halfVec));
+    float  spec = pow(NdotH, specularPower) * specularIntensity
+                + pow(NdotH, specularPower * 0.12) * specularIntensity * 0.08;
+    color += sunColor * spec * (0.25 + 0.75 * fresnel);
 
-    // 視線が水平に近いほど空を映して地平線の色へ寄る。距離フォグも兼ねている
-    float fresnel = saturate(pow(1.0 - saturate(abs(viewDir.y)), fresnelPower) * fresnelStrength);
-    color = lerp(color, horizonColor, fresnel);
-
-    // ギラつきはフォグに沈めたくないので最後に足す
-    color += spec * (1.0 - fresnel * 0.7);
+    // ---- 5. 地平線へ溶かす ----
+    // 空と同じ式。距離フォグも兼ねる
+    float haze = saturate(pow(1.0 - saturate(abs(viewDir.y)), fresnelPower) * fresnelStrength);
+    color = lerp(color, horizonColor, haze);
 
     return float4(color, 1.0);
 }

@@ -186,6 +186,7 @@ void Plane::UpdateMovement(float dt)
     float moveAmount = speed * dt;
 
     // A/Dは旋回専用になったのでここでは読まない(UpdateBankが扱う)
+    // Sの後退は廃止。速度が機首方向を向くと排気が前へ飛ぶため
 
     // --- 移動量の集計 ---
     XMFLOAT3 moveDelta = { 0.0f, 0.0f, 0.0f };
@@ -195,10 +196,12 @@ void Plane::UpdateMovement(float dt)
         moveDelta.y += forward.y * moveAmount;
         moveDelta.z += forward.z * moveAmount;
     }
-    if (GetAsyncKeyState('S') & 0x8000) {
-        moveDelta.x -= forward.x * moveAmount;
-        moveDelta.y -= forward.y * moveAmount;
-        moveDelta.z -= forward.z * moveAmount;
+    else {
+        // 未操作でも機体は止まらず、低速で前進し続ける
+        float idleAmount = idleSpeed * dt;
+        moveDelta.x += forward.x * idleAmount;
+        moveDelta.y += forward.y * idleAmount;
+        moveDelta.z += forward.z * idleAmount;
     }
     position.x += moveDelta.x;
     position.y += moveDelta.y;

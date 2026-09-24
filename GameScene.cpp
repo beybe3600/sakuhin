@@ -65,6 +65,9 @@ void GameScene::Init()
         OutputDebugStringA("戦闘機モデルの読み込みに失敗しました\n");
     }
 
+    if (!playerWreck.Build(renderer, "Assets/StarSparrow/StarSparrow01.obj", wreckFragmentCount))
+        OutputDebugStringA("自機の破片メッシュの作成に失敗しました\n");
+
     if (enemyModel.LoadFromFile(renderer, "Assets/StarSparrow/StarSparrow01.obj"))
     {
         enemyModel.LoadTexture(renderer, L"Assets/StarSparrow/Textures/StarSparrow_Red.png");
@@ -83,6 +86,10 @@ void GameScene::Init()
     {
         OutputDebugStringA("ミサイルモデルの読み込みに失敗しました\n");
     }
+
+    // 波動方程式の波紋。256x256で600ワールドのタイル(1マス約2.3ワールド)
+    waveSim.Init(256);
+    renderer.CreateWaveTexture(waveSim.GridSize());
 
     Enemy e1;
     e1.position = { -10.0f, 10.0f, 40.0f };
@@ -123,6 +130,7 @@ void GameScene::DrawDebugWindow()
         if (ImGui::BeginTabItem(u8"疾走感"))   { DrawSpeedLineDebugUI();  ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"レーダー")) { DrawRadarDebugUI();      ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"背景"))     { DrawBackgroundDebugUI(); ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"波紋"))     { DrawWaveSimDebugUI();    ImGui::EndTabItem(); }
         ImGui::EndTabBar();
     }
 
@@ -180,6 +188,17 @@ void GameScene::DrawPlaneDebugUI()
 
     ImGui::SeparatorText(u8"バレルロール(Space)");
     ImGui::DragFloat(u8"1回転にかかる時間", &plane.rollDuration, 0.01f, 0.1f, 3.0f);
+
+    ImGui::SeparatorText(u8"撃墜時の破片");
+    ImGui::Text(u8"破片数 : %d", playerWreck.GetFragmentCount());
+    ImGui::DragFloat(u8"初速", &playerWreck.burstSpeed, 0.5f, 0.0f, 60.0f);
+    ImGui::DragFloat(u8"初速のばらつき", &playerWreck.burstJitter, 0.5f, 0.0f, 30.0f);
+    ImGui::DragFloat(u8"速度の引き継ぎ", &playerWreck.inheritVelocity, 0.05f, 0.0f, 1.0f);
+    ImGui::DragFloat(u8"重力", &playerWreck.gravity, 0.5f, 0.0f, 80.0f);
+    ImGui::DragFloat(u8"回転の速さ", &playerWreck.maxAngularSpeed, 0.1f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"消えるまでの秒数", &playerWreck.lifeTime, 0.1f, 0.5f, 15.0f);
+    if (phase == Phase::Playing && ImGui::Button(u8"撃墜テスト"))
+        plane.TakeDamage(plane.GetHP());   // 通常の死亡経路(IsDead→Explode→Result)を通す
 
     ImGui::SeparatorText(u8"高度制限");
     ImGui::DragFloat(u8"最低高度", &plane.minAltitude, 0.5f, -300.0f, 0.0f);
@@ -597,6 +616,74 @@ void GameScene::DrawBackgroundDebugUI()
     }
 }
 
+void GameScene::UpdateWaveSim(float dt)
+{
+    waveAccum += dt;
+
+    // フレームが詰まったときに何十回も回さないよう上限を設ける
+    int steps = 0;
+    while (waveAccum >= waveStepDt && steps < 4)
+    {
+        waveAccum -= waveStepDt;
+        ++steps;
+
+        // 低空を飛ぶと航跡が残る。海面に近いほど強い
+        XMFLOAT3 pp = plane.GetPosition();
+        float altAboveSea = pp.y - seaLevel;
+        if (altAboveSea < wakeHeight && !plane.IsDead())
+        {
+            float k = 1.0f - altAboveSea / wakeHeight;
+            waveSim.AddImpulse(pp.x, pp.z, wakeRadius, wakeStrength * k);
+        }
+
+        // 動作確認用の雨粒。カメラの周囲に落とす
+        if (waveRainTest)
+        {
+            waveRainAccum += waveRainPerSec * waveStepDt;
+            while (waveRainAccum >= 1.0f)
+            {
+                waveRainAccum -= 1.0f;
+                float rx = camera.position.x + (float)(rand() % 600 - 300);
+                float rz = camera.position.z + (float)(rand() % 600 - 300);
+                waveSim.AddImpulse(rx, rz, splashRadius, splashStrength);
+            }
+        }
+
+        waveSim.Step();
+    }
+
+    // 進めたぶんだけGPUへ送る
+    if (steps > 0)
+    {
+        renderer.UploadWaveHeights(waveSim.Current().data(), waveSim.GridSize(), waveSim.tileSize);
+    }
+}
+
+void GameScene::DrawWaveSimDebugUI()
+{
+    ImGui::Checkbox(u8"海面に足す", &renderer.seaWave.simEnabled);
+    ImGui::DragFloat(u8"強さ", &renderer.seaWave.simStrength, 0.02f, 0.0f, 5.0f);
+
+    ImGui::SeparatorText(u8"方程式");
+    ImGui::DragFloat(u8"伝わる速さ c", &waveSim.c, 0.005f, 0.01f, 0.5f, "%.3f");
+    ImGui::SetItemTooltip(u8"0.5を超えると発散する(CFL条件)。上限で止めてある");
+    ImGui::DragFloat(u8"減衰", &waveSim.damping, 0.0005f, 0.90f, 1.0f, "%.4f");
+    ImGui::SetItemTooltip(u8"1.0にすると波が永久に消えず、誤差が溜まっていずれ発散する");
+    ImGui::DragFloat(u8"タイルの大きさ", &waveSim.tileSize, 5.0f, 100.0f, 4000.0f);
+    ImGui::SetItemTooltip(u8"グリッド1枚のワールド長。小さいほど波紋が細かく、反対側から出てくるのも早い");
+    if (ImGui::Button(u8"波を全部消す")) waveSim.Clear();
+
+    ImGui::SeparatorText(u8"発生源");
+    ImGui::Checkbox(u8"テスト用の雨粒", &waveRainTest);
+    ImGui::SetItemTooltip(u8"カメラ周辺のランダムな位置に波紋を落とす。動作確認用");
+    ImGui::DragFloat(u8"雨粒 /秒", &waveRainPerSec, 0.1f, 0.0f, 30.0f);
+    ImGui::DragFloat(u8"弾着の半径", &splashRadius, 0.5f, 1.0f, 60.0f);
+    ImGui::DragFloat(u8"弾着の深さ", &splashStrength, 0.02f, -5.0f, 5.0f);
+    ImGui::DragFloat(u8"航跡が出る高度", &wakeHeight, 0.5f, 0.0f, 100.0f);
+    ImGui::DragFloat(u8"航跡の強さ", &wakeStrength, 0.005f, -1.0f, 1.0f, "%.3f");
+    ImGui::DragFloat(u8"航跡の半径", &wakeRadius, 0.5f, 1.0f, 40.0f);
+}
+
 void GameScene::DrawRadarDebugUI()
 {
     ImGui::SeparatorText(u8"見た目");
@@ -908,6 +995,7 @@ bool GameScene::CheckClearCondition() const
 void GameScene::Update(float dt)
 {
     sceneTime += dt;
+    UpdateWaveSim(dt);
 
     // フェーズに関わらず毎フレーム見る。プレイ中だけ見ていると、
     // 押しっぱなしのままゲームに入ったときに「押した瞬間」と誤認する
@@ -981,6 +1069,12 @@ void GameScene::UpdateResult(float dt)
     // ★残った煙は更新を回して自然に消えるようにする。
     //   止めると空中で固まったまま残り続ける。
     UpdateSmokeParticles(dt);
+
+    // 破片を落とし、着水した位置に小さい波紋を打つ
+    wreckSplashes.clear();
+    playerWreck.Update(dt, seaLevel, wreckSplashes);
+    for (const auto& s : wreckSplashes)
+        waveSim.AddImpulse(s.x, s.z, splashRadius * 0.5f, splashStrength * 0.5f);
 
     // 決着後はスロットルを戻し、炎を通常サイズへ縮める
     exhaust.Update(dt, 0.0f);
@@ -1351,6 +1445,21 @@ void GameScene::UpdatePlaying(float dt)
     const float bulletRadius = 0.1f;
     const auto& bullets = weapon.GetBullets();
 
+    // 自機弾が海面に落ちたら波紋を立てて消す
+    for (size_t bi = 0; bi < bullets.size(); )
+    {
+        if (bullets[bi].position.y <= seaLevel)
+        {
+            waveSim.AddImpulse(bullets[bi].position.x, bullets[bi].position.z,
+                               splashRadius, splashStrength);
+            weapon.RemoveBulletAt(bi);
+        }
+        else
+        {
+            ++bi;
+        }
+    }
+
     PROFILE_BEGIN(u8"当たり判定");
     // ★自機弾 vs 敵 の当たり判定(追加)
     for (size_t bi = 0; bi < bullets.size(); )
@@ -1443,6 +1552,8 @@ void GameScene::UpdatePlaying(float dt)
     // これで決着時の自機の位置をカメラがそのまま周回できる。
     if (plane.IsDead())
     {
+        playerWreck.Explode(plane.GetPosition(), plane.GetRotation(),
+                            plane.GetVelocity(), modelScale);
         EnterResult(ResultKind::GameOver);
         return;
     }
@@ -1516,14 +1627,18 @@ void GameScene::Render()
     PROFILE_BEGIN(u8"モデル(自機・敵)");
     XMFLOAT3 planePos = plane.GetPosition();
     XMMATRIX rot = XMMatrixRotationQuaternion(plane.GetRotation());
-    const float modelScale = 0.005f;
     MatrixBuffer mb;
     mb.world = XMMatrixTranspose(
         XMMatrixScaling(modelScale, modelScale, modelScale) * rot *
         XMMatrixTranslation(planePos.x, planePos.y, planePos.z));
     mb.view = XMMatrixTranspose(camera.GetViewMatrix());
     mb.proj = XMMatrixTranspose(proj);
-    playerModel.Draw(renderer, mb);
+    // 撃墜後は機体の代わりに破片を描く。破片が消えたあとも機体は戻さない
+    if (!plane.IsDead())
+        playerModel.Draw(renderer, mb);
+    else if (playerWreck.IsActive())
+        playerWreck.Draw(renderer, camera.GetViewMatrix(), proj,
+                         playerModel.GetTexture(), playerModel.GetSampler(), modelScale);
 
     for (auto& e : enemies)
     {
@@ -1544,6 +1659,7 @@ void GameScene::Render()
     XMFLOAT2 engineScreenUV = { 0.5f, 0.5f };
     bool engineOnScreen = false;
     PROFILE_BEGIN(u8"噴射炎");
+    if (!plane.IsDead())   // 撃墜後は炎を出さない。engineOnScreenがfalseのままなのでブラーも切れる
     {
         XMFLOAT3 nozzles[3];
         for (int i = 0; i < 3; i++)
@@ -1618,6 +1734,7 @@ void GameScene::Render()
     // 翼下に吊ってあるミサイル。
     // 位置は状態として持たず、自機の姿勢からここで組み立てる。
     // 実機同様に武器の選択に関わらず常に見せる。
+    if (!plane.IsDead())   // 撃墜後は機体ごと消えるので吊り下げも描かない
     {
         XMFLOAT3 pylonBase = plane.GetPosition();
         XMVECTOR pylonBaseV = XMLoadFloat3(&pylonBase);

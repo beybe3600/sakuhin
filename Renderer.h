@@ -69,7 +69,7 @@ public:
     // 空は遠いのでタイルを大きく、フレネルは緩く。海は細かく、フレネルは強く。
     // 地平線を1本に見せるため、horizonColorは空と海で同じ値にしておくのが基本。
     BackgroundSettings skySettings{ true, 800.0f, 0.27f, 0.35f, 8.0f, 0.50f, { 0.55f, 0.68f, 0.80f }, { 0.35f, 0.58f, 0.85f } };
-    BackgroundSettings seaSettings{ true,  60.0f, 0.31f, 0.40f, 13.0f, 0.85f, { 0.55f, 0.68f, 0.80f }, { 0.10f, 0.28f, 0.45f } };
+    BackgroundSettings seaSettings{ true,  60.0f, 0.31f, 0.40f, 13.0f, 0.55f, { 0.55f, 0.68f, 0.80f }, { 0.10f, 0.28f, 0.45f } };
 
     // 海面をテクスチャなしで描くときの設定。
     // 波の形も動きも光り方もシェーダーの中で作るので、画像は一切使わない。
@@ -81,12 +81,14 @@ public:
         float waveSpeed = 0.9f;    // 波が動く速さ
         float specularPower = 90.0f;    // ギラつきの絞り
         float specularIntensity = 0.9f; // ギラつきの強さ
-        float foamIntensity = 0.5f;     // 峰に乗せる白波の量
+        float foamIntensity = 0.02f;     // 峰に乗せる白波の量
         float detailFade = 0.0025f;     // 遠景でオクターブを落とす速さ(1/400相当)
         float windAngle = 0.6f;         // 風向き(ラジアン)。波はこの向きへ進む
         float crossAngle = 0.5f;        // 風向きの左右に振る2本の波列の開き角(約30度)
         float sharpness = 1.5f;         // 峰の尖り
         float warpAmount = 2.0f;        // 直線の波をノイズで歪める量
+        bool  simEnabled = true;        // 波動方程式の波紋を海面に足すか
+        float simStrength = 1.0f;       // 波紋を足す強さ
         DirectX::XMFLOAT3 sunDirection = { 0.35f, 0.45f, 0.82f }; // 太陽へ向かうベクトル
         DirectX::XMFLOAT3 deepColor = { 0.03f, 0.16f, 0.30f };    // 波の谷の色
         DirectX::XMFLOAT3 shallowColor = { 0.12f, 0.45f, 0.62f }; // 波の峰の色
@@ -130,7 +132,8 @@ public:
         float deepR, deepG, deepB, specularIntensity;
         float shallowR, shallowG, shallowB, foamIntensity;
         float detailFade, windAngle, crossAngle, sharpness;
-        float warpAmount, seaPadding0, seaPadding1, seaPadding2;
+        float warpAmount, zenithR, zenithG, zenithB;   // 空の天頂色。映り込み用
+        float simStrength, simTileScale, simEnabled, simPadding; // 波動方程式の波紋テクスチャ用
     };
     // 上のBackgroundSettingsをGPUへ送る形。HLSL側と並びを合わせること
     struct BackgroundBuffer
@@ -223,8 +226,12 @@ public:
         ID3D11Buffer* indexBuffer,
         UINT indexCount,
         ID3D11ShaderResourceView* texture,
-        ID3D11SamplerState* sampler
+        ID3D11SamplerState* sampler,
+        UINT startIndex = 0   // 1本のIBの一部だけを描くとき(破片など)に使う
     );
+
+    // 裏面カリングの切替。厚みのないメッシュを両面から見せたいときにfalseにする
+    void SetBackfaceCulling(bool enable);
 
     void CreateSmokeMesh();
     void LoadSmokeShader();
@@ -244,6 +251,11 @@ public:
     bool LoadSkyTextures(const wchar_t* topPath, const wchar_t* bottomPath);
     void LoadBackgroundShader();
     void LoadSeaShader();
+
+    // 波動方程式(WaveSim)の高さグリッドをGPUへ渡すためのテクスチャ。
+    // 毎フレームCPUから書き換えるので動的テクスチャにしてある。
+    void CreateWaveTexture(int gridSize);
+    void UploadWaveHeights(const float* heights, int gridSize, float tileSize);
     void LoadSkyShader();
     // cameraPosはフレネル(視線角度による色の寄せ)の計算に使う
     void DrawSkyTop(const DirectX::XMFLOAT3& cameraPos, float time);
@@ -372,6 +384,10 @@ public:
     ID3D11Buffer* backgroundCB = nullptr;
     ID3D11PixelShader* seaPixelShader = nullptr;
     ID3D11Buffer* seaCB = nullptr;
+    ID3D11Texture2D*          waveTexture = nullptr;   // R32_FLOAT、WaveSimの高さ
+    ID3D11ShaderResourceView* waveSRV = nullptr;
+    ID3D11SamplerState*       waveSampler = nullptr;
+    float                     waveTileSize = 600.0f;  // UploadWaveHeightsで受け取り、cbufferへ渡す
     ID3D11PixelShader* skyPixelShader = nullptr;
     ID3D11Buffer* skyCB = nullptr;
 
