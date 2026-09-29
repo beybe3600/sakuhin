@@ -30,6 +30,7 @@ void Weapon::Fire(const std::vector<XMFLOAT3>& origins, XMVECTOR forwardDir)
     {
         Bullet b;
         b.position = origin;
+        b.prevPosition = origin;   // åÇÇ¡ÇΩíºå„ÇÃîªíËÇ™èeå˚Ç©ÇÁêLÇ—Ç»Ç¢ÇÊÇ§Ç…
         b.velocity = { dir.x * bulletSpeed, dir.y * bulletSpeed, dir.z * bulletSpeed };
         b.lifeTime = 0.0f;
         b.damage = bulletDamage; // í«â¡
@@ -93,6 +94,7 @@ void Weapon::UpdateMovement(float dt, const std::vector<Enemy>& enemies)
         }
 
         // --- à⁄ìÆ ---
+        b.prevPosition = b.position;
         b.position.x += b.velocity.x * dt;
         b.position.y += b.velocity.y * dt;
         b.position.z += b.velocity.z * dt;

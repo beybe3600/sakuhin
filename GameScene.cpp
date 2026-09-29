@@ -4,6 +4,7 @@
 #include <imgui_impl_win32.h>
 #include <imgui_impl_dx11.h>
 #include "Profiler.h"
+#include "Collision.h"
 const XMFLOAT3 GameScene::engineOffsets[3] = {
     { 0.0f,   -0.15f, -2.625f },
     { 0.825f, -0.35f, -2.625f },
@@ -37,6 +38,8 @@ void GameScene::Init()
     if (!exhaust.Create(renderer))
         OutputDebugStringA("噴射炎メッシュの作成に失敗しました\n");
     smokeParticles.clear();
+    splashParticles.clear();
+    effects.Clear();
     enemies.clear();
 
     // タイトルから始める。Enterが押されるまで自機は動かない
@@ -131,6 +134,8 @@ void GameScene::DrawDebugWindow()
         if (ImGui::BeginTabItem(u8"レーダー")) { DrawRadarDebugUI();      ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"背景"))     { DrawBackgroundDebugUI(); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"波紋"))     { DrawWaveSimDebugUI();    ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"水しぶき")) { DrawSplashDebugUI();     ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"エフェクト")) { DrawEffectDebugUI();   ImGui::EndTabItem(); }
         ImGui::EndTabBar();
     }
 
@@ -645,7 +650,7 @@ void GameScene::UpdateWaveSim(float dt)
                 waveRainAccum -= 1.0f;
                 float rx = camera.position.x + (float)(rand() % 600 - 300);
                 float rz = camera.position.z + (float)(rand() % 600 - 300);
-                waveSim.AddImpulse(rx, rz, splashRadius, splashStrength);
+                waveSim.AddImpulse(rx, rz, waveRippleRadius, waveRippleStrength);
             }
         }
 
@@ -677,11 +682,54 @@ void GameScene::DrawWaveSimDebugUI()
     ImGui::Checkbox(u8"テスト用の雨粒", &waveRainTest);
     ImGui::SetItemTooltip(u8"カメラ周辺のランダムな位置に波紋を落とす。動作確認用");
     ImGui::DragFloat(u8"雨粒 /秒", &waveRainPerSec, 0.1f, 0.0f, 30.0f);
-    ImGui::DragFloat(u8"弾着の半径", &splashRadius, 0.5f, 1.0f, 60.0f);
-    ImGui::DragFloat(u8"弾着の深さ", &splashStrength, 0.02f, -5.0f, 5.0f);
+    ImGui::DragFloat(u8"波紋の半径", &waveRippleRadius, 0.5f, 1.0f, 60.0f);
+    ImGui::SetItemTooltip(u8"テスト用の雨粒の波紋。破片の着水はこの半分");
+    ImGui::DragFloat(u8"波紋の深さ", &waveRippleStrength, 0.02f, -5.0f, 5.0f);
     ImGui::DragFloat(u8"航跡が出る高度", &wakeHeight, 0.5f, 0.0f, 100.0f);
     ImGui::DragFloat(u8"航跡の強さ", &wakeStrength, 0.005f, -1.0f, 1.0f, "%.3f");
     ImGui::DragFloat(u8"航跡の半径", &wakeRadius, 0.5f, 1.0f, 40.0f);
+}
+
+void GameScene::DrawSplashDebugUI()
+{
+    ImGui::Text(u8"粒の数: %d / %d", (int)splashParticles.size(), (int)splashParticleLimit);
+
+    ImGui::DragFloat(u8"重力", &splashGravity, 0.5f, 0.0f, 100.0f);
+
+    ImGui::SeparatorText(u8"水柱");
+    ImGui::DragInt(u8"数##column", &splashColumnCount, 0.1f, 0, 20);
+    ImGui::DragFloat(u8"初速##column", &splashColumnSpeed, 0.1f, 0.0f, 50.0f);
+    ImGui::DragFloat(u8"大きさ##column", &splashColumnSize, 0.02f, 0.0f, 10.0f);
+
+    ImGui::SeparatorText(u8"飛沫");
+    ImGui::DragInt(u8"数##droplet", &splashDropletCount, 0.2f, 0, 100);
+    ImGui::DragFloat(u8"上向きの初速", &splashDropletSpeed, 0.1f, 0.0f, 50.0f);
+    ImGui::DragFloat(u8"横向きの初速", &splashDropletSpread, 0.1f, 0.0f, 50.0f);
+    ImGui::DragFloat(u8"大きさ##droplet", &splashDropletSize, 0.005f, 0.0f, 2.0f);
+    ImGui::DragFloat(u8"引き伸ばし", &splashDropletStretch, 0.002f, 0.0f, 1.0f, "%.3f");
+    ImGui::SetItemTooltip(u8"速さ1あたりに縦へ伸ばす割合。0で丸い粒のまま");
+
+    ImGui::SeparatorText(u8"霧");
+    ImGui::DragInt(u8"数##mist", &splashMistCount, 0.1f, 0, 20);
+    ImGui::DragFloat(u8"大きさ##mist", &splashMistSize, 0.05f, 0.0f, 20.0f);
+
+    ImGui::SeparatorText(u8"発生源ごとの倍率");
+    ImGui::DragFloat(u8"破片", &splashWreckScale, 0.05f, 0.1f, 10.0f);
+    ImGui::DragFloat(u8"ミサイル", &splashMissileScale, 0.05f, 0.1f, 10.0f);
+
+    // 自機の前方の海面に出す。着弾させなくても見た目を確かめられるようにする
+    XMFLOAT3 pp = plane.GetPosition();
+    XMFLOAT3 fwd;
+    XMStoreFloat3(&fwd, XMVector3Rotate(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), plane.GetRotation()));
+    const XMFLOAT3 testPos = { pp.x + fwd.x * 40.0f, seaLevel, pp.z + fwd.z * 40.0f };
+
+    ImGui::SeparatorText(u8"テスト");
+    if (ImGui::Button(u8"弾"))       SpawnSplash(testPos, 1.0f);
+    ImGui::SameLine();
+    if (ImGui::Button(u8"破片"))     SpawnSplash(testPos, splashWreckScale);
+    ImGui::SameLine();
+    if (ImGui::Button(u8"ミサイル")) SpawnSplash(testPos, splashMissileScale);
+    ImGui::SetItemTooltip(u8"自機の前方40の海面にしぶきを出す");
 }
 
 void GameScene::DrawRadarDebugUI()
@@ -756,11 +804,11 @@ void GameScene::DrawLockOnHud(const XMMATRIX& view, const XMMATRIX& proj)
     // 進行度0で大きく、1で締まりきる。閉じた瞬間が発射できる合図になる
     const float t = (std::min)(1.0f, missiles.GetLockProgress());
     const float half = 70.0f - 40.0f * t;
+    const bool blink = fmodf(sceneTime, 0.6f) < 0.35f;
 
     if (lock == LockState::Locked)
     {
         // 完了は赤で明滅させる。機銃の照準と混ざらないよう色を変えている
-        const bool blink = fmodf(sceneTime, 0.6f) < 0.35f;
         ImU32 col = IM_COL32(255, 70, 60, blink ? 255 : 120);
         dl->AddRect(ImVec2(sx - half, sy - half), ImVec2(sx + half, sy + half), col, 0.0f, 0, 2.5f);
         dl->AddText(ImVec2(sx - half, sy - half - 18.0f), col, u8"LOCK ON");
@@ -781,6 +829,31 @@ void GameScene::DrawLockOnHud(const XMMATRIX& view, const XMMATRIX& proj)
             dl->AddLine(corner[i], ImVec2(corner[i].x + len * dx[i], corner[i].y), col, 2.0f);
             dl->AddLine(corner[i], ImVec2(corner[i].x, corner[i].y + len * dy[i]), col, 2.0f);
         }
+    }
+
+    // 内側で回る四角。ロックしている最中だと動きで分かるようにする。
+    // 45度で角が中心から√2倍まで伸びるので、外枠の1/√2未満に収めてはみ出さないようにする
+    {
+        const float innerHalf = half * 0.6f;
+        const float period = 1.5f;  // 1周の秒数
+        // 先に周期で丸めておく。sceneTimeが伸び続けるとsin/cosの精度が落ちるため
+        const float angle = fmodf(sceneTime, period) / period * XM_2PI;
+        float s, c;
+        XMScalarSinCos(&s, &c, angle);
+
+        // 外枠と同じ色。区別しやすいよう少し薄く、線も細くする
+        const ImU32 innerCol = (lock == LockState::Locked)
+            ? IM_COL32(255, 70, 60, blink ? 200 : 90)
+            : IM_COL32(255, 230, 120, 150);
+
+        const float lx[4] = { -innerHalf,  innerHalf, innerHalf, -innerHalf };
+        const float ly[4] = { -innerHalf, -innerHalf, innerHalf,  innerHalf };
+        ImVec2 p[4];
+        for (int i = 0; i < 4; i++)
+        {
+            p[i] = ImVec2(sx + lx[i] * c - ly[i] * s, sy + lx[i] * s + ly[i] * c);
+        }
+        dl->AddQuad(p[0], p[1], p[2], p[3], innerCol, 1.5f);
     }
 
     ImGui::End();
@@ -983,6 +1056,94 @@ void GameScene::SpawnWingVapor(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
     }
 }
 
+void GameScene::SpawnSplash(const XMFLOAT3& pos, float scale)
+{
+    auto rnd = [](float lo, float hi) { return lo + (hi - lo) * (rand() / (float)RAND_MAX); };
+
+    // 弾は海面を少し越えてから検出されるので、発生位置を海面に揃える
+    const XMFLOAT3 base = { pos.x, seaLevel, pos.z };
+
+    // 大きい発生源ほど高く上がるが、比例させると破片の水柱が高すぎるので平方根で抑える
+    const float speedScale = sqrtf(scale);
+
+    auto push = [&](SplashParticle::Kind kind, const XMFLOAT3& vel,
+                    float size, float life, float drag)
+    {
+        SplashParticle p;
+        p.kind = kind;
+        p.pos = base;
+        p.vel = vel;
+        p.size = size;
+        p.life = p.maxLife = life;
+        p.drag = drag;
+        splashParticles.push_back(p);
+    };
+
+    // 水柱。ほぼ真上へ、わずかに横へぶれる
+    for (int i = 0; i < splashColumnCount; i++)
+    {
+        push(SplashParticle::Kind::Column,
+             { rnd(-0.5f, 0.5f), splashColumnSpeed * speedScale * rnd(0.7f, 1.1f), rnd(-0.5f, 0.5f) },
+             splashColumnSize * scale * rnd(0.8f, 1.2f), rnd(0.5f, 0.8f), 1.5f);
+    }
+
+    // 飛沫。全方位へ散り、放物線を描いて落ちる
+    for (int i = 0; i < splashDropletCount; i++)
+    {
+        const float a = rnd(0.0f, XM_2PI);
+        const float h = splashDropletSpread * speedScale * rnd(0.3f, 1.0f);
+        push(SplashParticle::Kind::Droplet,
+             { cosf(a) * h, splashDropletSpeed * speedScale * rnd(0.5f, 1.2f), sinf(a) * h },
+             splashDropletSize * scale * rnd(0.7f, 1.3f), rnd(0.8f, 1.4f), 0.3f);
+    }
+
+    // 霧。根元でゆっくり広がって消える
+    for (int i = 0; i < splashMistCount; i++)
+    {
+        const float a = rnd(0.0f, XM_2PI);
+        push(SplashParticle::Kind::Mist,
+             { cosf(a) * 1.5f * speedScale, 1.0f * speedScale, sinf(a) * 1.5f * speedScale },
+             splashMistSize * scale * rnd(0.8f, 1.2f), rnd(1.0f, 1.6f), 3.0f);
+    }
+
+    // 上限を超えたぶんは古い粒(先頭)から捨てる
+    if (splashParticles.size() > splashParticleLimit)
+    {
+        const size_t over = splashParticles.size() - splashParticleLimit;
+        splashParticles.erase(splashParticles.begin(), splashParticles.begin() + over);
+    }
+}
+
+void GameScene::UpdateSplashParticles(float dt)
+{
+    for (auto& p : splashParticles)
+    {
+        // 霧は空気に浮くので重力をほとんど受けない
+        const float g = (p.kind == SplashParticle::Kind::Mist) ? splashGravity * 0.05f : splashGravity;
+        p.vel.y -= g * dt;
+
+        // 指数減衰の近似。dtが大きくても符号が反転しない形にしてある
+        const float k = 1.0f / (1.0f + p.drag * dt);
+        p.vel.x *= k;
+        p.vel.y *= k;
+        p.vel.z *= k;
+
+        p.pos.x += p.vel.x * dt;
+        p.pos.y += p.vel.y * dt;
+        p.pos.z += p.vel.z * dt;
+
+        p.life -= dt;
+    }
+
+    // 寿命切れか、落ちてきて海に戻った粒を消す
+    splashParticles.erase(
+        std::remove_if(splashParticles.begin(), splashParticles.end(),
+            [](const SplashParticle& p) {
+                return p.life <= 0.0f || (p.pos.y < seaLevel && p.vel.y < 0.0f);
+            }),
+        splashParticles.end());
+}
+
 bool GameScene::CheckClearCondition() const
 {
     for (const auto& e : enemies)
@@ -996,6 +1157,11 @@ void GameScene::Update(float dt)
 {
     sceneTime += dt;
     UpdateWaveSim(dt);
+    // 着水はPlayingでもResultでも起きるので、フェーズの外で回す
+    UpdateSplashParticles(dt);
+    // 撃墜の直後にResultへ入っても爆発が止まらないよう、エフェクトもフェーズの外で回す。
+    // 生成より先に進めておくと、このフレームに生まれた粒は生まれた位置のまま描かれる
+    effects.Update(dt);
 
     // フェーズに関わらず毎フレーム見る。プレイ中だけ見ていると、
     // 押しっぱなしのままゲームに入ったときに「押した瞬間」と誤認する
@@ -1070,11 +1236,15 @@ void GameScene::UpdateResult(float dt)
     //   止めると空中で固まったまま残り続ける。
     UpdateSmokeParticles(dt);
 
-    // 破片を落とし、着水した位置に小さい波紋を打つ
+    // 破片を落とし、着水した位置に水しぶきを上げる
     wreckSplashes.clear();
     playerWreck.Update(dt, seaLevel, wreckSplashes);
     for (const auto& s : wreckSplashes)
-        waveSim.AddImpulse(s.x, s.z, splashRadius * 0.5f, splashStrength * 0.5f);
+    {
+        SpawnSplash(s, splashWreckScale);
+        // しぶきだけだと着水後の海面に何も残らないので、小さい波紋も打つ
+        waveSim.AddImpulse(s.x, s.z, waveRippleRadius * 0.5f, waveRippleStrength * 0.5f);
+    }
 
     // 決着後はスロットルを戻し、炎を通常サイズへ縮める
     exhaust.Update(dt, 0.0f);
@@ -1299,6 +1469,286 @@ void GameScene::UpdateWeaponInput()
     }
 }
 
+namespace
+{
+    // 速度の向き。止まっている物は前(+Z)を向いていることにする
+    XMFLOAT3 DirectionOf(const XMFLOAT3& velocity)
+    {
+        XMVECTOR v = XMLoadFloat3(&velocity);
+        if (XMVectorGetX(XMVector3LengthSq(v)) < 1e-8f) return { 0.0f, 0.0f, 1.0f };
+        XMFLOAT3 dir;
+        XMStoreFloat3(&dir, XMVector3Normalize(v));
+        return dir;
+    }
+
+    // 線分p0→p1が海面を下へ横切ったか。横切ったら海面上の割合をoutTに入れる。
+    // p0の時点で既に海面下なら、始点で着水したものとして扱う
+    bool CrossesSea(const XMFLOAT3& p0, const XMFLOAT3& p1, float seaY, float& outT)
+    {
+        if (p1.y > seaY) return false;
+        outT = (p0.y > seaY) ? (p0.y - seaY) / (p0.y - p1.y) : 0.0f;
+        return true;
+    }
+}
+
+// 1本の線分(弾やミサイルの1フレームの移動)について、最初に通った敵を探す。
+// vectorの順番ではなく線分上で手前の敵に当てるので、2機が重なって見えても奥の敵には当たらない
+int GameScene::FindFirstEnemyHit(const XMFLOAT3& p0, const XMFLOAT3& p1, float radius, float& outT) const
+{
+    int hitIndex = -1;
+    float nearestT = 2.0f;
+    for (int i = 0; i < (int)enemies.size(); i++)
+    {
+        float t = 0.0f;
+        if (enemies[i].IntersectSegment(p0, p1, radius, t) && t < nearestT)
+        {
+            nearestT = t;
+            hitIndex = i;
+        }
+    }
+    if (hitIndex >= 0) outT = nearestT;
+    return hitIndex;
+}
+
+void GameScene::ResolveCollisions()
+{
+    const float bulletRadius = 0.1f;
+    const auto& bullets = weapon.GetBullets();
+
+    // ---- 自機弾：海面 → 敵 の順に調べる ----
+    // 当たった弾はその場で消すので、消したときは添字を進めない
+    for (size_t bi = 0; bi < bullets.size(); )
+    {
+        const Bullet& b = bullets[bi];
+        float t = 0.0f;
+
+        if (CrossesSea(b.prevPosition, b.position, seaLevel, t))
+        {
+            HitEvent ev{ HitEvent::Kind::BulletHitSea };
+            ev.pos = LerpPoint(b.prevPosition, b.position, t);
+            ev.dir = DirectionOf(b.velocity);
+            hitEvents.push_back(ev);
+            weapon.RemoveBulletAt(bi);
+            continue;
+        }
+
+        int ei = FindFirstEnemyHit(b.prevPosition, b.position, bulletRadius, t);
+        if (ei >= 0)
+        {
+            HitEvent ev{ HitEvent::Kind::BulletHitEnemy };
+            ev.pos = LerpPoint(b.prevPosition, b.position, t);
+            ev.dir = DirectionOf(b.velocity);
+            ev.vel = enemies[ei].velocity;
+            ev.enemyIndex = ei;
+            hitEvents.push_back(ev);
+
+            enemies[ei].TakeDamage(b.damage);
+            weapon.RemoveBulletAt(bi);
+            continue;
+        }
+
+        ++bi;
+    }
+
+    // ---- ミサイル：海面 → 敵 ----
+    // 外れたミサイルは寿命まで直進して海の下へ潜ってしまう。
+    // 海は深度を書かないので潜ったまま透けて見えるため、海面で消す。
+    // 敵との判定は近接信管ぶん箱を膨らませる
+    for (size_t mi = 0; mi < missiles.GetMissiles().size(); )
+    {
+        const Missile& m = missiles.GetMissiles()[mi];
+        float t = 0.0f;
+
+        if (CrossesSea(m.prevPosition, m.position, seaLevel, t))
+        {
+            HitEvent ev{ HitEvent::Kind::MissileHitSea };
+            ev.pos = LerpPoint(m.prevPosition, m.position, t);
+            ev.dir = DirectionOf(m.velocity);
+            hitEvents.push_back(ev);
+            missiles.RemoveMissileAt(mi);
+            continue;
+        }
+
+        int ei = FindFirstEnemyHit(m.prevPosition, m.position, missiles.proximityFuse, t);
+        if (ei >= 0)
+        {
+            HitEvent ev{ HitEvent::Kind::MissileHitEnemy };
+            ev.pos = LerpPoint(m.prevPosition, m.position, t);
+            ev.dir = DirectionOf(m.velocity);
+            ev.vel = enemies[ei].velocity;
+            ev.enemyIndex = ei;
+            hitEvents.push_back(ev);
+
+            enemies[ei].TakeDamage(m.damage);
+            missiles.RemoveMissileAt(mi);
+            continue;
+        }
+
+        ++mi;
+    }
+
+    // ---- 敵弾 vs 自機(球) ----
+    const XMFLOAT3 planePos = plane.GetPosition();
+    for (int ei = 0; ei < (int)enemies.size(); ei++)
+    {
+        auto& enemyBullets = enemies[ei].bullets;
+        for (size_t i = 0; i < enemyBullets.size(); )
+        {
+            const Bullet& b = enemyBullets[i];
+            float t = 0.0f;
+            if (SegmentVsSphere(b.prevPosition, b.position, planePos, plane.hitRadius, t))
+            {
+                HitEvent ev{ HitEvent::Kind::PlayerHit };
+                ev.pos = LerpPoint(b.prevPosition, b.position, t);
+                ev.dir = DirectionOf(b.velocity);
+                ev.vel = plane.GetVelocity();
+                ev.enemyIndex = ei;   // 撃ってきた敵
+                hitEvents.push_back(ev);
+
+                plane.TakeDamage(b.damage);
+                enemyBullets.erase(enemyBullets.begin() + i);
+                continue;
+            }
+            ++i;
+        }
+    }
+}
+
+// 撃墜された瞬間を拾う。TakeDamageの戻り値ではなく状態の変化で見るので、
+// 弾・ミサイル・デバッグUIのチェックボックスのどれで撃墜されても1回だけ記録される
+void GameScene::DetectEnemyKills()
+{
+    for (int i = 0; i < (int)enemies.size(); i++)
+    {
+        Enemy& e = enemies[i];
+        if (!e.isDestroyed)
+        {
+            // デバッグUIで復活させたときに、次の撃墜でまた爆発させるため
+            e.explosionSpawned = false;
+            continue;
+        }
+        if (e.explosionSpawned) continue;
+
+        HitEvent ev{ HitEvent::Kind::EnemyKilled };
+        ev.pos = e.position;
+        ev.dir = DirectionOf(e.velocity);
+        ev.vel = e.velocity;
+        ev.enemyIndex = i;
+        hitEvents.push_back(ev);
+
+        e.explosionSpawned = true;
+    }
+}
+
+// 今フレームの出来事に見た目を付ける
+void GameScene::HandleHitEvents()
+{
+    for (const HitEvent& ev : hitEvents)
+    {
+        switch (ev.kind)
+        {
+        case HitEvent::Kind::BulletHitSea:  SpawnSplash(ev.pos, 1.0f);               break;
+        case HitEvent::Kind::MissileHitSea: SpawnSplash(ev.pos, splashMissileScale); break;
+        case HitEvent::Kind::BulletHitEnemy:
+            effects.SpawnImpact(ev.pos, ev.dir, ev.vel, 1.0f, false);
+            break;
+        case HitEvent::Kind::MissileHitEnemy:
+            effects.SpawnImpact(ev.pos, ev.dir, ev.vel, effects.missileImpactScale, true);
+            break;
+        case HitEvent::Kind::EnemyKilled:
+            effects.SpawnExplosion(ev.pos, ev.vel, 1.0f);
+            break;
+        case HitEvent::Kind::PlayerHit:   // 今は記録だけ。画面の揺れ等を付けるときにここへ足す
+        default:
+            break;
+        }
+    }
+}
+
+// ミサイルの尾部(ノズル)がこのフレームに動いた線分に沿って煙を出す
+void GameScene::EmitMissileTrails()
+{
+    const float tailOffset = missileLength * 0.5f;   // 位置はモデルの中心なので、全長の半分だけ後ろへずらす
+    for (const Missile& m : missiles.GetMissiles())
+    {
+        XMFLOAT3 dir;
+        XMStoreFloat3(&dir, XMVector3Normalize(XMLoadFloat3(&m.velocity)));
+        const XMFLOAT3 from = { m.prevPosition.x - dir.x * tailOffset,
+                                m.prevPosition.y - dir.y * tailOffset,
+                                m.prevPosition.z - dir.z * tailOffset };
+        const XMFLOAT3 to = { m.position.x - dir.x * tailOffset,
+                              m.position.y - dir.y * tailOffset,
+                              m.position.z - dir.z * tailOffset };
+        effects.EmitMissileTrail(from, to, m.velocity);
+    }
+}
+
+void GameScene::DrawEffectDebugUI()
+{
+    ImGui::Text(u8"粒の数: %d / %d", effects.GetParticleCount(), effects.maxParticles);
+
+    auto& im = effects.impact;
+    ImGui::SeparatorText(u8"ヒット");
+    ImGui::DragInt(u8"火花の数##impact", &im.sparkCount, 0.2f, 0, 100);
+    ImGui::DragFloat(u8"火花の速さ##impact", &im.sparkSpeed, 0.2f, 0.0f, 100.0f);
+    ImGui::DragFloat(u8"火花の寿命##impact", &im.sparkLife, 0.01f, 0.01f, 3.0f);
+    ImGui::DragFloat(u8"火花の太さ##impact", &im.sparkSize, 0.005f, 0.0f, 1.0f);
+    ImGui::DragFloat(u8"火花の引き伸ばし##impact", &im.sparkStretch, 0.001f, 0.0f, 0.5f, "%.3f");
+    ImGui::DragFloat(u8"閃光の大きさ##impact", &im.flashSize, 0.05f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"閃光の寿命##impact", &im.flashLife, 0.005f, 0.01f, 1.0f);
+    ImGui::DragFloat(u8"煙の大きさ##impact", &im.smokeSize, 0.02f, 0.0f, 10.0f);
+    ImGui::DragFloat(u8"煙の寿命##impact", &im.smokeLife, 0.02f, 0.0f, 5.0f);
+    ImGui::DragFloat(u8"敵の速度の引き継ぎ##impact", &im.inherit, 0.01f, 0.0f, 1.0f);
+    ImGui::DragFloat(u8"ミサイル命中の倍率", &effects.missileImpactScale, 0.05f, 0.1f, 10.0f);
+
+    auto& ex = effects.explosion;
+    ImGui::SeparatorText(u8"撃墜の爆発");
+    ImGui::DragFloat(u8"閃光の大きさ##ex", &ex.flashSize, 0.1f, 0.0f, 50.0f);
+    ImGui::DragFloat(u8"閃光の寿命##ex", &ex.flashLife, 0.005f, 0.01f, 1.0f);
+    ImGui::DragInt(u8"火の玉の数", &ex.fireCount, 0.2f, 0, 100);
+    ImGui::DragFloat(u8"火の玉の大きさ", &ex.fireSize, 0.05f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"火の玉の膨らみ", &ex.fireGrow, 0.05f, 0.1f, 10.0f);
+    ImGui::DragFloat(u8"火の玉の寿命", &ex.fireLife, 0.01f, 0.05f, 5.0f);
+    ImGui::DragFloat(u8"火の玉の速さ", &ex.fireSpeed, 0.1f, 0.0f, 50.0f);
+    ImGui::DragInt(u8"黒煙の数", &ex.smokeCount, 0.2f, 0, 100);
+    ImGui::DragFloat(u8"黒煙の大きさ", &ex.smokeSize, 0.05f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"黒煙の膨らみ", &ex.smokeGrow, 0.05f, 0.1f, 10.0f);
+    ImGui::DragFloat(u8"黒煙の寿命", &ex.smokeLife, 0.02f, 0.1f, 10.0f);
+    ImGui::DragFloat(u8"黒煙の速さ", &ex.smokeSpeed, 0.1f, 0.0f, 50.0f);
+    ImGui::DragFloat(u8"黒煙の遅れ", &ex.smokeDelay, 0.01f, 0.0f, 2.0f);
+    ImGui::DragInt(u8"火花の数##ex", &ex.sparkCount, 0.2f, 0, 200);
+    ImGui::DragFloat(u8"火花の速さ##ex", &ex.sparkSpeed, 0.2f, 0.0f, 100.0f);
+    ImGui::DragFloat(u8"火花の寿命##ex", &ex.sparkLife, 0.01f, 0.05f, 5.0f);
+    ImGui::DragFloat(u8"敵の速度の引き継ぎ##ex", &ex.inherit, 0.01f, 0.0f, 1.0f);
+
+    auto& tr = effects.trail;
+    ImGui::SeparatorText(u8"ミサイルの煙");
+    ImGui::DragFloat(u8"間隔", &tr.spacing, 0.01f, 0.05f, 5.0f);
+    ImGui::SetItemTooltip(u8"煙を置く間隔(ワールド長)。小さいほど濃く、粒が増える");
+    ImGui::DragFloat(u8"大きさ##trail", &tr.size, 0.01f, 0.0f, 5.0f);
+    ImGui::DragFloat(u8"膨らみ##trail", &tr.grow, 0.05f, 0.1f, 20.0f);
+    ImGui::DragFloat(u8"寿命##trail", &tr.life, 0.02f, 0.05f, 10.0f);
+    ImGui::DragFloat(u8"濃さ##trail", &tr.alpha, 0.01f, 0.0f, 1.0f);
+    ImGui::DragFloat(u8"広がり##trail", &tr.spread, 0.02f, 0.0f, 10.0f);
+    ImGui::DragFloat(u8"噴射光の大きさ", &tr.glowSize, 0.01f, 0.0f, 5.0f);
+    ImGui::ColorEdit3(u8"色##trail", &tr.color.x);
+
+    // 自機の前方40に出す。当てなくても見た目を確かめられるようにする
+    XMFLOAT3 pp = plane.GetPosition();
+    XMFLOAT3 fwd;
+    XMStoreFloat3(&fwd, XMVector3Rotate(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), plane.GetRotation()));
+    const XMFLOAT3 testPos = { pp.x + fwd.x * 40.0f, pp.y + fwd.y * 40.0f, pp.z + fwd.z * 40.0f };
+    const XMFLOAT3 still = { 0.0f, 0.0f, 0.0f };
+
+    ImGui::SeparatorText(u8"テスト");
+    if (ImGui::Button(u8"ヒット"))     effects.SpawnImpact(testPos, fwd, still, 1.0f, false);
+    ImGui::SameLine();
+    if (ImGui::Button(u8"ミサイル命中")) effects.SpawnImpact(testPos, fwd, still, effects.missileImpactScale, true);
+    ImGui::SameLine();
+    if (ImGui::Button(u8"爆発"))       effects.SpawnExplosion(testPos, still, 1.0f);
+    ImGui::SetItemTooltip(u8"自機の前方40に出す");
+}
+
 void GameScene::UpdatePlaying(float dt)
 {
     PROFILE_BEGIN(u8"自機・カメラ");
@@ -1442,97 +1892,17 @@ void GameScene::UpdatePlaying(float dt)
     }
     PROFILE_END();
 
-    const float bulletRadius = 0.1f;
-    const auto& bullets = weapon.GetBullets();
-
-    // 自機弾が海面に落ちたら波紋を立てて消す
-    for (size_t bi = 0; bi < bullets.size(); )
-    {
-        if (bullets[bi].position.y <= seaLevel)
-        {
-            waveSim.AddImpulse(bullets[bi].position.x, bullets[bi].position.z,
-                               splashRadius, splashStrength);
-            weapon.RemoveBulletAt(bi);
-        }
-        else
-        {
-            ++bi;
-        }
-    }
+    // 判定は「何が起きたか」をhitEventsへ記録するだけにし、見た目はHandleHitEventsで出す
+    // 煙は判定の前に出す。命中や着水で消えるミサイルも、最後に飛んだ区間まで煙が残る
+    EmitMissileTrails();
 
     PROFILE_BEGIN(u8"当たり判定");
-    // ★自機弾 vs 敵 の当たり判定(追加)
-    for (size_t bi = 0; bi < bullets.size(); )
-    {
-        bool hit = false;
-        for (auto& e : enemies)
-        {
-            if (e.isDestroyed) continue;
-
-            if (e.CheckHit(bullets[bi].position, bulletRadius))
-            {
-                e.TakeDamage(bullets[bi].damage);
-                weapon.RemoveBulletAt(bi);
-                hit = true;
-                break; // この弾はもう消えたので敵ループを抜ける
-            }
-        }
-
-        if (!hit)
-        {
-            ++bi;
-        }
-        // hitした場合はRemoveBulletAtで弾が減っているので、biはインクリメントしない
-    }
-
-    // ★ミサイル vs 敵。
-    //   弾より速いので点で当てると擦り抜ける。近接信管ぶん判定を膨らませる
-    for (size_t mi = 0; mi < missiles.GetMissiles().size(); )
-    {
-        const XMFLOAT3 missilePos = missiles.GetMissiles()[mi].position;
-        const int missileDamage = missiles.GetMissiles()[mi].damage;
-
-        bool hit = false;
-        for (auto& e : enemies)
-        {
-            if (e.isDestroyed) continue;
-
-            if (e.CheckHit(missilePos, missiles.proximityFuse))
-            {
-                e.TakeDamage(missileDamage);
-                missiles.RemoveMissileAt(mi);
-                hit = true;
-                break;
-            }
-        }
-
-        if (!hit)
-        {
-            ++mi;
-        }
-    }
-
-    // ★敵弾 vs 自機 の当たり判定
-    for (auto& e : enemies)
-    {
-        for (size_t i = 0; i < e.bullets.size(); )
-        {
-            XMVECTOR bpos = XMLoadFloat3(&e.bullets[i].position);
-            float dist = XMVectorGetX(XMVector3Length(bpos - planePosV));
-
-            if (dist <= plane.hitRadius)
-            {
-                plane.TakeDamage(e.bullets[i].damage);
-                e.bullets.erase(e.bullets.begin() + i);
-            }
-            else
-            {
-                ++i;
-            }
-        }
-    }
-
+    hitEvents.clear();
+    ResolveCollisions();
+    DetectEnemyKills();
     PROFILE_END();
+
+    HandleHitEvents();
 
     prevPlanePos = planePos;
     firstPlaneUpdate = false;
@@ -1655,13 +2025,14 @@ void GameScene::Render()
     }
     PROFILE_END();
 
-    // 噴射炎。3基のノズル位置を求めて、同じ円錐メッシュを3回描く
+    // 噴射炎のノズル位置。炎は半透明なので描くのは不透明物の後(下の「半透明」)で、
+    // ここではブラーの中心だけ先に求める
     XMFLOAT2 engineScreenUV = { 0.5f, 0.5f };
     bool engineOnScreen = false;
-    PROFILE_BEGIN(u8"噴射炎");
-    if (!plane.IsDead())   // 撃墜後は炎を出さない。engineOnScreenがfalseのままなのでブラーも切れる
+    XMFLOAT3 nozzles[3];
+    const bool drawExhaust = !plane.IsDead();   // 撃墜後は炎を出さない。engineOnScreenがfalseのままなのでブラーも切れる
+    if (drawExhaust)
     {
-        XMFLOAT3 nozzles[3];
         for (int i = 0; i < 3; i++)
         {
             XMVECTOR localOffset = XMVectorSet(
@@ -1669,10 +2040,6 @@ void GameScene::Render()
             XMVECTOR worldOffset = XMVector3Rotate(localOffset, plane.GetRotation());
             XMStoreFloat3(&nozzles[i], XMLoadFloat3(&planePos) + worldOffset);
         }
-
-        exhaust.Draw(renderer, nozzles, 3, plane.GetRotation(),
-                     camera.GetViewMatrix(),
-                     proj);
 
         // ブラーの中心は3ノズルの平均をスクリーンへ投影したもの。
         // カメラの後ろ(w<=0)に回ったときは投影が反転するのでブラーを切る
@@ -1689,15 +2056,6 @@ void GameScene::Render()
             engineOnScreen = true;
         }
     }
-    PROFILE_END();
-
-    PROFILE_BEGIN(u8"煙パーティクル描画");
-    renderer.DrawSmokeParticles(
-        smokeParticles,
-        camera.GetViewMatrix(),
-        proj
-    );
-    PROFILE_END();
 
     PROFILE_BEGIN(u8"弾");
     for (const auto& bullet : weapon.GetBullets())
@@ -1775,6 +2133,35 @@ void GameScene::Render()
             renderer.DrawBullet();
         }
     }
+    PROFILE_END();
+
+    // ===== 半透明 =====
+    // 深度を書かないので、不透明物をすべて描いた後に置く。
+    // 先に描くと、奥の弾やミサイルが後から深度テストを通って煙や炎の手前に描かれてしまう
+    PROFILE_BEGIN(u8"噴射炎");
+    if (drawExhaust)
+    {
+        exhaust.Draw(renderer, nozzles, 3, plane.GetRotation(),
+                     camera.GetViewMatrix(),
+                     proj);
+    }
+    PROFILE_END();
+
+    PROFILE_BEGIN(u8"煙パーティクル描画");
+    renderer.DrawSmokeParticles(
+        smokeParticles,
+        camera.GetViewMatrix(),
+        proj
+    );
+    PROFILE_END();
+
+    PROFILE_BEGIN(u8"水しぶき描画");
+    renderer.DrawSplashParticles(splashParticles, seaLevel, splashDropletStretch,
+                                 camera.GetViewMatrix(), proj);
+    PROFILE_END();
+
+    PROFILE_BEGIN(u8"エフェクト描画");
+    effects.Draw(renderer, camera.GetViewMatrix(), proj);
     PROFILE_END();
 
     // 3Dはここまで。エンジン周りをぼかしながらバックバッファへ移し、以降のHUDはぼかさない

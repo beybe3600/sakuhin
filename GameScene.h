@@ -13,6 +13,8 @@
 #include "Missile.h"
 #include "WaveSim.h"
 #include "FracturedModel.h"
+#include "HitEvent.h"
+#include "EffectSystem.h"
 
 class GameScene : public Scene
 {
@@ -41,7 +43,7 @@ private:
     float sceneTime = 0.0f;
 
     // ===== 波動方程式の波紋 =====
-    // 海面のうねりとは別に、弾着や航跡から広がる波紋をシミュレーションで作る。
+    // 海面のうねりとは別に、航跡や破片の着水から広がる波紋をシミュレーションで作る。
     // 差分法は固定ステップでないと安定しないので、dtを溜めて1/60秒ごとに進める。
     void UpdateWaveSim(float dt);
     void DrawWaveSimDebugUI();
@@ -52,14 +54,55 @@ private:
     static constexpr float seaLevel = -100.0f;      // 海面の高さ(Renderで板を置いている位置)
 
     // 発生源の調整値
-    float splashRadius = 12.0f;      // 弾着の半径(ワールド)
-    float splashStrength = -1.2f;    // 弾着の深さ。負で凹み
+    float waveRippleRadius = 12.0f;    // 破片の着水・テスト用雨粒の波紋の半径(ワールド)
+    float waveRippleStrength = -1.2f;  // 同じく波紋の深さ。負で凹み
     float wakeHeight = 25.0f;        // 海面からこの高さ以内を飛ぶと航跡が出る
     float wakeStrength = -0.06f;     // 航跡の1ステップあたりの強さ
     float wakeRadius = 8.0f;
     bool  waveRainTest = false;       // 動作確認用。ランダムな位置に波紋を落とす。確認が済んだらfalseに
     float waveRainPerSec = 3.0f;
     float waveRainAccum = 0.0f;
+
+    // ===== 当たり判定 =====
+    // 判定は弾・ミサイルの「前フレームの位置→今の位置」の線分で行い、結果をhitEventsへ記録する。
+    // 水しぶき・火花・爆発などの見た目はHandleHitEventsがhitEventsを読んで出す
+    void ResolveCollisions();
+    void DetectEnemyKills();
+    void HandleHitEvents();
+    int  FindFirstEnemyHit(const XMFLOAT3& p0, const XMFLOAT3& p1, float radius, float& outT) const;
+
+    std::vector<HitEvent> hitEvents;   // 今フレームの出来事。毎フレームclearして容量を使い回す
+
+    // ===== エフェクト(ヒットの火花・撃墜の爆発・ミサイルの煙) =====
+    // フェーズに関係なく更新するので、決着後も爆発や煙が最後まで残る
+    EffectSystem effects;
+    void EmitMissileTrails();
+    void DrawEffectDebugUI();
+
+    // ===== 着水の水しぶき =====
+    // 弾・ミサイル・破片が海面に落ちた瞬間に粒を打ち上げる。
+    // 海面の変形(WaveSim)は航跡と破片の小さい波紋だけに使い、弾やミサイルの着弾では使わない。
+    // scaleは発生源の大きさ。弾=1、破片・ミサイルはそれより大きくする
+    void SpawnSplash(const XMFLOAT3& pos, float scale);
+    void UpdateSplashParticles(float dt);
+    void DrawSplashDebugUI();
+
+    std::vector<SplashParticle> splashParticles;
+    static constexpr size_t splashParticleLimit = 1024;   // 超えたら古い粒から捨てる
+
+    float splashGravity       = 20.0f;
+    int   splashColumnCount   = 3;       // 真上に上がる太い水柱
+    float splashColumnSpeed   = 9.0f;
+    float splashColumnSize    = 1.2f;
+    int   splashDropletCount  = 14;      // 放射状に散る細かい飛沫
+    float splashDropletSpeed  = 8.0f;    // 上向きの初速
+    float splashDropletSpread = 4.0f;    // 横向きの初速
+    float splashDropletSize   = 0.15f;
+    float splashDropletStretch = 0.08f;  // 速さ1あたりの引き伸ばし
+    int   splashMistCount     = 3;       // 根元に残る薄い霧
+    float splashMistSize      = 2.5f;
+    float splashWreckScale    = 2.0f;
+    float splashMissileScale  = 2.5f;
 
     // ===== ゲーム進行フェーズ =====
     // タイトルとゲームを1つのシーンで扱うことで、世界を作り直さずに

@@ -58,6 +58,16 @@ Renderer::~Renderer()
     if (smokePixelShader)  smokePixelShader->Release();
     if (smokeCB)            smokeCB->Release();
 
+    if (splashVertexShader) splashVertexShader->Release();
+    if (splashPixelShader)  splashPixelShader->Release();
+    if (splashCB)           splashCB->Release();
+
+    if (effectVertexShader)   effectVertexShader->Release();
+    if (effectPixelShader)    effectPixelShader->Release();
+    if (effectInputLayout)    effectInputLayout->Release();
+    if (effectInstanceBuffer) effectInstanceBuffer->Release();
+    if (effectCB)             effectCB->Release();
+
     if (exhaustPixelShader) exhaustPixelShader->Release();
     if (exhaustCB)          exhaustCB->Release();
 
@@ -171,6 +181,8 @@ bool Renderer::Init(HWND hwnd, int width, int height)
     CreateBulletMesh();
     CreateSmokeMesh();
     LoadSmokeShader();
+    LoadSplashShader();
+    LoadEffectShader();
     LoadExhaustShader();
     SetViewport();
     return true;
@@ -440,6 +452,7 @@ void Renderer::UploadWaveHeights(const float* heights, int gridSize, float tileS
 
     D3D11_MAPPED_SUBRESOURCE mapped{};
     if (FAILED(context->Map(waveTexture, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
+
 
     // RowPitchは幅*4バイトより大きいことがあるので、1行ずつコピーする
     const size_t rowBytes = sizeof(float) * gridSize;
@@ -1417,9 +1430,239 @@ void Renderer::DrawSmokeParticles(
         context->IASetIndexBuffer(smokeIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
         context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         context->DrawIndexed(smokeIndexCount, 0, 0);
-      
+
     }
     context->OMSetDepthStencilState(depthState, 1);
+}
+
+void Renderer::LoadSplashShader()
+{
+    // 海面より下を捨てるためにワールド座標が要るので、頂点シェーダーも専用にする。
+    // 入力はPOSITION+TEXCOORDでモデルと同じなので、modelInputLayoutをそのまま使える
+    std::vector<char> vsData = LoadFile("SplashVS.cso");
+    std::vector<char> psData = LoadFile("SplashPS.cso");
+
+    HRESULT hr = device->CreateVertexShader(vsData.data(), vsData.size(), nullptr, &splashVertexShader);
+    if (FAILED(hr)) OutputDebugStringA("Splash VS 作成失敗\n");
+
+    hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &splashPixelShader);
+    if (FAILED(hr)) OutputDebugStringA("Splash PS 作成失敗\n");
+
+    D3D11_BUFFER_DESC bd{};
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.ByteWidth = sizeof(SplashBuffer);
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    device->CreateBuffer(&bd, nullptr, &splashCB);
+}
+
+void Renderer::DrawSplashParticles(
+    const std::vector<SplashParticle>& particles,
+    float seaLevel, float dropletStretch,
+    const XMMATRIX& view,
+    const XMMATRIX& proj)
+{
+    if (particles.empty()) return;
+
+    context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
+    context->OMSetDepthStencilState(depthStateNoWrite, 1);
+    context->VSSetShader(splashVertexShader, nullptr, 0);
+    context->PSSetShader(splashPixelShader, nullptr, 0);
+    context->IASetInputLayout(modelInputLayout);
+
+    // 板は煙と同じ1x1の四角を使い回す
+    UINT stride = sizeof(ModelVertex);
+    UINT offset = 0;
+    context->IASetVertexBuffers(0, 1, &smokeVertexBuffer, &stride, &offset);
+    context->IASetIndexBuffer(smokeIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
+    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+
+    XMMATRIX invView = XMMatrixInverse(nullptr, view);
+    XMVECTOR camPos = invView.r[3];
+    XMVECTOR camUp = invView.r[1];
+
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+
+    for (const auto& p : particles)
+    {
+        XMVECTOR pos = XMLoadFloat3(&p.pos);
+        XMVECTOR forward = XMVector3Normalize(camPos - pos);
+        XMVECTOR right = XMVector3Normalize(XMVector3Cross(camUp, forward));
+        XMVECTOR up = XMVector3Cross(forward, right);
+        float sx = p.size;
+        float sy = p.size;
+
+        const float t = p.life / p.maxLife;   // 1→0
+        float alpha;
+        switch (p.kind)
+        {
+        case SplashParticle::Kind::Droplet:
+        {
+            // 板の縦軸を「速度を画面に投影した向き」にして、速いほど長い筋にする。
+            // 速度が視線とほぼ平行だと向きが決まらないので、普通のビルボードのままにする
+            XMVECTOR vel = XMLoadFloat3(&p.vel);
+            XMVECTOR r = XMVector3Cross(vel, forward);
+            float rl = XMVectorGetX(XMVector3Length(r));
+            if (rl > 0.001f)
+            {
+                right = r / rl;
+                up = XMVector3Cross(forward, right);
+                sy *= 1.0f + XMVectorGetX(XMVector3Length(vel)) * dropletStretch;
+            }
+            alpha = sqrtf(t) * 0.9f;
+            break;
+        }
+        case SplashParticle::Kind::Column:
+            sx *= 1.0f + (1.0f - t) * 0.8f;   // 上がりながら太る
+            sy = sx;
+            alpha = t * 0.85f;                // 出た瞬間が一番濃い
+            break;
+        default: // Mist
+            sx *= 1.0f + (1.0f - t) * 2.0f;
+            sy = sx;
+            alpha = 4.0f * t * (1.0f - t) * 0.35f;   // ふわっと出てふわっと消える
+            break;
+        }
+
+        XMMATRIX billboard = XMMATRIX(right, up, forward, XMVectorSet(0, 0, 0, 1));
+
+        MatrixBuffer mb;
+        mb.world = XMMatrixTranspose(
+            XMMatrixScaling(sx, sy, 1.0f) *
+            billboard *
+            XMMatrixTranslation(p.pos.x, p.pos.y, p.pos.z)
+        );
+        mb.view = XMMatrixTranspose(view);
+        mb.proj = XMMatrixTranspose(proj);
+        SetMatrix(mb);
+
+        SplashBuffer scb{};
+        scb.colorR = 0.92f;
+        scb.colorG = 0.96f;
+        scb.colorB = 1.0f;
+        scb.alpha = alpha;
+        scb.seaLevel = seaLevel;
+
+        context->Map(splashCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+        memcpy(mapped.pData, &scb, sizeof(scb));
+        context->Unmap(splashCB, 0);
+        context->PSSetConstantBuffers(0, 1, &splashCB);
+
+        context->DrawIndexed(smokeIndexCount, 0, 0);
+    }
+    context->OMSetDepthStencilState(depthState, 1);
+}
+
+namespace
+{
+    // EffectVS.hlslのcbuffer EffectCBと並びを合わせること
+    struct EffectBuffer
+    {
+        XMMATRIX viewProj;
+        float camPosX, camPosY, camPosZ, pad0;
+        float camRightX, camRightY, camRightZ, pad1;
+        float camUpX, camUpY, camUpZ, pad2;
+    };
+}
+
+void Renderer::LoadEffectShader()
+{
+    std::vector<char> vsData = LoadFile("EffectVS.cso");
+    std::vector<char> psData = LoadFile("EffectPS.cso");
+
+    HRESULT hr = device->CreateVertexShader(vsData.data(), vsData.size(), nullptr, &effectVertexShader);
+    if (FAILED(hr)) OutputDebugStringA("Effect VS 作成失敗\n");
+
+    hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &effectPixelShader);
+    if (FAILED(hr)) OutputDebugStringA("Effect PS 作成失敗\n");
+
+    // 頂点ごとのデータは無く、すべてインスタンスごと(粒ごと)のデータ。
+    // 四角形の角はVS側でSV_VertexIDから作る
+    D3D11_INPUT_ELEMENT_DESC layout[] =
+    {
+        { "TEXCOORD", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0,  0, D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "TEXCOORD", 1, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 16, D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "TEXCOORD", 2, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 32, D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "TEXCOORD", 3, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 48, D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+    };
+    static_assert(sizeof(ParticleInstance) == 64, "EffectVS.hlslの入力と大きさが合っていない");
+    hr = device->CreateInputLayout(layout, _countof(layout), vsData.data(), vsData.size(), &effectInputLayout);
+    if (FAILED(hr)) OutputDebugStringA("Effect InputLayout 作成失敗\n");
+
+    D3D11_BUFFER_DESC ib{};
+    ib.Usage = D3D11_USAGE_DYNAMIC;
+    ib.ByteWidth = sizeof(ParticleInstance) * effectInstanceCapacity;
+    ib.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+    ib.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    device->CreateBuffer(&ib, nullptr, &effectInstanceBuffer);
+
+    D3D11_BUFFER_DESC cb{};
+    cb.Usage = D3D11_USAGE_DYNAMIC;
+    cb.ByteWidth = sizeof(EffectBuffer);
+    cb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    cb.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    device->CreateBuffer(&cb, nullptr, &effectCB);
+}
+
+void Renderer::DrawEffectParticles(
+    const ParticleInstance* instances,
+    UINT alphaCount, UINT additiveCount,
+    const XMMATRIX& view,
+    const XMMATRIX& proj)
+{
+    if (!effectVertexShader || !effectInstanceBuffer) return;
+
+    // 上限を超えた分は描かない。加算(光・火花)より煙を優先して残す必要はないので、単純に後ろを切る
+    if (alphaCount > effectInstanceCapacity) alphaCount = effectInstanceCapacity;
+    if (alphaCount + additiveCount > effectInstanceCapacity) additiveCount = effectInstanceCapacity - alphaCount;
+    const UINT total = alphaCount + additiveCount;
+    if (total == 0) return;
+
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    if (FAILED(context->Map(effectInstanceBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
+    memcpy(mapped.pData, instances, sizeof(ParticleInstance) * total);
+    context->Unmap(effectInstanceBuffer, 0);
+
+    const XMMATRIX invView = XMMatrixInverse(nullptr, view);
+    EffectBuffer eb{};
+    eb.viewProj = XMMatrixTranspose(view * proj);
+    eb.camPosX = XMVectorGetX(invView.r[3]);   eb.camPosY = XMVectorGetY(invView.r[3]);   eb.camPosZ = XMVectorGetZ(invView.r[3]);
+    eb.camRightX = XMVectorGetX(invView.r[0]); eb.camRightY = XMVectorGetY(invView.r[0]); eb.camRightZ = XMVectorGetZ(invView.r[0]);
+    eb.camUpX = XMVectorGetX(invView.r[1]);    eb.camUpY = XMVectorGetY(invView.r[1]);    eb.camUpZ = XMVectorGetZ(invView.r[1]);
+    if (FAILED(context->Map(effectCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
+    memcpy(mapped.pData, &eb, sizeof(eb));
+    context->Unmap(effectCB, 0);
+
+    context->VSSetShader(effectVertexShader, nullptr, 0);
+    context->PSSetShader(effectPixelShader, nullptr, 0);
+    context->VSSetConstantBuffers(0, 1, &effectCB);
+    context->IASetInputLayout(effectInputLayout);
+    UINT stride = sizeof(ParticleInstance);
+    UINT offset = 0;
+    context->IASetVertexBuffers(0, 1, &effectInstanceBuffer, &stride, &offset);
+    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+
+    // 板の表裏を気にしないで済むようカリングを切る。深度は読むが書かない
+    context->RSSetState(rasterStateNoCull);
+    context->OMSetDepthStencilState(depthStateNoWrite, 1);
+
+    if (alphaCount > 0)
+    {
+        context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
+        context->DrawInstanced(6, alphaCount, 0, 0);
+    }
+    if (additiveCount > 0)
+    {
+        context->OMSetBlendState(blendStateAdditive, nullptr, 0xFFFFFFFF);
+        context->DrawInstanced(6, additiveCount, 0, alphaCount);
+    }
+
+    // 他の描画が前提にしている既定の状態へ戻す
+    context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
+    context->OMSetDepthStencilState(depthState, 1);
+    context->RSSetState(rasterState);
+    // matrixBufferをb0に置く前提の描画があるので戻しておく
+    context->VSSetConstantBuffers(0, 1, &matrixBuffer);
 }
 
 void Renderer::End()

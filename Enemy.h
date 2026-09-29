@@ -34,6 +34,9 @@ public:
     XMFLOAT3 patrolEnd = { 0.0f, 0.0f, 0.0f };
     float speed = 14.0f;
     bool isDestroyed = false;
+    // 撃墜エフェクトを出したか。isDestroyedは撃墜後ずっと真なので、
+    // これと組み合わせて「撃墜された瞬間」の1回だけを取り出す
+    bool explosionSpawned = false;
     XMFLOAT3 halfExtent = { 3.4f, 1.0f, 2.7f };
     int hp = 10;
     int maxHp = 100;
@@ -93,6 +96,9 @@ public:
     void Update(float dt);
     void UpdateAI(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& playerVel);
     bool CheckHit(const XMFLOAT3& bulletPos, float bulletRadius) const;
+    // 線分p0→p1が機体の箱(radiusぶん膨らませる)を通ったか。
+    // 当たったら箱に入った点の割合をoutTに入れる(0=p0, 1=p1)
+    bool IntersectSegment(const XMFLOAT3& p0, const XMFLOAT3& p1, float radius, float& outT) const;
 
     // デバッグ表示用
     AttackPhase GetAttackPhase() const { return attackPhase; }

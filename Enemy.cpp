@@ -1,4 +1,5 @@
 ﻿#include "Enemy.h"
+#include "Collision.h"
 #include <cstdlib>
 
 void Enemy::Update(float dt)
@@ -244,6 +245,7 @@ void Enemy::TryFire(const XMFLOAT3& aimPoint, float distToPlayer)
 
     Bullet b;
     XMStoreFloat3(&b.position, pos + dir * 1.0f);
+    b.prevPosition = b.position;   // 撃った直後の判定が銃口から伸びないように
     XMStoreFloat3(&b.velocity, dir * bulletSpeed);
     b.lifeTime = 0.0f;
     b.damage = bulletDamage;
@@ -313,6 +315,7 @@ void Enemy::UpdateBullets(float dt)
 {
     for (auto& b : bullets)
     {
+        b.prevPosition = b.position;
         b.position.x += b.velocity.x * dt;
         b.position.y += b.velocity.y * dt;
         b.position.z += b.velocity.z * dt;
@@ -328,15 +331,13 @@ void Enemy::UpdateBullets(float dt)
 
 bool Enemy::CheckHit(const XMFLOAT3& bulletPos, float bulletRadius) const
 {
+    // 長さ0の線分として扱えば「点が箱の中か」の判定になる
+    float t = 0.0f;
+    return IntersectSegment(bulletPos, bulletPos, bulletRadius, t);
+}
+
+bool Enemy::IntersectSegment(const XMFLOAT3& p0, const XMFLOAT3& p1, float radius, float& outT) const
+{
     if (isDestroyed) return false;
-    XMVECTOR bulletPosV = XMLoadFloat3(&bulletPos);
-    XMVECTOR enemyPosV = XMLoadFloat3(&position);
-    XMVECTOR relative = bulletPosV - enemyPosV;
-    XMVECTOR invRotation = XMQuaternionInverse(rotation);
-    XMVECTOR localPos = XMVector3Rotate(relative, invRotation);
-    XMFLOAT3 local;
-    XMStoreFloat3(&local, localPos);
-    return (fabsf(local.x) <= halfExtent.x + bulletRadius) &&
-        (fabsf(local.y) <= halfExtent.y + bulletRadius) &&
-        (fabsf(local.z) <= halfExtent.z + bulletRadius);
+    return SegmentVsOBB(p0, p1, position, rotation, halfExtent, radius, outT);
 }

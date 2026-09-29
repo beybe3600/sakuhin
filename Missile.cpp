@@ -109,6 +109,7 @@ void MissileLauncher::TryFire(bool triggerPressed, const std::vector<XMFLOAT3>& 
     Missile m;
     // 搭載表示に使ったのと同じ座標から出す。ずれていると発射の瞬間に瞬間移動して見える
     m.position = origins[slot];
+    m.prevPosition = m.position;
     m.velocity = { dir.x * missileSpeed, dir.y * missileSpeed, dir.z * missileSpeed };
 
     // ロックしきっていなければ無誘導。まっすぐ飛ぶだけなので当たらない
@@ -198,6 +199,7 @@ void MissileLauncher::UpdateMissiles(float dt, const std::vector<Enemy>& enemies
             }
         }
 
+        m.prevPosition = m.position;
         m.position.x += m.velocity.x * dt;
         m.position.y += m.velocity.y * dt;
         m.position.z += m.velocity.z * dt;

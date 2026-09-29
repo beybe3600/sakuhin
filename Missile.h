@@ -20,6 +20,8 @@ struct Missile
 {
     XMFLOAT3 position = { 0.0f, 0.0f, 0.0f };
     XMFLOAT3 velocity = { 0.0f, 0.0f, 0.0f };
+    // 前フレームの位置。当たり判定と煙の軌跡はこことpositionを結んだ線分で扱う
+    XMFLOAT3 prevPosition = { 0.0f, 0.0f, 0.0f };
 
     // enemiesの添字。-1なら無誘導で直進する。
     // enemiesはInit()以外で要素が動かない(eraseされず、撃破はisDestroyedフラグ)ので、

@@ -81,7 +81,7 @@ public:
         float waveSpeed = 0.9f;    // 波が動く速さ
         float specularPower = 90.0f;    // ギラつきの絞り
         float specularIntensity = 0.9f; // ギラつきの強さ
-        float foamIntensity = 0.02f;     // 峰に乗せる白波の量
+        float foamIntensity = 0.8f;      // 峰に乗せる白波の量
         float detailFade = 0.0025f;     // 遠景でオクターブを落とす速さ(1/400相当)
         float windAngle = 0.6f;         // 風向き(ラジアン)。波はこの向きへ進む
         float crossAngle = 0.5f;        // 風向きの左右に振る2本の波列の開き角(約30度)
@@ -152,6 +152,14 @@ public:
         float colorR, colorG, colorB;
         float alpha;
     };
+    // SplashPS.hlslと並びを合わせること
+    struct SplashBuffer
+    {
+        float colorR, colorG, colorB;
+        float alpha;
+        float seaLevel;      // これより下のピクセルは捨てる(海は深度を書かないため)
+        float padding[3];
+    };
     struct ExhaustBuffer
     {
         float colorNearR, colorNearG, colorNearB;
@@ -159,6 +167,22 @@ public:
         float colorFarR, colorFarG, colorFarB;
         float padding;
     };
+
+    // エフェクト用パーティクル1粒ぶんのGPUデータ。EffectVS.hlslの入力と並びを合わせること。
+    // 色と大きさは寿命に合わせてCPUで補間済みの値を入れる
+    struct ParticleInstance
+    {
+        DirectX::XMFLOAT3 pos;
+        float size;                    // 半径
+        DirectX::XMFLOAT4 color;
+        DirectX::XMFLOAT3 stretchDir;  // 正規化済みの速度の向き
+        float stretchLength;           // 0なら普通のビルボード
+        float shape;                   // 0=光 1=炎 2=煙 3=火花
+        float seed;                    // ノイズ模様を粒ごとにずらす
+        float age;                     // 寿命の進み具合 0～1
+        float rotation;                // ビルボードの回転(rad)
+    };
+    static constexpr UINT effectInstanceCapacity = 4096;   // 1フレームに描ける粒の上限
 
     // ダッシュ時にエンジン周りへ掛ける放射ブラーの調整値。ImGuiから触れるようGameSceneが保持する
     struct EngineBlurSettings
@@ -237,6 +261,23 @@ public:
     void LoadSmokeShader();
     void DrawSmokeParticles(
         const std::vector<SmokeParticle>& particles,
+        const DirectX::XMMATRIX& view,
+        const DirectX::XMMATRIX& proj);
+
+    void LoadSplashShader();
+    // 煙と同じ板(smokeVertexBuffer)を使い回す。飛沫だけ速度方向へ引き伸ばす
+    void DrawSplashParticles(
+        const std::vector<SplashParticle>& particles,
+        float seaLevel, float dropletStretch,
+        const DirectX::XMMATRIX& view,
+        const DirectX::XMMATRIX& proj);
+
+    // エフェクト用パーティクル。instancesは「アルファ合成の粒alphaCount個 → 加算合成の粒additiveCount個」の順に並べる。
+    // 粒ごとに描画命令を出さず、合成方法ごとにDrawInstancedを1回ずつ呼ぶ
+    void LoadEffectShader();
+    void DrawEffectParticles(
+        const ParticleInstance* instances,
+        UINT alphaCount, UINT additiveCount,
         const DirectX::XMMATRIX& view,
         const DirectX::XMMATRIX& proj);
 
@@ -373,6 +414,18 @@ public:
     UINT smokeIndexCount = 0;
     ID3D11PixelShader* smokePixelShader = nullptr;
     ID3D11Buffer* smokeCB = nullptr;
+
+    // 着水の水しぶき(板は煙と共用)
+    ID3D11VertexShader* splashVertexShader = nullptr;
+    ID3D11PixelShader*  splashPixelShader = nullptr;
+    ID3D11Buffer*       splashCB = nullptr;
+
+    // エフェクト用パーティクル(インスタンシング)
+    ID3D11VertexShader* effectVertexShader = nullptr;
+    ID3D11PixelShader*  effectPixelShader = nullptr;
+    ID3D11InputLayout*  effectInputLayout = nullptr;
+    ID3D11Buffer*       effectInstanceBuffer = nullptr;  // 動的。毎フレームParticleInstanceを詰め直す
+    ID3D11Buffer*       effectCB = nullptr;
 
     // エンジン噴射（ExhaustCone用のパイプライン）
     ID3D11PixelShader* exhaustPixelShader = nullptr;
