@@ -113,3 +113,11 @@ void Camera::Zoom(float delta)
     distance -= delta;
     distance = (std::max)(6.0f, (std::min)(40.0f, distance));
 }
+
+void Camera::UpdateFov(float speedRatio, float dt)
+{
+    speedRatio = (std::max)(0.0f, (std::min)(1.0f, speedRatio));
+    float targetFov = fovNormal + (fovBoost - fovNormal) * speedRatio;
+    float t = 1.0f - expf(-fovSmoothSpeed * dt);
+    fovY += (targetFov - fovY) * t;
+}

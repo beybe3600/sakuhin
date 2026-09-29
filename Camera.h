@@ -11,12 +11,12 @@ public:
     float heightOffset = 3.0f;           // 機体より上にとる高さ。
                                          // FollowTargetとComputeFollowEyeの両方がこれを使う。
                                          // 片方だけ変えるとタイトルからの繋ぎが壊れるため変数化している。
-    float boostExtraDistance = 8.0f;     // ブースト中に追加で離れる距離
+    float boostExtraDistance = 0.0f;     // ブースト中に追加で離れる距離。FOV方式に移行したため既定は0
     float boostSmoothSpeed = 8.0f;       // 距離変化の滑らかさ
 
 
     // 距離方向（前後）の追従。速度vで移動すると v ÷ この値 ぶん余分に遅れるので、
-    // 加速するほど自然に離れる。ブースト時の引きはここで決まる。
+    // 加速するほど自然に離れる。速度に応じた距離の引きはここで決まる。
     float positionSmoothSpeed = 1.5f;
     float rotationSmoothSpeed = 1.2f;
 
@@ -32,12 +32,25 @@ public:
     float minDistanceRatio = 0.6f;
     float maxDistanceRatio = 1.6f;
 
+    // ---- 画角(FOV) ----
+    // 距離で引くのではなく、レンズを広角にしてスピード感を出す。
+    // 広角ほど画面端の景色が速く流れるので、実速度以上に速く感じる。
+    float fovNormal = 45.0f;       // 巡航時の縦画角(度)。従来の XM_PIDIV4 と同じ
+    float fovBoost = 58.0f;        // ブースト最高速時の縦画角(度)
+    float fovSmoothSpeed = 3.0f;   // 画角変化の滑らかさ。半分変わるまで約0.23秒
+    float fovY = 45.0f;            // 現在の縦画角(度)。UpdateFovが毎フレーム更新する
+
     // 調整UI表示用。FollowTargetが毎フレーム更新する読み取り専用の値
     float debugCamDistance = 0.0f;    // 機体からカメラまでの実距離
     float debugFollowAngle = 0.0f;    // 真後ろとの角度(rad)。followDeadzoneAngleと比較する
 
     void FollowTarget(const XMFLOAT3& targetPos, XMVECTOR targetRotation, float dt, bool isBoosting);
     void Zoom(float delta);
+
+    // speedRatio: 0=巡航以下, 1=ブースト最高速。範囲外は内部でクランプする
+    void UpdateFov(float speedRatio, float dt);
+    float GetFovRadians() const { return XMConvertToRadians(fovY); }
+
     XMMATRIX GetViewMatrix() const;
 
     // タイトル演出用：カメラ位置と注視点を直接指定する。

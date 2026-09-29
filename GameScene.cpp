@@ -476,8 +476,13 @@ void GameScene::DrawCameraDebugUI()
 
     ImGui::SeparatorText(u8"追従");
     ImGui::DragFloat(u8"前後の追従", &camera.positionSmoothSpeed, 0.05f, 0.1f, 10.0f);
-    ImGui::SetItemTooltip(u8"小さいほど遅れる。ブースト時の引きはここで決まる");
+    ImGui::SetItemTooltip(u8"小さいほど遅れる。速度に応じた距離の引きはここで決まる");
     ImGui::DragFloat(u8"upの追従", &camera.rotationSmoothSpeed, 0.05f, 0.1f, 10.0f);
+
+    ImGui::SeparatorText(u8"画角(FOV)");
+    ImGui::DragFloat(u8"巡航時の画角(度)", &camera.fovNormal, 0.5f, 20.0f, 100.0f);
+    ImGui::DragFloat(u8"ブースト時の画角(度)", &camera.fovBoost, 0.5f, 20.0f, 100.0f);
+    ImGui::DragFloat(u8"画角変化の滑らかさ", &camera.fovSmoothSpeed, 0.1f, 0.1f, 20.0f);
 
     ImGui::SeparatorText(u8"横方向のデッドゾーン");
     // 角度は度で見せる。内部はradなので入出力で変換する
@@ -502,6 +507,7 @@ void GameScene::DrawCameraDebugUI()
 
     ImGui::SeparatorText(u8"現在の状態");
     ImGui::Text(u8"実距離         : %.1f", camera.debugCamDistance);
+    ImGui::Text(u8"現在の画角     : %.1f度", camera.fovY);
     ImGui::Text(u8"真後ろとの角度 : %.1f度 / %.1f度",
                 XMConvertToDegrees(camera.debugFollowAngle),
                 XMConvertToDegrees(camera.followDeadzoneAngle));
@@ -514,7 +520,7 @@ void GameScene::DrawCameraDebugUI()
     {
         camera.distance = 16.0f;
         camera.heightOffset = 3.0f;
-        camera.boostExtraDistance = 8.0f;
+        camera.boostExtraDistance = 0.0f;
         camera.boostSmoothSpeed = 8.0f;
         camera.positionSmoothSpeed = 1.5f;
         camera.rotationSmoothSpeed = 1.2f;
@@ -524,6 +530,9 @@ void GameScene::DrawCameraDebugUI()
         camera.idleFollowSpeed = 0.0f;
         camera.minDistanceRatio = 0.6f;
         camera.maxDistanceRatio = 1.6f;
+        camera.fovNormal = 45.0f;
+        camera.fovBoost = 58.0f;
+        camera.fovSmoothSpeed = 3.0f;
     }
 }
 
@@ -1167,6 +1176,9 @@ void GameScene::Update(float dt)
     // 押しっぱなしのままゲームに入ったときに「押した瞬間」と誤認する
     UpdateWeaponInput();
 
+    // プレイ外では画角を平常に戻す。ブースト中に撃墜されても広角のまま残らないように
+    if (phase != Phase::Playing) camera.UpdateFov(0.0f, dt);
+
     switch (phase)
     {
     case Phase::Title:      UpdateTitle(dt);      break;
@@ -1754,6 +1766,10 @@ void GameScene::UpdatePlaying(float dt)
     PROFILE_BEGIN(u8"自機・カメラ");
     plane.Update(dt);
     camera.FollowTarget(plane.GetPosition(), plane.GetCameraRotation(), dt, plane.IsBoosting());
+    // 巡航速度を0、ブースト速度を1として画角を決める。ImGuiで倍率1にしても0除算しないようガード
+    const float boostSpeed = plane.baseSpeed * plane.boostMultiplier;
+    const float speedRange = (std::max)(boostSpeed - plane.baseSpeed, 0.001f);
+    camera.UpdateFov((plane.GetCurrentSpeed() - plane.baseSpeed) / speedRange, dt);
     PROFILE_END();
 
     // ミサイルは未実装なので、選択中は撃たない。
@@ -1950,7 +1966,7 @@ void GameScene::Render()
     // アスペクトはレンダーターゲットの実サイズから取るので、
     // ウィンドウのリサイズやフルスクリーンにそのまま追従する。
     const float aspect = renderer.GetAspect();
-    const XMMATRIX proj = XMMatrixPerspectiveFovLH(XM_PIDIV4, aspect, 0.1f, 1000.0f);
+    const XMMATRIX proj = XMMatrixPerspectiveFovLH(camera.GetFovRadians(), aspect, 0.1f, 1000.0f);
 
     XMMATRIX rotMat = XMMatrixRotationQuaternion(plane.GetRotation());
     XMVECTOR shipForward = XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat);
@@ -1964,7 +1980,7 @@ void GameScene::Render()
     const float backgroundExtent = 20.0f;
     const XMMATRIX backgroundScale = XMMatrixScaling(backgroundExtent, 1.0f, backgroundExtent);
     const XMMATRIX backgroundProj =
-        XMMatrixPerspectiveFovLH(XM_PIDIV4, aspect, 0.1f, 80000.0f);
+        XMMatrixPerspectiveFovLH(camera.GetFovRadians(), aspect, 0.1f, 80000.0f);
 
     PROFILE_BEGIN(u8"空・海・雲");
     MatrixBuffer skyTop;
