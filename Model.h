@@ -19,9 +19,6 @@ public:
     bool IsReady() const { return vertexBuffer && indexBuffer && indexCount > 0; }
     UINT GetIndexCount() const { return indexCount; }
     bool HasTexture() const { return texture != nullptr; }
-    // 破片(FracturedModel)に同じテクスチャを貸すためのゲッター。所有権は渡さない
-    ID3D11ShaderResourceView* GetTexture() const { return texture; }
-    ID3D11SamplerState* GetSampler() const { return sampler; }
 
 private:
     ID3D11Buffer* vertexBuffer = nullptr;

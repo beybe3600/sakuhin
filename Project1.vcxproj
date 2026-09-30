@@ -139,7 +139,6 @@
     <ClCompile Include="Enemy.cpp" />
     <ClCompile Include="EffectSystem.cpp" />
     <ClCompile Include="ExhaustCone.cpp" />
-    <ClCompile Include="FracturedModel.cpp" />
     <ClCompile Include="GameScene.cpp" />
     <ClCompile Include="imgui\backends\imgui_impl_dx11.cpp" />
     <ClCompile Include="imgui\backends\imgui_impl_win32.cpp" />
@@ -173,7 +172,6 @@
     <ClInclude Include="Enemy.h" />
     <ClInclude Include="FileUtil.h" />
     <ClInclude Include="ExhaustCone.h" />
-    <ClInclude Include="FracturedModel.h" />
     <ClInclude Include="GameScene.h" />
     <ClInclude Include="imgui\backends\imgui_impl_dx11.h" />
     <ClInclude Include="imgui\backends\imgui_impl_win32.h" />

@@ -352,3 +352,57 @@ void EffectSystem::EmitMissileTrail(const XMFLOAT3& from, const XMFLOAT3& to, co
         Add(p);
     }
 }
+
+void EffectSystem::EmitBurningTrail(const XMFLOAT3& from, const XMFLOAT3& to, const XMFLOAT3& planeVel)
+{
+    const BurnSettings& s = burn;
+    const XMFLOAT3 seg = { to.x - from.x, to.y - from.y, to.z - from.z };
+    const float len = Length3(seg);
+
+    // ミサイルの煙と同じく線分に沿って等間隔に置く。落下が速くなっても煙が途切れない
+    int count = (s.spacing > 0.01f) ? (int)ceilf(len / s.spacing) : 0;
+    if (count > 32) count = 32;
+    for (int i = 0; i < count; i++)
+    {
+        const float t = (i + Rand01()) / count;
+        const XMFLOAT3 pos = { from.x + seg.x * t, from.y + seg.y * t, from.z + seg.z * t };
+
+        // 黒煙。機体の速度は引き継がず、その場に残して尾を引かせる
+        {
+            Particle p;
+            p.pos = pos;
+            p.vel = Scale3(RandUnit(), 0.8f);
+            p.life = s.smokeLife * RandRange(0.8f, 1.2f);
+            p.sizeStart = s.smokeSize * RandRange(0.8f, 1.2f);
+            p.sizeEnd = p.sizeStart * s.smokeGrow;
+            p.colorStart = { 0.10f, 0.09f, 0.085f, s.smokeAlpha };
+            p.colorEnd = { 0.25f, 0.24f, 0.24f, 0.0f };
+            p.drag = 1.0f;
+            p.gravity = -0.6f;
+            p.fadeIn = 0.05f;
+            p.rotation = RandRange(0.0f, XM_2PI);
+            p.spin = RandRange(-0.6f, 0.6f);
+            p.shape = Shape::Smoke;
+            p.additive = false;
+            Add(p);
+        }
+
+        // 炎。寿命を短くして、機体のすぐ後ろだけが燃えて見えるようにする
+        {
+            Particle p;
+            p.pos = pos;
+            p.vel = Add3(Scale3(planeVel, 0.3f), Scale3(RandUnit(), 1.0f));
+            p.life = s.fireLife * RandRange(0.7f, 1.3f);
+            p.sizeStart = s.fireSize * RandRange(0.7f, 1.2f);
+            p.sizeEnd = p.sizeStart * 1.8f;
+            p.colorStart = { 1.0f, 0.75f, 0.35f, 1.0f };
+            p.colorEnd = { 0.55f, 0.08f, 0.02f, 0.0f };
+            p.drag = 2.0f;
+            p.rotation = RandRange(0.0f, XM_2PI);
+            p.spin = RandRange(-1.5f, 1.5f);
+            p.shape = Shape::Fire;
+            p.additive = true;
+            Add(p);
+        }
+    }
+}

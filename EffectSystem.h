@@ -29,6 +29,10 @@ public:
     void EmitMissileTrail(const DirectX::XMFLOAT3& from, const DirectX::XMFLOAT3& to,
                           const DirectX::XMFLOAT3& missileVel);
 
+    // 撃墜されて落ちていく機体の黒煙と炎。このフレームに機体が動いた線分(from→to)に沿って置く
+    void EmitBurningTrail(const DirectX::XMFLOAT3& from, const DirectX::XMFLOAT3& to,
+                          const DirectX::XMFLOAT3& planeVel);
+
     int GetParticleCount() const { return (int)particles.size(); }
 
     // ===== 調整値。ImGuiから触れるようpublicに置く =====
@@ -69,6 +73,20 @@ public:
         float inherit    = 0.5f;   // 敵の速度を何割引き継ぐか
     };
     ExplosionSettings explosion;
+    float playerExplosionScale = 0.6f;   // 自機が空中で撃墜されたときの爆発。落下が続くので小さめ
+    float crashExplosionScale  = 1.5f;   // 自機が海に突っ込んだときの爆発
+
+    struct BurnSettings
+    {
+        float spacing    = 0.5f;    // 煙を置く間隔(ワールド長)
+        float smokeSize  = 0.8f;
+        float smokeGrow  = 4.0f;
+        float smokeLife  = 2.5f;
+        float smokeAlpha = 0.7f;
+        float fireSize   = 0.9f;
+        float fireLife   = 0.25f;
+    };
+    BurnSettings burn;
 
     struct TrailSettings
     {

@@ -12,7 +12,6 @@
 #include "Radar.h"
 #include "Missile.h"
 #include "WaveSim.h"
-#include "FracturedModel.h"
 #include "HitEvent.h"
 #include "EffectSystem.h"
 
@@ -43,7 +42,7 @@ private:
     float sceneTime = 0.0f;
 
     // ===== 波動方程式の波紋 =====
-    // 海面のうねりとは別に、航跡や破片の着水から広がる波紋をシミュレーションで作る。
+    // 海面のうねりとは別に、航跡や自機の墜落から広がる波紋をシミュレーションで作る。
     // 差分法は固定ステップでないと安定しないので、dtを溜めて1/60秒ごとに進める。
     void UpdateWaveSim(float dt);
     void DrawWaveSimDebugUI();
@@ -52,9 +51,11 @@ private:
     float   waveAccum = 0.0f;
     static constexpr float waveStepDt = 1.0f / 60.0f;
     static constexpr float seaLevel = -100.0f;      // 海面の高さ(Renderで板を置いている位置)
+    // 海は深度を書かないので、海面下に潜った火や煙が透けて見える。海面で起こす爆発はこれだけ持ち上げる
+    static constexpr float seaExplosionLift = 1.5f;
 
     // 発生源の調整値
-    float waveRippleRadius = 12.0f;    // 破片の着水・テスト用雨粒の波紋の半径(ワールド)
+    float waveRippleRadius = 12.0f;    // テスト用雨粒の波紋の半径(ワールド)。自機の墜落はこれの倍率で打つ
     float waveRippleStrength = -1.2f;  // 同じく波紋の深さ。負で凹み
     float wakeHeight = 25.0f;        // 海面からこの高さ以内を飛ぶと航跡が出る
     float wakeStrength = -0.06f;     // 航跡の1ステップあたりの強さ
@@ -68,6 +69,8 @@ private:
     // 水しぶき・火花・爆発などの見た目はHandleHitEventsがhitEventsを読んで出す
     void ResolveCollisions();
     void DetectEnemyKills();
+    void DetectPlayerKill();
+    bool CheckPlaneHitSea();   // 自機が海面に届いたらPlayerHitSeaを記録してtrue
     void HandleHitEvents();
     int  FindFirstEnemyHit(const XMFLOAT3& p0, const XMFLOAT3& p1, float radius, float& outT) const;
 
@@ -80,9 +83,9 @@ private:
     void DrawEffectDebugUI();
 
     // ===== 着水の水しぶき =====
-    // 弾・ミサイル・破片が海面に落ちた瞬間に粒を打ち上げる。
-    // 海面の変形(WaveSim)は航跡と破片の小さい波紋だけに使い、弾やミサイルの着弾では使わない。
-    // scaleは発生源の大きさ。弾=1、破片・ミサイルはそれより大きくする
+    // 弾・ミサイル・自機が海面に落ちた瞬間に粒を打ち上げる。
+    // 海面の変形(WaveSim)は航跡と自機の墜落だけに使い、弾やミサイルの着弾では使わない。
+    // scaleは発生源の大きさ。弾=1、墜落・ミサイルはそれより大きくする
     void SpawnSplash(const XMFLOAT3& pos, float scale);
     void UpdateSplashParticles(float dt);
     void DrawSplashDebugUI();
@@ -101,7 +104,7 @@ private:
     float splashDropletStretch = 0.08f;  // 速さ1あたりの引き伸ばし
     int   splashMistCount     = 3;       // 根元に残る薄い霧
     float splashMistSize      = 2.5f;
-    float splashWreckScale    = 2.0f;
+    float splashCrashScale    = 4.0f;
     float splashMissileScale  = 2.5f;
 
     // ===== ゲーム進行フェーズ =====
@@ -112,6 +115,7 @@ private:
         Title,      // タイトル表示中。背後ではゲーム世界がそのまま動いている
         Transition, // Enter後、カメラがゲーム時の追従位置へ移動している最中
         Playing,    // 通常のゲームプレイ
+        Falling,    // 撃墜後、機体が燃えながら海へ落ちている最中。操作は効かない
         Result      // 決着後。自機の周りをカメラが周回し、結果を表示する
     };
 
@@ -124,10 +128,14 @@ private:
     void UpdateTitle(float dt);
     void UpdateTransition(float dt);
     void UpdatePlaying(float dt);
+    void UpdateFalling(float dt);
     void UpdateResult(float dt);
     void UpdateTitleFraming(float dt);
     void GetTitleCameraPose(XMFLOAT3& outEye, XMFLOAT3& outLookAt) const;
+    void EnterFalling();
     void EnterResult(ResultKind kind);
+    void ClearProjectiles();       // 弾・ミサイル・敵弾を消す。FallingとResultでは弾を更新しないため
+    bool IsPlaneVisible() const;   // 撃墜されても、海に落ちるまでは機体を描く
     void GetResultCameraPose(float radius, float height,
                              XMFLOAT3& outEye, XMFLOAT3& outLookAt) const;
 
@@ -176,6 +184,10 @@ private:
     static constexpr float resultBlendDuration = 1.2f;  // 決着位置から周回軌道へ寄るまでの時間(秒)
     static constexpr float resultTextFadeIn = 0.6f;     // 文字が浮かび上がるまでの時間(秒)
 
+    // ---- 撃墜後の落下 ----
+    float fallTimer = 0.0f;
+    float fallMaxTime = 10.0f;   // これを過ぎても着水しなければResultへ進める(重力を0にしたときなどの保険)
+
     std::vector<Renderer::Vertex> modelVerts;
     std::vector<uint32_t> modelIdx;
     ExhaustCone exhaust;   // 噴射炎。円錐メッシュ1つをスケールで伸縮させる
@@ -208,11 +220,7 @@ private:
     Model playerModel;
     Model missileModel;
 
-    // 撃墜時に自機の代わりに描く破片。Renderで自機を描く倍率と同じ値で動かす
-    FracturedModel playerWreck;
-    std::vector<XMFLOAT3> wreckSplashes;   // 今フレーム着水した破片の位置(毎フレームclearして使い回す)
     static constexpr float modelScale = 0.005f;  // 自機・敵モデルの描画倍率
-    static constexpr int wreckFragmentCount = 12;
 
     // AVMT300.objはゲームの流儀に合っていないので、描画時に補正する。
     // 実測で全長35.6、機首は-X方向、中心は原点から離れた位置にある。

@@ -12,7 +12,9 @@ struct HitEvent
         EnemyKilled,      // 敵が撃墜された。撃墜の経路(弾・ミサイル・デバッグ操作)は問わない
         BulletHitSea,     // 自機弾が海面に落ちた
         MissileHitSea,    // ミサイルが海面に落ちた
-        PlayerHit         // 敵弾が自機に当たった
+        PlayerHit,        // 敵弾が自機に当たった
+        PlayerKilled,     // 自機のHPが0になった。原因(敵弾・墜落・デバッグ操作)は問わない
+        PlayerHitSea      // 自機が海面に突っ込んだ。撃墜後の落下でも、生きたまま突っ込んでも同じ
     };
 
     Kind kind;

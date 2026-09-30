@@ -22,6 +22,11 @@ public:
     // タイトル中にShift/Space/WASDを押しても反応しない。
     // scaleは0.0～1.0。Transition中に0へ落として滑らかに停止させる。
     void UpdateAutoPilot(float dt, float scale = 1.0f);
+
+    // 撃墜後の落下。操縦は効かず、重力で落ちながら機軸まわりにきりもみする。
+    // cameraRotationは撃墜された瞬間の値のまま動かさない(回すと画面ごと回ってしまう)。
+    // 高度制限もかけないので、海面に届いたかどうかはGameSceneが判定する。
+    void UpdateFalling(float dt);
     bool IsBoosting() const { return isBoosting; }
     XMFLOAT3 GetPosition() const { return position; }
     XMVECTOR GetRotation() const { return currentRotation; }
@@ -71,13 +76,19 @@ public:
     float rollDuration = 0.6f;
 
     // ---- 高度制限 ----
-    float minAltitude = -90.0f; // 海に潜れない高さ
+    float minAltitude = -120.0f; // 安全用の下限。海面(-100)より下に置き、墜落の判定はGameSceneが行う
     float maxAltitude = 90.0f;  // 突き抜けられない上限
 
     // ---- タイトル用の自動操縦 ----
     float autoPilotSpeed = 8.0f;     // タイトル中の飛行速度
     float autoPilotYawRate = 0.35f;  // 旋回の角速度(rad/s)
                                      // 旋回半径 = speed / yawRate ≒ 23
+
+    // ---- 撃墜後の落下 ----
+    float fallGravity       = 25.0f;  // 落下の加速度
+    float fallDrag          = 0.4f;   // 水平方向の減速(1秒あたり)
+    float fallSpinSpeed     = 4.0f;   // きりもみの角速度(rad/s)
+    float fallNoseDownSpeed = 1.5f;   // 機首を進行方向へ向ける速さ(rad/s)
 
 private:
     void UpdateBarrelRoll(float dt);

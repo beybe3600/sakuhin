@@ -68,9 +68,6 @@ void GameScene::Init()
         OutputDebugStringA("戦闘機モデルの読み込みに失敗しました\n");
     }
 
-    if (!playerWreck.Build(renderer, "Assets/StarSparrow/StarSparrow01.obj", wreckFragmentCount))
-        OutputDebugStringA("自機の破片メッシュの作成に失敗しました\n");
-
     if (enemyModel.LoadFromFile(renderer, "Assets/StarSparrow/StarSparrow01.obj"))
     {
         enemyModel.LoadTexture(renderer, L"Assets/StarSparrow/Textures/StarSparrow_Red.png");
@@ -194,16 +191,15 @@ void GameScene::DrawPlaneDebugUI()
     ImGui::SeparatorText(u8"バレルロール(Space)");
     ImGui::DragFloat(u8"1回転にかかる時間", &plane.rollDuration, 0.01f, 0.1f, 3.0f);
 
-    ImGui::SeparatorText(u8"撃墜時の破片");
-    ImGui::Text(u8"破片数 : %d", playerWreck.GetFragmentCount());
-    ImGui::DragFloat(u8"初速", &playerWreck.burstSpeed, 0.5f, 0.0f, 60.0f);
-    ImGui::DragFloat(u8"初速のばらつき", &playerWreck.burstJitter, 0.5f, 0.0f, 30.0f);
-    ImGui::DragFloat(u8"速度の引き継ぎ", &playerWreck.inheritVelocity, 0.05f, 0.0f, 1.0f);
-    ImGui::DragFloat(u8"重力", &playerWreck.gravity, 0.5f, 0.0f, 80.0f);
-    ImGui::DragFloat(u8"回転の速さ", &playerWreck.maxAngularSpeed, 0.1f, 0.0f, 20.0f);
-    ImGui::DragFloat(u8"消えるまでの秒数", &playerWreck.lifeTime, 0.1f, 0.5f, 15.0f);
+    ImGui::SeparatorText(u8"撃墜");
+    ImGui::DragFloat(u8"落下の重力", &plane.fallGravity, 0.5f, 0.0f, 100.0f);
+    ImGui::DragFloat(u8"落下中の水平の減速", &plane.fallDrag, 0.01f, 0.0f, 5.0f);
+    ImGui::DragFloat(u8"きりもみの速さ", &plane.fallSpinSpeed, 0.1f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"機首が下を向く速さ", &plane.fallNoseDownSpeed, 0.05f, 0.0f, 10.0f);
+    ImGui::DragFloat(u8"落下の打ち切り(秒)", &fallMaxTime, 0.1f, 1.0f, 30.0f);
+    ImGui::SetItemTooltip(u8"この秒数を過ぎても着水しなければGAME OVERへ進める");
     if (phase == Phase::Playing && ImGui::Button(u8"撃墜テスト"))
-        plane.TakeDamage(plane.GetHP());   // 通常の死亡経路(IsDead→Explode→Result)を通す
+        plane.TakeDamage(plane.GetHP());   // 通常の死亡経路(IsDead→Falling→着水→Result)を通す
 
     ImGui::SeparatorText(u8"高度制限");
     ImGui::DragFloat(u8"最低高度", &plane.minAltitude, 0.5f, -300.0f, 0.0f);
@@ -225,10 +221,14 @@ void GameScene::DrawPlaneDebugUI()
         plane.tiltSmooth = 6.0f;
         plane.bankTurnRate = 1.6f;
         plane.rollDuration = 0.6f;
-        plane.minAltitude = -90.0f;
+        plane.minAltitude = -120.0f;
         plane.maxAltitude = 90.0f;
         plane.autoPilotSpeed = 8.0f;
         plane.autoPilotYawRate = 0.35f;
+        plane.fallGravity = 25.0f;
+        plane.fallDrag = 0.4f;
+        plane.fallSpinSpeed = 4.0f;
+        plane.fallNoseDownSpeed = 1.5f;
     }
 }
 
@@ -684,7 +684,7 @@ void GameScene::DrawWaveSimDebugUI()
     ImGui::SetItemTooltip(u8"カメラ周辺のランダムな位置に波紋を落とす。動作確認用");
     ImGui::DragFloat(u8"雨粒 /秒", &waveRainPerSec, 0.1f, 0.0f, 30.0f);
     ImGui::DragFloat(u8"波紋の半径", &waveRippleRadius, 0.5f, 1.0f, 60.0f);
-    ImGui::SetItemTooltip(u8"テスト用の雨粒の波紋。破片の着水はこの半分");
+    ImGui::SetItemTooltip(u8"テスト用の雨粒の波紋。自機の墜落ではこれより大きく打つ");
     ImGui::DragFloat(u8"波紋の深さ", &waveRippleStrength, 0.02f, -5.0f, 5.0f);
     ImGui::DragFloat(u8"航跡が出る高度", &wakeHeight, 0.5f, 0.0f, 100.0f);
     ImGui::DragFloat(u8"航跡の強さ", &wakeStrength, 0.005f, -1.0f, 1.0f, "%.3f");
@@ -715,7 +715,7 @@ void GameScene::DrawSplashDebugUI()
     ImGui::DragFloat(u8"大きさ##mist", &splashMistSize, 0.05f, 0.0f, 20.0f);
 
     ImGui::SeparatorText(u8"発生源ごとの倍率");
-    ImGui::DragFloat(u8"破片", &splashWreckScale, 0.05f, 0.1f, 10.0f);
+    ImGui::DragFloat(u8"墜落", &splashCrashScale, 0.05f, 0.1f, 10.0f);
     ImGui::DragFloat(u8"ミサイル", &splashMissileScale, 0.05f, 0.1f, 10.0f);
 
     // 自機の前方の海面に出す。着弾させなくても見た目を確かめられるようにする
@@ -727,7 +727,7 @@ void GameScene::DrawSplashDebugUI()
     ImGui::SeparatorText(u8"テスト");
     if (ImGui::Button(u8"弾"))       SpawnSplash(testPos, 1.0f);
     ImGui::SameLine();
-    if (ImGui::Button(u8"破片"))     SpawnSplash(testPos, splashWreckScale);
+    if (ImGui::Button(u8"墜落"))     SpawnSplash(testPos, splashCrashScale);
     ImGui::SameLine();
     if (ImGui::Button(u8"ミサイル")) SpawnSplash(testPos, splashMissileScale);
     ImGui::SetItemTooltip(u8"自機の前方40の海面にしぶきを出す");
@@ -1064,7 +1064,7 @@ void GameScene::SpawnSplash(const XMFLOAT3& pos, float scale)
     // 弾は海面を少し越えてから検出されるので、発生位置を海面に揃える
     const XMFLOAT3 base = { pos.x, seaLevel, pos.z };
 
-    // 大きい発生源ほど高く上がるが、比例させると破片の水柱が高すぎるので平方根で抑える
+    // 大きい発生源ほど高く上がるが、比例させると墜落の水柱が高すぎるので平方根で抑える
     const float speedScale = sqrtf(scale);
 
     auto push = [&](SplashParticle::Kind kind, const XMFLOAT3& vel,
@@ -1176,8 +1176,31 @@ void GameScene::Update(float dt)
     case Phase::Title:      UpdateTitle(dt);      break;
     case Phase::Transition: UpdateTransition(dt); break;
     case Phase::Playing:    UpdatePlaying(dt);    break;
+    case Phase::Falling:    UpdateFalling(dt);    break;
     case Phase::Result:     UpdateResult(dt);     break;
     }
+}
+
+void GameScene::ClearProjectiles()
+{
+    weapon.Clear();
+    missiles.Clear();
+    for (auto& e : enemies)
+        e.bullets.clear();
+}
+
+bool GameScene::IsPlaneVisible() const
+{
+    return !plane.IsDead() || phase == Phase::Falling;
+}
+
+void GameScene::EnterFalling()
+{
+    phase = Phase::Falling;
+    fallTimer = 0.0f;
+
+    // 落下中は弾を更新しないので、残すと空中で静止したまま描かれ続ける
+    ClearProjectiles();
 }
 
 void GameScene::EnterResult(ResultKind kind)
@@ -1189,10 +1212,8 @@ void GameScene::EnterResult(ResultKind kind)
 
     // ★決着の瞬間に飛んでいた弾を消す。
     //   Result中は弾を更新しないので、残すと空中で静止したまま描かれ続ける。
-    weapon.Clear();
-    missiles.Clear();
-    for (auto& e : enemies)
-        e.bullets.clear();
+    //   Falling経由なら既に消えているが、2回呼んでも害はない
+    ClearProjectiles();
 
     // ★今カメラがいる角度・距離・高さを起点にする。
     //   ここから周回を始めるので、Resultに入った瞬間に視点が飛ばない。
@@ -1239,16 +1260,6 @@ void GameScene::UpdateResult(float dt)
     // ★残った煙は更新を回して自然に消えるようにする。
     //   止めると空中で固まったまま残り続ける。
     UpdateSmokeParticles(dt);
-
-    // 破片を落とし、着水した位置に水しぶきを上げる
-    wreckSplashes.clear();
-    playerWreck.Update(dt, seaLevel, wreckSplashes);
-    for (const auto& s : wreckSplashes)
-    {
-        SpawnSplash(s, splashWreckScale);
-        // しぶきだけだと着水後の海面に何も残らないので、小さい波紋も打つ
-        waveSim.AddImpulse(s.x, s.z, waveRippleRadius * 0.5f, waveRippleStrength * 0.5f);
-    }
 
     // 決着後はスロットルを戻し、炎を通常サイズへ縮める
     exhaust.Update(dt, 0.0f);
@@ -1644,6 +1655,48 @@ void GameScene::DetectEnemyKills()
     }
 }
 
+// 自機のHPが0になった瞬間を拾う。Playing中にしか呼ばず、HPが0になったフレームで
+// FallingかResultへ移るので、敵と違ってフラグを持たなくても1回だけ記録される
+void GameScene::DetectPlayerKill()
+{
+    if (!plane.IsDead()) return;
+
+    HitEvent ev{ HitEvent::Kind::PlayerKilled };
+    ev.pos = plane.GetPosition();
+    ev.vel = plane.GetVelocity();
+    ev.dir = DirectionOf(ev.vel);
+
+    // 生きたまま海に突っ込んだフレームでは機体が海面下にいるので、爆発が潜らないよう持ち上げる
+    if (ev.pos.y < seaLevel + seaExplosionLift)
+    {
+        ev.pos.y = seaLevel + seaExplosionLift;
+        ev.vel.y = (std::max)(ev.vel.y, 0.0f);
+    }
+    hitEvents.push_back(ev);
+}
+
+// 自機のこのフレームの移動(prevPlanePos→現在位置)が海面に届いたか。
+// 機体の中心ではなく下面が触れた時点にするため、海面を機体の半径ぶん持ち上げて判定する。
+// 生きたまま突っ込んだ場合もここでHPを0にし、撃墜と同じ死亡経路に乗せる
+bool GameScene::CheckPlaneHitSea()
+{
+    if (firstPlaneUpdate) return false;
+
+    const XMFLOAT3 cur = plane.GetPosition();
+    float t = 0.0f;
+    if (!CrossesSea(prevPlanePos, cur, seaLevel + plane.hitRadius, t)) return false;
+
+    HitEvent ev{ HitEvent::Kind::PlayerHitSea };
+    ev.pos = LerpPoint(prevPlanePos, cur, t);
+    ev.pos.y = seaLevel;
+    ev.vel = plane.GetVelocity();
+    ev.dir = DirectionOf(ev.vel);
+    hitEvents.push_back(ev);
+
+    if (!plane.IsDead()) plane.TakeDamage(plane.GetHP());
+    return true;
+}
+
 // 今フレームの出来事に見た目を付ける
 void GameScene::HandleHitEvents()
 {
@@ -1662,6 +1715,23 @@ void GameScene::HandleHitEvents()
         case HitEvent::Kind::EnemyKilled:
             effects.SpawnExplosion(ev.pos, ev.vel, 1.0f);
             break;
+        case HitEvent::Kind::PlayerKilled:
+            effects.SpawnExplosion(ev.pos, ev.vel, effects.playerExplosionScale);
+            break;
+        case HitEvent::Kind::PlayerHitSea:
+        {
+            SpawnSplash(ev.pos, splashCrashScale);
+            waveSim.AddImpulse(ev.pos.x, ev.pos.z, waveRippleRadius * 1.5f, waveRippleStrength * 2.0f);
+
+            // 爆発は海面より少し上で起こし、落下の勢い(下向きの速度)は引き継がない。
+            // そのままだと火の玉が海の中へ飛び込み、深度を書かない海越しに透けて見える
+            XMFLOAT3 pos = ev.pos;
+            pos.y = seaLevel + seaExplosionLift;
+            XMFLOAT3 vel = ev.vel;
+            vel.y = (std::max)(vel.y, 0.0f);
+            effects.SpawnExplosion(pos, vel, effects.crashExplosionScale);
+            break;
+        }
         case HitEvent::Kind::PlayerHit:   // 今は記録だけ。画面の揺れ等を付けるときにここへ足す
         default:
             break;
@@ -1736,6 +1806,19 @@ void GameScene::DrawEffectDebugUI()
     ImGui::DragFloat(u8"広がり##trail", &tr.spread, 0.02f, 0.0f, 10.0f);
     ImGui::DragFloat(u8"噴射光の大きさ", &tr.glowSize, 0.01f, 0.0f, 5.0f);
     ImGui::ColorEdit3(u8"色##trail", &tr.color.x);
+
+    auto& bn = effects.burn;
+    ImGui::SeparatorText(u8"自機の撃墜・墜落");
+    ImGui::DragFloat(u8"撃墜の爆発の倍率", &effects.playerExplosionScale, 0.05f, 0.1f, 10.0f);
+    ImGui::SetItemTooltip(u8"空中でHPが0になった瞬間の爆発。このあと落下が続くので小さめ");
+    ImGui::DragFloat(u8"墜落の爆発の倍率", &effects.crashExplosionScale, 0.05f, 0.1f, 10.0f);
+    ImGui::DragFloat(u8"間隔##burn", &bn.spacing, 0.01f, 0.05f, 5.0f);
+    ImGui::DragFloat(u8"黒煙の大きさ##burn", &bn.smokeSize, 0.01f, 0.0f, 5.0f);
+    ImGui::DragFloat(u8"黒煙の膨らみ##burn", &bn.smokeGrow, 0.05f, 0.1f, 20.0f);
+    ImGui::DragFloat(u8"黒煙の寿命##burn", &bn.smokeLife, 0.02f, 0.05f, 10.0f);
+    ImGui::DragFloat(u8"黒煙の濃さ##burn", &bn.smokeAlpha, 0.01f, 0.0f, 1.0f);
+    ImGui::DragFloat(u8"炎の大きさ##burn", &bn.fireSize, 0.01f, 0.0f, 5.0f);
+    ImGui::DragFloat(u8"炎の寿命##burn", &bn.fireLife, 0.01f, 0.01f, 3.0f);
 
     // 自機の前方40に出す。当てなくても見た目を確かめられるようにする
     XMFLOAT3 pp = plane.GetPosition();
@@ -1907,7 +1990,9 @@ void GameScene::UpdatePlaying(float dt)
     PROFILE_BEGIN(u8"当たり判定");
     hitEvents.clear();
     ResolveCollisions();
+    const bool crashedIntoSea = CheckPlaneHitSea();
     DetectEnemyKills();
+    DetectPlayerKill();
     PROFILE_END();
 
     HandleHitEvents();
@@ -1927,9 +2012,9 @@ void GameScene::UpdatePlaying(float dt)
     // これで決着時の自機の位置をカメラがそのまま周回できる。
     if (plane.IsDead())
     {
-        playerWreck.Explode(plane.GetPosition(), plane.GetRotation(),
-                            plane.GetVelocity(), modelScale);
-        EnterResult(ResultKind::GameOver);
+        // 自分で海に突っ込んだときは落ちる過程が無いので、そのまま決着にする
+        if (crashedIntoSea) EnterResult(ResultKind::GameOver);
+        else                EnterFalling();
         return;
     }
     if (CheckClearCondition())
@@ -1937,6 +2022,38 @@ void GameScene::UpdatePlaying(float dt)
         EnterResult(ResultKind::Clear);
         return;
     }
+}
+
+// 撃墜後、機体が燃えながら海へ落ちていく。操作は効かず、海面に届いたらResultへ
+void GameScene::UpdateFalling(float dt)
+{
+    fallTimer += dt;
+
+    plane.UpdateFalling(dt);
+    // 向きはPlaneが撃墜時の値で固定しているので、カメラは撃墜時の向きのまま後ろから追う
+    camera.FollowTarget(plane.GetPosition(), plane.GetCameraRotation(), dt, false);
+
+    // 敵は巡回だけ続けさせる(UpdateAIではないので撃ってこない)。Resultと同じ
+    for (auto& e : enemies)
+        e.Update(dt);
+
+    UpdateSmokeParticles(dt);
+    exhaust.Update(dt, 0.0f);
+
+    const XMFLOAT3 planePos = plane.GetPosition();
+
+    hitEvents.clear();
+    const bool hitSea = CheckPlaneHitSea();
+    HandleHitEvents();
+
+    // 着水したフレームは線分が海面下まで伸びているので、煙を出さない(潜った煙が透けて見える)
+    if (!hitSea)
+        effects.EmitBurningTrail(prevPlanePos, planePos, plane.GetVelocity());
+
+    prevPlanePos = planePos;
+
+    if (hitSea || fallTimer >= fallMaxTime)
+        EnterResult(ResultKind::GameOver);
 }
 
 void GameScene::Render()
@@ -2008,12 +2125,9 @@ void GameScene::Render()
         XMMatrixTranslation(planePos.x, planePos.y, planePos.z));
     mb.view = XMMatrixTranspose(camera.GetViewMatrix());
     mb.proj = XMMatrixTranspose(proj);
-    // 撃墜後は機体の代わりに破片を描く。破片が消えたあとも機体は戻さない
-    if (!plane.IsDead())
+    // 撃墜後も落下中は機体を描く。海に突っ込んだら消す
+    if (IsPlaneVisible())
         playerModel.Draw(renderer, mb);
-    else if (playerWreck.IsActive())
-        playerWreck.Draw(renderer, camera.GetViewMatrix(), proj,
-                         playerModel.GetTexture(), playerModel.GetSampler(), modelScale);
 
     for (auto& e : enemies)
     {
@@ -2097,7 +2211,7 @@ void GameScene::Render()
     // 翼下に吊ってあるミサイル。
     // 位置は状態として持たず、自機の姿勢からここで組み立てる。
     // 実機同様に武器の選択に関わらず常に見せる。
-    if (!plane.IsDead())   // 撃墜後は機体ごと消えるので吊り下げも描かない
+    if (IsPlaneVisible())   // 機体を描かないときは吊り下げも描かない
     {
         XMFLOAT3 pylonBase = plane.GetPosition();
         XMVECTOR pylonBaseV = XMLoadFloat3(&pylonBase);

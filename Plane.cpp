@@ -265,6 +265,46 @@ void Plane::UpdateAutoPilot(float dt, float scale)
     isBoosting = false; // タイトル中は炎・煙・集中線を出さない
 }
 
+void Plane::UpdateFalling(float dt)
+{
+    isBoosting = false;
+    speedLineIntensity = (std::max)(speedLineIntensity - dt * 3.0f, 0.0f);
+
+    // 操縦は効かないので、撃墜時の速度に重力と空気抵抗だけを掛ける
+    const float drag = expf(-fallDrag * dt);
+    velocity.x *= drag;
+    velocity.z *= drag;
+    velocity.y -= fallGravity * dt;
+
+    position.x += velocity.x * dt;
+    position.y += velocity.y * dt;
+    position.z += velocity.z * dt;
+
+    // 機首を進行方向へ寄せる。今の機首から速度の向きへの回転を、1フレームぶんだけ掛ける
+    XMVECTOR rot = currentRotation;
+    XMVECTOR velV = XMLoadFloat3(&velocity);
+    if (XMVectorGetX(XMVector3LengthSq(velV)) > 0.01f)
+    {
+        XMVECTOR nose = XMVector3Rotate(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), rot);
+        XMVECTOR target = XMVector3Normalize(velV);
+        XMVECTOR axis = XMVector3Cross(nose, target);
+        float s = XMVectorGetX(XMVector3Length(axis));
+        float c = XMVectorGetX(XMVector3Dot(nose, target));
+        if (s > 1e-4f)
+        {
+            float step = (std::min)(atan2f(s, c), fallNoseDownSpeed * dt);
+            // ワールド軸まわりの回転なので、今の姿勢の後ろから掛ける
+            rot = XMQuaternionMultiply(rot, XMQuaternionRotationAxis(XMVectorScale(axis, 1.0f / s), step));
+        }
+    }
+
+    // きりもみ。撃墜時に傾いていた向きへ回す。
+    // 機体ローカルの前後軸まわりなので、UpdateOrientationのロールと同じく前から掛ける
+    const float spinDir = (tiltRoll >= 0.0f) ? 1.0f : -1.0f;
+    XMVECTOR spin = XMQuaternionRotationRollPitchYaw(0.0f, 0.0f, spinDir * fallSpinSpeed * dt);
+    currentRotation = XMQuaternionNormalize(XMQuaternionMultiply(spin, rot));
+}
+
 void Plane::Update(float dt)
 {
     UpdateBarrelRoll(dt);
