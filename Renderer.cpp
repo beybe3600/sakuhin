@@ -84,15 +84,13 @@ Renderer::~Renderer()
     if (bulletIndexBuffer)   bulletIndexBuffer->Release();
 
 
-    if (speedLineCB)            speedLineCB->Release();
-    if (speedLinePixelShader)   speedLinePixelShader->Release();
-    if (speedLineVertexShader)  speedLineVertexShader->Release();
+    if (fullscreenVertexShader) fullscreenVertexShader->Release();
     if (depthStateUI)           depthStateUI->Release();
     if (depthStateNoWrite) depthStateNoWrite->Release();
 
-    // エンジンブラー(オフスクリーンシーン)
-    if (engineBlurCB)          engineBlurCB->Release();
-    if (engineBlurPixelShader) engineBlurPixelShader->Release();
+    // 疾走ブラー(オフスクリーンシーン)
+    if (speedBlurCB)          speedBlurCB->Release();
+    if (speedBlurPixelShader) speedBlurPixelShader->Release();
     if (sceneSampler)          sceneSampler->Release();
     ReleaseSceneTarget();
 
@@ -172,8 +170,7 @@ bool Renderer::Init(HWND hwnd, int width, int height)
     LoadBackgroundShader(); // 空・海用（ワールドUV + フレネル）
     LoadSeaShader();        // 海をテクスチャなしで描く用（波の生成 + 反射）
     LoadSkyShader();        // 空をテクスチャなしで描く用（グラデーション + 太陽 + 雲）
-    LoadSpeedLineShader();
-    LoadEngineBlurShader(); // 全画面三角形のVSはSpeedLineのものを共用するので、この後に呼ぶ
+    LoadSpeedBlurShader();  // 全画面三角形のVSもこの中で作る
     LoadCloudShader();
 
     CreateCube();
@@ -838,38 +835,23 @@ void Renderer::LoadCloudShader()
     device->CreateBuffer(&bd, nullptr, &cloudCB);
 }
 
-void Renderer::LoadSpeedLineShader()
+void Renderer::LoadSpeedBlurShader()
 {
-    std::vector<char> vsData = LoadFile("SpeedLineVS.cso");
-    std::vector<char> psData = LoadFile("SpeedLinePS.cso");
+    // 全画面三角形のVSはこのパスでしか使わないので、ここでまとめて作る
+    std::vector<char> vsData = LoadFile("FullscreenVS.cso");
+    HRESULT hr = device->CreateVertexShader(vsData.data(), vsData.size(), nullptr, &fullscreenVertexShader);
+    if (FAILED(hr)) OutputDebugStringA("Fullscreen VS 作成失敗\n");
 
-    HRESULT hr = device->CreateVertexShader(vsData.data(), vsData.size(), nullptr, &speedLineVertexShader);
-    if (FAILED(hr)) OutputDebugStringA("SpeedLine VS 作成失敗\n");
-
-    hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &speedLinePixelShader);
-    if (FAILED(hr)) OutputDebugStringA("SpeedLine PS 作成失敗\n");
+    std::vector<char> psData = LoadFile("SpeedBlurPS.cso");
+    hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &speedBlurPixelShader);
+    if (FAILED(hr)) OutputDebugStringA("SpeedBlur PS 作成失敗\n");
 
     D3D11_BUFFER_DESC bd{};
     bd.Usage = D3D11_USAGE_DYNAMIC;
-    bd.ByteWidth = sizeof(SpeedLineBuffer);
+    bd.ByteWidth = sizeof(SpeedBlurBuffer);
     bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
     bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-    device->CreateBuffer(&bd, nullptr, &speedLineCB);
-}
-
-void Renderer::LoadEngineBlurShader()
-{
-    std::vector<char> psData = LoadFile("EngineBlurPS.cso");
-
-    HRESULT hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &engineBlurPixelShader);
-    if (FAILED(hr)) OutputDebugStringA("EngineBlur PS 作成失敗\n");
-
-    D3D11_BUFFER_DESC bd{};
-    bd.Usage = D3D11_USAGE_DYNAMIC;
-    bd.ByteWidth = sizeof(EngineBlurBuffer);
-    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-    device->CreateBuffer(&bd, nullptr, &engineBlurCB);
+    device->CreateBuffer(&bd, nullptr, &speedBlurCB);
 
     // 画面端でサンプルがはみ出しても縁の色を引き伸ばすだけにする
     D3D11_SAMPLER_DESC sd{};
@@ -881,14 +863,14 @@ void Renderer::LoadEngineBlurShader()
     device->CreateSamplerState(&sd, &sceneSampler);
 }
 
-void Renderer::ResolveScene(float centerX, float centerY, float intensity, const EngineBlurSettings& settings)
+void Renderer::ResolveScene(float centerX, float centerY, float intensity, const SpeedBlurSettings& settings)
 {
     sceneResolved = true;
 
     // ここから先はバックバッファへ描く。深度バッファはそのまま使い回す
     context->OMSetRenderTargets(1, &rtv, dsv);
 
-    if (intensity <= 0.001f || !engineBlurPixelShader)
+    if (intensity <= 0.001f || !speedBlurPixelShader)
     {
         // ブラー無しなら全画面パスを走らせず、GPUコピーで済ませる
         ID3D11Texture2D* backBuffer = nullptr;
@@ -900,7 +882,7 @@ void Renderer::ResolveScene(float centerX, float centerY, float intensity, const
         return;
     }
 
-    EngineBlurBuffer cb{};
+    SpeedBlurBuffer cb{};
     cb.centerX = centerX;
     cb.centerY = centerY;
     cb.aspect = GetAspect();
@@ -908,13 +890,13 @@ void Renderer::ResolveScene(float centerX, float centerY, float intensity, const
     cb.innerRadius = settings.innerRadius;
     cb.outerRadius = settings.outerRadius;
     cb.strength = settings.strength;
-    cb.padding = 0.0f;
+    cb.streakiness = settings.streakiness;
 
     D3D11_MAPPED_SUBRESOURCE mapped{};
-    context->Map(engineBlurCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+    context->Map(speedBlurCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
     memcpy(mapped.pData, &cb, sizeof(cb));
-    context->Unmap(engineBlurCB, 0);
-    context->PSSetConstantBuffers(0, 1, &engineBlurCB);
+    context->Unmap(speedBlurCB, 0);
+    context->PSSetConstantBuffers(0, 1, &speedBlurCB);
     context->PSSetShaderResources(0, 1, &sceneSRV);
     context->PSSetSamplers(0, 1, &sceneSampler);
 
@@ -922,8 +904,8 @@ void Renderer::ResolveScene(float centerX, float centerY, float intensity, const
     context->OMSetDepthStencilState(depthStateUI, 1);
     context->OMSetBlendState(nullptr, nullptr, 0xFFFFFFFF);
 
-    context->VSSetShader(speedLineVertexShader, nullptr, 0);  // 全画面三角形のVSを共用
-    context->PSSetShader(engineBlurPixelShader, nullptr, 0);
+    context->VSSetShader(fullscreenVertexShader, nullptr, 0);
+    context->PSSetShader(speedBlurPixelShader, nullptr, 0);
 
     context->IASetInputLayout(nullptr);
     ID3D11Buffer* nullVB = nullptr;
@@ -938,47 +920,6 @@ void Renderer::ResolveScene(float centerX, float centerY, float intensity, const
 
     context->OMSetDepthStencilState(depthState, 1);
     context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
-}
-
-
-void Renderer::DrawSpeedLines(float intensity, float time, const SpeedLineSettings& settings)
-{
-    if (intensity <= 0.001f) return;
-
-    // 最初から柔らかい霞として描くので、オフスクリーンRTもブラーのパスも要らない。
-    // バックバッファへ直接1パスで合成する。
-    SpeedLineBuffer cb{};
-    cb.intensity = intensity;
-    cb.time = time;
-    cb.aspect = static_cast<float>(m_width) / static_cast<float>(m_height);
-    cb.edgeStart = settings.edgeStart;
-    cb.edgeEnd = settings.edgeEnd;
-    cb.flowSpeed = settings.flowSpeed;
-    cb.strength = settings.strength;
-    cb.padding = 0.0f;
-
-    D3D11_MAPPED_SUBRESOURCE mapped{};
-    context->Map(speedLineCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
-    memcpy(mapped.pData, &cb, sizeof(cb));
-    context->Unmap(speedLineCB, 0);
-    context->PSSetConstantBuffers(0, 1, &speedLineCB);
-
-    // 全画面オーバーレイなので深度は無視。明るい空の上でも飛ばないよう通常アルファ合成
-    context->OMSetDepthStencilState(depthStateUI, 1);
-    context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
-
-    context->VSSetShader(speedLineVertexShader, nullptr, 0);
-    context->PSSetShader(speedLinePixelShader, nullptr, 0);
-
-    // 頂点バッファを使わずSV_VertexIDから全画面三角形を作る
-    context->IASetInputLayout(nullptr);
-    ID3D11Buffer* nullVB = nullptr;
-    UINT stride = 0, offset = 0;
-    context->IASetVertexBuffers(0, 1, &nullVB, &stride, &offset);
-    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    context->Draw(3, 0);
-
-    context->OMSetDepthStencilState(depthState, 1);
 }
 
 bool Renderer::CreateStates()
@@ -1668,7 +1609,7 @@ void Renderer::DrawEffectParticles(
 void Renderer::End()
 {
     // ResolveScene()を呼ばないシーン(タイトル等)でも画面が真っ黒にならないよう、ここでコピーする
-    if (!sceneResolved) ResolveScene(0.5f, 0.5f, 0.0f, EngineBlurSettings{});
+    if (!sceneResolved) ResolveScene(0.5f, 0.5f, 0.0f, SpeedBlurSettings{});
 
     swapChain->Present(vsync ? 1 : 0, 0);
 }

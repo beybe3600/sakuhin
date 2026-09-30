@@ -35,7 +35,7 @@ public:
     void DrawDebugUI();
     void DrawCameraDebugUI();
     void DrawExhaustDebugUI();
-    void DrawSpeedLineDebugUI();
+    void DrawSpeedBlurDebugUI();
     void DrawRadarDebugUI();
     void DrawBackgroundDebugUI();
 private:
@@ -179,9 +179,7 @@ private:
     std::vector<Renderer::Vertex> modelVerts;
     std::vector<uint32_t> modelIdx;
     ExhaustCone exhaust;   // 噴射炎。円錐メッシュ1つをスケールで伸縮させる
-    Renderer::EngineBlurSettings engineBlurSettings;  // ダッシュ時にエンジン周りへ掛ける放射ブラーの調整値
-    float engineBlurAmount = 0.0f;                    // ブースト状態を滑らかにした0～1。ブラーの強さに使う
-    Renderer::SpeedLineSettings speedLineSettings;  // 画面端の疾走感エフェクトの調整値
+    Renderer::SpeedBlurSettings speedBlurSettings;  // ダッシュ時のズームブラー(旧集中線)の調整値
     std::vector<SmokeParticle> smokeParticles;
 
    

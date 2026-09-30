@@ -202,10 +202,7 @@
     <FxCompile Include="PixelShader_Textured.hlsl">
       <Filter>リソース ファイル</Filter>
     </FxCompile>
-    <FxCompile Include="SpeedLineVS.hlsl">
-      <Filter>リソース ファイル</Filter>
-    </FxCompile>
-    <FxCompile Include="SpeedLinePS.hlsl">
+    <FxCompile Include="FullscreenVS.hlsl">
       <Filter>リソース ファイル</Filter>
     </FxCompile>
     <FxCompile Include="RadialBlurPS.hlsl">
@@ -244,7 +241,7 @@
     <FxCompile Include="SkyPS.hlsl">
       <Filter>リソース ファイル</Filter>
     </FxCompile>
-    <FxCompile Include="EngineBlurPS.hlsl">
+    <FxCompile Include="SpeedBlurPS.hlsl">
       <Filter>リソース ファイル</Filter>
     </FxCompile>
   </ItemGroup>

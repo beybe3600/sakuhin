@@ -130,7 +130,7 @@ void GameScene::DrawDebugWindow()
         if (ImGui::BeginTabItem(u8"敵"))       { DrawDebugUI();           ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"カメラ"))   { DrawCameraDebugUI();     ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"噴射炎"))   { DrawExhaustDebugUI();    ImGui::EndTabItem(); }
-        if (ImGui::BeginTabItem(u8"疾走感"))   { DrawSpeedLineDebugUI();  ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"疾走感"))   { DrawSpeedBlurDebugUI();  ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"レーダー")) { DrawRadarDebugUI();      ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"背景"))     { DrawBackgroundDebugUI(); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"波紋"))     { DrawWaveSimDebugUI();    ImGui::EndTabItem(); }
@@ -308,24 +308,27 @@ void GameScene::DrawDebugUI()
     }
 }
 
-void GameScene::DrawSpeedLineDebugUI()
+void GameScene::DrawSpeedBlurDebugUI()
 {
     ImGui::Text(u8"現在の強さ : %.2f", plane.GetSpeedLineIntensity());
     ImGui::TextUnformatted(u8"（Shiftでブースト中のみ出ます）");
 
-    ImGui::SeparatorText(u8"出る範囲");
-    ImGui::DragFloat(u8"内側の境界", &speedLineSettings.edgeStart, 0.01f, 0.0f, 1.0f);
-    ImGui::SetItemTooltip(u8"これより画面中央側には出ない");
-    ImGui::DragFloat(u8"外側の境界", &speedLineSettings.edgeEnd, 0.01f, 0.0f, 2.0f);
-    ImGui::SetItemTooltip(u8"ここで最大の濃さになる");
+    ImGui::SeparatorText(u8"流れる範囲");
+    ImGui::DragFloat(u8"保護半径", &speedBlurSettings.innerRadius, 0.005f, 0.0f, 1.0f);
+    ImGui::SetItemTooltip(u8"ここまでは完全に鮮明。自機が滲まない範囲");
+    ImGui::DragFloat(u8"全開になる半径", &speedBlurSettings.outerRadius, 0.005f, 0.0f, 2.0f);
+    ImGui::SetItemTooltip(u8"ここで最大。これより外は最大のまま");
 
     ImGui::SeparatorText(u8"見た目");
-    ImGui::DragFloat(u8"濃さ", &speedLineSettings.strength, 0.01f, 0.0f, 2.0f);
-    ImGui::DragFloat(u8"流れる速さ", &speedLineSettings.flowSpeed, 0.05f, 0.0f, 10.0f);
+    ImGui::DragFloat(u8"流れの長さ", &speedBlurSettings.strength, 0.01f, 0.0f, 1.0f);
+    ImGui::SetItemTooltip(u8"上げすぎると画面端が引き伸ばされた塗りになる");
+    ImGui::DragFloat(u8"筋の強さ", &speedBlurSettings.streakiness, 0.01f, 0.0f, 1.0f);
+    ImGui::SetItemTooltip(u8"0で霞のようにぼけ、1で明るい筋として残る");
+    ImGui::DragFloat(u8"強さ", &speedBlurSettings.maxIntensity, 0.05f, 0.0f, 2.0f);
 
     if (ImGui::Button(u8"既定値に戻す"))
     {
-        speedLineSettings = Renderer::SpeedLineSettings{};
+        speedBlurSettings = Renderer::SpeedBlurSettings{};
     }
 }
 
@@ -452,17 +455,6 @@ void GameScene::DrawExhaustDebugUI()
         exhaust.flickerSpeed = 31.0f;
         exhaust.colorNear = { 0.6f, 0.8f, 1.0f };
         exhaust.colorFar = { 1.0f, 0.45f, 0.1f };
-    }
-
-    ImGui::SeparatorText(u8"ダッシュ時のブラー");
-    ImGui::Text(u8"現在の強さ : %.2f", engineBlurAmount);
-    ImGui::DragFloat(u8"最大になる半径", &engineBlurSettings.innerRadius, 0.005f, 0.0f, 1.0f);
-    ImGui::DragFloat(u8"消える半径", &engineBlurSettings.outerRadius, 0.005f, 0.0f, 2.0f);
-    ImGui::DragFloat(u8"流れの長さ", &engineBlurSettings.strength, 0.01f, 0.0f, 2.0f);
-    ImGui::DragFloat(u8"強さ", &engineBlurSettings.maxIntensity, 0.05f, 0.0f, 2.0f);
-    if (ImGui::Button(u8"ブラーを初期値に戻す"))
-    {
-        engineBlurSettings = Renderer::EngineBlurSettings{};
     }
 }
 
@@ -1930,9 +1922,6 @@ void GameScene::UpdatePlaying(float dt)
     // 炎はパーティクルではなく1つの円錐メッシュ。長さだけを更新する
     exhaust.Update(dt, plane.IsBoosting() ? 1.0f : 0.0f);
 
-    // ブラーはON/OFFで切り替わると目に付くので、炎と同じ流儀で指数補間する
-    engineBlurAmount += ((plane.IsBoosting() ? 1.0f : 0.0f) - engineBlurAmount)
-                        * (1.0f - expf(-6.0f * dt));
 
     // シーンを切り替えず、同じ世界のままResultフェーズへ入る。
     // これで決着時の自機の位置をカメラがそのまま周回できる。
@@ -2180,21 +2169,14 @@ void GameScene::Render()
     effects.Draw(renderer, camera.GetViewMatrix(), proj);
     PROFILE_END();
 
-    // 3Dはここまで。エンジン周りをぼかしながらバックバッファへ移し、以降のHUDはぼかさない
-    PROFILE_BEGIN(u8"エンジンブラー");
+    // 3Dはここまで。外周を放射状に流しながらバックバッファへ移し、以降のHUDは流さない。
+    // ブースト中に決着するとintensityが最後の値で固まるので、プレイ中だけ掛ける
+    PROFILE_BEGIN(u8"疾走ブラー");
     renderer.ResolveScene(engineScreenUV.x, engineScreenUV.y,
-                          (phase == Phase::Playing && engineOnScreen) ? engineBlurAmount : 0.0f,
-                          engineBlurSettings);
+                          (phase == Phase::Playing && engineOnScreen)
+                              ? plane.GetSpeedLineIntensity() : 0.0f,
+                          speedBlurSettings);
     PROFILE_END();
-
-    // ブースト中に決着するとintensityが最後の値で固まるので、プレイ中だけ描く
-    PROFILE_BEGIN(u8"集中線");
-    if (phase == Phase::Playing)
-        renderer.DrawSpeedLines(plane.GetSpeedLineIntensity(),
-                                plane.GetSpeedLineTime(),
-                                speedLineSettings);
-    PROFILE_END();
-
 
     // ImGui UIを積む(実際の描画はここ)
     PROFILE_BEGIN(u8"ImGui構築");

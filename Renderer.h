@@ -31,26 +31,7 @@ public:
         DirectX::XMFLOAT3 color;
         DirectX::XMFLOAT2 uv;
     };
-    struct SpeedLineBuffer
-    {
-        float intensity;
-        float time;
-        float aspect;
-        float edgeStart;
-        float edgeEnd;
-        float flowSpeed;
-        float strength;
-        float padding;
-    };
 
-    // 集中線の見た目の調整値。ImGuiから触れるようGameSceneが保持する
-    struct SpeedLineSettings
-    {
-        float edgeStart = 0.32f;   // これより内側には出ない
-        float edgeEnd = 0.75f;     // ここで最大の濃さ
-        float flowSpeed = 1.4f;    // 外へ流れる速さ
-        float strength = 1.0f;    // 全体の濃さ
-    };
     // 空と海の見た目の調整値。ImGuiから触れるようpublicに置く。
     // worldUV=trueだと、板はカメラに追従したままテクスチャだけが世界に固定される。
     // その結果、飛んだ距離ぶんだけ景色が後ろへ流れ、旋回すれば流れる向きも変わる。
@@ -184,19 +165,21 @@ public:
     };
     static constexpr UINT effectInstanceCapacity = 4096;   // 1フレームに描ける粒の上限
 
-    // ダッシュ時にエンジン周りへ掛ける放射ブラーの調整値。ImGuiから触れるようGameSceneが保持する
-    struct EngineBlurSettings
+    // ダッシュ時のズームブラー(旧集中線)の調整値。ImGuiから触れるようGameSceneが保持する。
+    // 半径は画面の高さを1とした単位で、自機のスクリーン位置からの距離で測る。
+    struct SpeedBlurSettings
     {
-        float innerRadius = 0.05f;   // ここまでは最大の強さ(画面の高さ=1の単位)
-        float outerRadius = 0.35f;   // ここで効果が0になる
-        float strength = 0.5f;       // 流れの長さ。中心からの距離に対する割合
-        float maxIntensity = 0.34f;   // ブースト最大時の強さ
+        float innerRadius = 0.12f;   // ここまでは完全に鮮明(自機が滲まない範囲)
+        float outerRadius = 0.55f;   // ここで全開。これより外は全開のまま
+        float strength = 0.25f;      // 流れる長さ。中心からの距離に対する割合
+        float streakiness = 0.60f;   // 0=霞のようにぼける, 1=明るい筋として残る
+        float maxIntensity = 1.0f;   // ブースト最大時の強さ
     };
-    // EngineBlurSettingsをGPUへ送る形。HLSL側と並びを合わせること
-    struct EngineBlurBuffer
+    // SpeedBlurSettingsをGPUへ送る形。HLSL側と並びを合わせること
+    struct SpeedBlurBuffer
     {
         float centerX, centerY, aspect, intensity;
-        float innerRadius, outerRadius, strength, padding;
+        float innerRadius, outerRadius, strength, streakiness;
     };
     Renderer();
     ~Renderer();
@@ -311,14 +294,13 @@ public:
         ID3D11ShaderResourceView** outSRV,
         ID3D11SamplerState** outSampler);
 
-    void LoadSpeedLineShader();
-    void DrawSpeedLines(float intensity, float time, const SpeedLineSettings& settings);
-
-    void LoadEngineBlurShader();
+    // 全画面三角形のVSとズームブラーのPSをまとめて読む
+    void LoadSpeedBlurShader();
     // Begin()以降オフスクリーンへ描いていたシーンをバックバッファへ移す。
-    // 3Dの描画が終わった直後、スピードラインやHUDの前に1回だけ呼ぶ。
-    // (centerX, centerY)はエンジンのスクリーンUV。intensityが0ならブラーなしでコピーする。
-    void ResolveScene(float centerX, float centerY, float intensity, const EngineBlurSettings& settings);
+    // 3Dの描画が終わった直後、HUDの前に1回だけ呼ぶ。
+    // (centerX, centerY)は流れの中心となる自機のスクリーンUV。
+    // intensityが0ならブラーなしでコピーする。
+    void ResolveScene(float centerX, float centerY, float intensity, const SpeedBlurSettings& settings);
     void LoadCloudShader();
     void DrawClouds(float centerX, float baseY, float centerZ,
         const XMMATRIX& view, const XMMATRIX& proj);
@@ -374,9 +356,7 @@ public:
 
     ID3D11DepthStencilState* depthStateSky = nullptr;
 
-    ID3D11VertexShader* speedLineVertexShader = nullptr;
-    ID3D11PixelShader* speedLinePixelShader = nullptr;
-    ID3D11Buffer* speedLineCB = nullptr;
+    ID3D11VertexShader* fullscreenVertexShader = nullptr; // SV_VertexIDから全画面三角形を作るVS
     ID3D11DepthStencilState* depthStateUI = nullptr; // 深度を無視するUI/オーバーレイ用
     // 行列定数バッファ
     ID3D11Buffer* matrixBuffer = nullptr;
@@ -456,6 +436,6 @@ public:
     ID3D11RenderTargetView* sceneRTV = nullptr;
     ID3D11ShaderResourceView* sceneSRV = nullptr;
     ID3D11SamplerState* sceneSampler = nullptr;
-    ID3D11PixelShader* engineBlurPixelShader = nullptr;
-    ID3D11Buffer* engineBlurCB = nullptr;
+    ID3D11PixelShader* speedBlurPixelShader = nullptr;
+    ID3D11Buffer* speedBlurCB = nullptr;
 };
