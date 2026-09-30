@@ -18,6 +18,10 @@ void Enemy::UpdateAI(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& player
         return;
     }
 
+    // クールダウンは状態に関係なく進める。
+    // Attack中だけ減らすと、Searchを挟んだときに間隔が狂う
+    if (fireCooldown > 0.0f) fireCooldown -= dt;
+
     XMVECTOR pos = XMLoadFloat3(&position);
     XMVECTOR ppos = XMLoadFloat3(&playerPos);
     XMVECTOR toPlayer = ppos - pos;
@@ -40,7 +44,10 @@ void Enemy::UpdateAI(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& player
 
     if (canSeePlayer)
     {
-        if (state != EnemyState::Attack) EnterAttack();
+        // Searchからの再捕捉は同じ攻撃パスの続きとして扱う。
+        // ここで弾数をリセットすると、視界の出入りのたびに撃ち直せてしまう
+        if (state == EnemyState::Search) state = EnemyState::Attack;
+        else if (state != EnemyState::Attack) EnterAttack();
     }
     else if (state == EnemyState::Attack && !inBreakaway)
     {
@@ -75,7 +82,6 @@ void Enemy::EnterAttack()
     shotsFiredThisPass = 0;
     engageTimer = 0.0f;
     breakawayTimer = 0.0f;
-    fireCooldown = 0.0f;
 }
 
 void Enemy::EnterPatrol()
@@ -254,9 +260,6 @@ void Enemy::TryFire(const XMFLOAT3& aimPoint, float distToPlayer)
 
 void Enemy::UpdateCombat(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& playerVel)
 {
-    // クールダウンは離脱中も進める（再突入直後に即撃てるようにするため）
-    if (fireCooldown > 0.0f) fireCooldown -= dt;
-
     XMVECTOR pos = XMLoadFloat3(&position);
     XMVECTOR ppos = XMLoadFloat3(&playerPos);
     XMVECTOR toPlayer = ppos - pos;

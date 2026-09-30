@@ -107,7 +107,7 @@ private:
     float splashCrashScale    = 4.0f;
     float splashMissileScale  = 2.5f;
 
-    // ===== ゲーム進行フェーズ =====
+    // ===== ゲーム進行フェーズ ====
     // タイトルとゲームを1つのシーンで扱うことで、世界を作り直さずに
     // カメラだけを連続して動かせるようにしている。
     enum class Phase
@@ -231,6 +231,10 @@ private:
 
     Renderer& renderer;
     Camera camera;
+    // 出来事ごとの揺れの量。揺れ方(上限・減衰・大きさ)はCamera側で持つ
+    float shakeOnPlayerHit = 0.5f;     // 敵弾が当たった
+    float shakeOnPlayerKilled = 1.2f;  // 撃墜された
+    float shakeOnPlayerHitSea = 1.0f;  // 海面に突っ込んだ
     Plane plane;
     Weapon weapon;
     MissileLauncher missiles;

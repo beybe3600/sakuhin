@@ -4,12 +4,71 @@
 
 XMMATRIX Camera::GetViewMatrix() const
 {
-    return viewMatrix;
+    return viewMatrix * shakeMatrix;
 }
 
-void Camera::FollowTarget(const XMFLOAT3& targetPos, XMVECTOR targetRotation, float dt, bool isBoosting)
+void Camera::AddShake(float amount)
+{
+    shake = (std::min)(shake + amount, shakeMax);
+}
+
+void Camera::UpdateShake(float dt)
+{
+    shakeTime += dt;
+    shake *= expf(-shakeDecay * dt);
+    if (shake < 0.001f)
+    {
+        shake = 0.0f;
+        shakeMatrix = XMMatrixIdentity();
+        return;
+    }
+
+    // 周期が整数比にならない周波数を組み合わせ、同じ軌跡を繰り返さないようにする。
+    // 乱数を使わないので、同じ被弾なら同じ揺れ方になる
+    const float ox = sinf(shakeTime * 33.7f) * shake * shakeTranslate;
+    const float oy = sinf(shakeTime * 47.3f) * shake * shakeTranslate;
+    const float pitch = sinf(shakeTime * 41.9f + 0.7f) * shake * shakeRotate;
+    const float yaw   = sinf(shakeTime * 29.3f + 1.9f) * shake * shakeRotate;
+
+    // 視点を(ox, oy)だけずらす = 世界を逆向きにずらす
+    shakeMatrix = XMMatrixTranslation(-ox, -oy, 0.0f) *
+                  XMMatrixRotationRollPitchYaw(pitch, yaw, 0.0f);
+}
+
+void Camera::FollowTarget(const XMFLOAT3& targetPos, XMVECTOR targetRotation, float dt, bool isBoosting,
+                          bool lookBack)
 {
     XMVECTOR tpos = XMLoadFloat3(&targetPos);
+
+    // --- 後方確認 ---
+    // 下の追従処理は「後ろから追いかける」前提なので通さない。
+    // 前方に置くと距離の遅れが逆に効いて機体に詰め寄られ、
+    // 真後ろとの角度も180度になってmaxFollowAngleの補正が破綻するため。
+    if (lookBack)
+    {
+        XMVECTOR eye = tpos + XMVector3Rotate(
+            XMVectorSet(0.0f, lookBackHeight, lookBackDistance, 0.0f), targetRotation);
+        XMVECTOR lookAt = tpos + XMVector3Rotate(
+            XMVectorSet(0.0f, 0.0f, -lookBehindDistance, 0.0f), targetRotation);
+
+        // upは前方カメラと同じくロールを含まない操縦姿勢から作る
+        float rotT = 1.0f - expf(-rotationSmoothSpeed * dt);
+        smoothedRotation = XMQuaternionNormalize(
+            XMQuaternionSlerp(smoothedRotation, targetRotation, rotT));
+        XMVECTOR up = XMVector3Rotate(XMVectorSet(0, 1, 0, 0), smoothedRotation);
+
+        XMStoreFloat3(&position, eye);
+        viewMatrix = XMMatrixLookAtLH(eye, lookAt, up);
+        wasLookingBack = true;
+        return;
+    }
+
+    // 離した瞬間は、前方にいた位置から追従で戻ろうとすると機体をすり抜けるので定位置へ飛ばす
+    if (wasLookingBack)
+    {
+        ResetFollow();
+        wasLookingBack = false;
+    }
 
     // --- ブースト時の追加距離を滑らかに補間 ---
     float targetBoostOffset = isBoosting ? boostExtraDistance : 0.0f;
@@ -84,7 +143,10 @@ void Camera::FollowTarget(const XMFLOAT3& targetPos, XMVECTOR targetRotation, fl
     smoothedRotation = XMQuaternionNormalize(smoothedRotation);
 
     XMVECTOR up = XMVector3Rotate(XMVectorSet(0, 1, 0, 0), smoothedRotation);
-    viewMatrix = XMMatrixLookAtLH(newPos, tpos, up);
+
+    // 注視点を画面の上方向へずらし、自機をframingAngleぶん画面下に映す
+    float lift = newDist * tanf(XMConvertToRadians(framingAngle));
+    viewMatrix = XMMatrixLookAtLH(newPos, tpos + up * lift, up);
 }
 void Camera::SetPose(const XMFLOAT3& eye, const XMFLOAT3& lookAt, const XMFLOAT3& up)
 {
@@ -105,6 +167,19 @@ XMFLOAT3 Camera::ComputeFollowEye(const XMFLOAT3& targetPos, XMVECTOR targetRota
 
     XMFLOAT3 result;
     XMStoreFloat3(&result, eye);
+    return result;
+}
+
+XMFLOAT3 Camera::ComputeFollowLookAt(const XMFLOAT3& targetPos, XMVECTOR targetRotation) const
+{
+    // FollowTargetの注視点と同じ式。開始時はカメラが定位置にいるので、距離はオフセットの長さそのもの
+    float dist = sqrtf(distance * distance + heightOffset * heightOffset);
+    float lift = dist * tanf(XMConvertToRadians(framingAngle));
+    XMVECTOR up = XMVector3Rotate(XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f), targetRotation);
+    XMVECTOR lookAt = XMLoadFloat3(&targetPos) + up * lift;
+
+    XMFLOAT3 result;
+    XMStoreFloat3(&result, lookAt);
     return result;
 }
 

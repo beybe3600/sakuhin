@@ -89,7 +89,7 @@ public:
     std::vector<Bullet> bullets;
     float fireCooldown = 0.0f;
     float fireInterval = 0.45f;   // 1ƒpƒX“à‚Ì˜AŽËŠÔŠu
-    float bulletSpeed = 25.0f;
+    float bulletSpeed = 70.0f;
     float bulletLifeTime = 4.0f;
     int bulletDamage = 1;
 

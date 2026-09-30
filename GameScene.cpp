@@ -463,6 +463,8 @@ void GameScene::DrawCameraDebugUI()
     ImGui::SeparatorText(u8"距離");
     ImGui::DragFloat(u8"平常時の距離", &camera.distance, 0.5f, 6.0f, 40.0f);
     ImGui::DragFloat(u8"高さ", &camera.heightOffset, 0.1f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"自機の映る位置(度)", &camera.framingAngle, 0.25f, -20.0f, 20.0f);
+    ImGui::SetItemTooltip(u8"自機を画面中央から何度下に映すか。0で中央");
     ImGui::DragFloat(u8"ブースト時の追加距離", &camera.boostExtraDistance, 0.5f, 0.0f, 40.0f);
     ImGui::DragFloat(u8"距離変化の滑らかさ", &camera.boostSmoothSpeed, 0.1f, 0.1f, 20.0f);
 
@@ -475,6 +477,24 @@ void GameScene::DrawCameraDebugUI()
     ImGui::DragFloat(u8"巡航時の画角(度)", &camera.fovNormal, 0.5f, 20.0f, 100.0f);
     ImGui::DragFloat(u8"ブースト時の画角(度)", &camera.fovBoost, 0.5f, 20.0f, 100.0f);
     ImGui::DragFloat(u8"画角変化の滑らかさ", &camera.fovSmoothSpeed, 0.1f, 0.1f, 20.0f);
+
+    ImGui::SeparatorText(u8"後方確認(右クリック)");
+    ImGui::DragFloat(u8"前方への距離", &camera.lookBackDistance, 0.5f, 4.0f, 40.0f);
+    ImGui::DragFloat(u8"後方確認の高さ", &camera.lookBackHeight, 0.1f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"後方の注視距離", &camera.lookBehindDistance, 0.5f, 0.0f, 100.0f);
+    ImGui::SetItemTooltip(u8"大きいほど自機が画面の下寄りになり、中央に追っ手が来る");
+
+    ImGui::SeparatorText(u8"被弾時の揺れ");
+    ImGui::DragFloat(u8"被弾", &shakeOnPlayerHit, 0.05f, 0.0f, 2.0f);
+    ImGui::DragFloat(u8"撃墜", &shakeOnPlayerKilled, 0.05f, 0.0f, 2.0f);
+    ImGui::DragFloat(u8"着水", &shakeOnPlayerHitSea, 0.05f, 0.0f, 2.0f);
+    ImGui::DragFloat(u8"揺れの上限", &camera.shakeMax, 0.05f, 0.0f, 4.0f);
+    ImGui::DragFloat(u8"収まる速さ", &camera.shakeDecay, 0.1f, 0.1f, 20.0f);
+    ImGui::DragFloat(u8"平行移動(m)", &camera.shakeTranslate, 0.01f, 0.0f, 2.0f);
+    ImGui::DragFloat(u8"回転(rad)", &camera.shakeRotate, 0.001f, 0.0f, 0.1f, "%.3f");
+    if (ImGui::Button(u8"被弾の揺れを試す")) camera.AddShake(shakeOnPlayerHit);
+    ImGui::SameLine();
+    ImGui::Text(u8"現在の強さ: %.2f", camera.shake);
 
     ImGui::SeparatorText(u8"横方向のデッドゾーン");
     // 角度は度で見せる。内部はradなので入出力で変換する
@@ -511,7 +531,8 @@ void GameScene::DrawCameraDebugUI()
     if (ImGui::Button(u8"既定値に戻す"))
     {
         camera.distance = 16.0f;
-        camera.heightOffset = 3.0f;
+        camera.heightOffset = 5.0f;
+        camera.framingAngle = 8.0f;
         camera.boostExtraDistance = 0.0f;
         camera.boostSmoothSpeed = 8.0f;
         camera.positionSmoothSpeed = 1.5f;
@@ -525,6 +546,16 @@ void GameScene::DrawCameraDebugUI()
         camera.fovNormal = 45.0f;
         camera.fovBoost = 58.0f;
         camera.fovSmoothSpeed = 3.0f;
+        camera.lookBackDistance = 16.0f;
+        camera.lookBackHeight = 4.0f;
+        camera.lookBehindDistance = 30.0f;
+        camera.shakeMax = 1.6f;
+        camera.shakeDecay = 3.2f;
+        camera.shakeTranslate = 0.4f;
+        camera.shakeRotate = 0.01f;
+        shakeOnPlayerHit = 0.5f;
+        shakeOnPlayerKilled = 1.2f;
+        shakeOnPlayerHitSea = 1.0f;
     }
 }
 
@@ -1179,6 +1210,10 @@ void GameScene::Update(float dt)
     case Phase::Falling:    UpdateFalling(dt);    break;
     case Phase::Result:     UpdateResult(dt);     break;
     }
+
+    // 被弾はフェーズ更新の中(HandleHitEvents)で積まれるので、その後に進めて同じフレームで揺らす。
+    // フェーズの外に置くのは、落下からResultへ移っても揺れが途切れず自然に収まるようにするため
+    camera.UpdateShake(dt);
 }
 
 void GameScene::ClearProjectiles()
@@ -1417,10 +1452,14 @@ void GameScene::UpdateTransition(float dt)
     eye.y = transitionStartEye.y + (gameEye.y - transitionStartEye.y) * ease;
     eye.z = transitionStartEye.z + (gameEye.z - transitionStartEye.z) * ease;
 
+    // 注視点もゲーム中の追従カメラと同じ点へ。機体そのものへ向けると、
+    // 開始の瞬間にframingAngleぶん画面が跳ねる
+    XMFLOAT3 gameLookAt = camera.ComputeFollowLookAt(planePos, plane.GetCameraRotation());
+
     XMFLOAT3 lookAt;
-    lookAt.x = transitionStartLookAt.x + (planePos.x - transitionStartLookAt.x) * ease;
-    lookAt.y = transitionStartLookAt.y + (planePos.y - transitionStartLookAt.y) * ease;
-    lookAt.z = transitionStartLookAt.z + (planePos.z - transitionStartLookAt.z) * ease;
+    lookAt.x = transitionStartLookAt.x + (gameLookAt.x - transitionStartLookAt.x) * ease;
+    lookAt.y = transitionStartLookAt.y + (gameLookAt.y - transitionStartLookAt.y) * ease;
+    lookAt.z = transitionStartLookAt.z + (gameLookAt.z - transitionStartLookAt.z) * ease;
 
     // upもFollowTargetと同じ計算へ寄せる。
     // タイトル側のupは(0,1,0)なので、そこからゲーム側のupへ補間する。
@@ -1717,10 +1756,12 @@ void GameScene::HandleHitEvents()
             break;
         case HitEvent::Kind::PlayerKilled:
             effects.SpawnExplosion(ev.pos, ev.vel, effects.playerExplosionScale);
+            camera.AddShake(shakeOnPlayerKilled);
             break;
         case HitEvent::Kind::PlayerHitSea:
         {
             SpawnSplash(ev.pos, splashCrashScale);
+            camera.AddShake(shakeOnPlayerHitSea);
             waveSim.AddImpulse(ev.pos.x, ev.pos.z, waveRippleRadius * 1.5f, waveRippleStrength * 2.0f);
 
             // 爆発は海面より少し上で起こし、落下の勢い(下向きの速度)は引き継がない。
@@ -1732,7 +1773,10 @@ void GameScene::HandleHitEvents()
             effects.SpawnExplosion(pos, vel, effects.crashExplosionScale);
             break;
         }
-        case HitEvent::Kind::PlayerHit:   // 今は記録だけ。画面の揺れ等を付けるときにここへ足す
+        case HitEvent::Kind::PlayerHit:
+            // 1フレームに複数発当たっても、上限(shakeMax)があるので揺れすぎない
+            camera.AddShake(shakeOnPlayerHit);
+            break;
         default:
             break;
         }
@@ -1840,7 +1884,9 @@ void GameScene::UpdatePlaying(float dt)
 {
     PROFILE_BEGIN(u8"自機・カメラ");
     plane.Update(dt);
-    camera.FollowTarget(plane.GetPosition(), plane.GetCameraRotation(), dt, plane.IsBoosting());
+    // 右クリックを押している間だけ後方確認。調整モード中はマウスをUIに使うので無効
+    const bool lookBack = !adjustMode && (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
+    camera.FollowTarget(plane.GetPosition(), plane.GetCameraRotation(), dt, plane.IsBoosting(), lookBack);
     // 巡航速度を0、ブースト速度を1として画角を決める。ImGuiで倍率1にしても0除算しないようガード
     const float boostSpeed = plane.baseSpeed * plane.boostMultiplier;
     const float speedRange = (std::max)(boostSpeed - plane.baseSpeed, 0.001f);
