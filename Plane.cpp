@@ -191,7 +191,8 @@ void Plane::UpdateMovement(float dt)
     // --- 移動量の集計 ---
     XMFLOAT3 moveDelta = { 0.0f, 0.0f, 0.0f };
 
-    if (GetAsyncKeyState('W') & 0x8000) {
+    // Shift中はWを押していなくてもブースト速度で前進する
+    if (isBoosting || (GetAsyncKeyState('W') & 0x8000)) {
         moveDelta.x += forward.x * moveAmount;
         moveDelta.y += forward.y * moveAmount;
         moveDelta.z += forward.z * moveAmount;
