@@ -194,6 +194,13 @@ private:
     Renderer::SpeedBlurSettings speedBlurSettings;  // ダッシュ時のズームブラー(旧集中線)の調整値
     std::vector<SmokeParticle> smokeParticles;
 
+    // ---- 自機が雲を掘った跡 ----
+    // GameSceneが持ち、描画のたびにRendererへ渡す。Rendererはシーンをまたいで使い回すので、
+    // あちらに持たせるとリトライ(sceneTimeが0に戻る)後も前のプレイの穴が残ってしまう
+    std::vector<XMFLOAT4> cloudTrail;   // xyz = 位置、w = 記録したsceneTime。古い順
+    void UpdateCloudTrail();
+    float GetCloudSightStrength() const; // カメラから自機までを掘る強さ。タイトル中など、カメラが離れているときは0
+
    
     // 前フレームのノズル位置。生成をこの点と現在位置の間に散らすことで、
     // 高速移動時に粒が数珠つなぎになるのを防ぐ。

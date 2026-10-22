@@ -1,6 +1,8 @@
 ﻿#include "Renderer.h"
 #include <vector>
 #include "FileUtil.h"
+#include <algorithm>
+#include <cmath>
 #include <WICTextureLoader.h>
 
 Renderer::Renderer()
@@ -42,8 +44,15 @@ Renderer::~Renderer()
     if (skyPixelShader)        skyPixelShader->Release();
     if (skyCB)                 skyCB->Release();
 
-    if (cloudPixelShader) cloudPixelShader->Release();
-    if (cloudCB)           cloudCB->Release();
+    // 厚みのある雲(描画先テクスチャはReleaseSceneTargetで解放する)
+    if (volumeCloudPixelShader)    volumeCloudPixelShader->Release();
+    if (cloudCompositePixelShader) cloudCompositePixelShader->Release();
+    if (volumeCloudCB)             volumeCloudCB->Release();
+    if (cloudCarveCB)              cloudCarveCB->Release();
+    if (cloudShapeSRV)             cloudShapeSRV->Release();
+    if (cloudDetailSRV)            cloudDetailSRV->Release();
+    if (cloudNoiseSampler)         cloudNoiseSampler->Release();
+    if (blendStateCloud)           blendStateCloud->Release();
 
     // キューブ・共通
     if (vertexBuffer)        vertexBuffer->Release();
@@ -95,6 +104,7 @@ Renderer::~Renderer()
     ReleaseSceneTarget();
 
     // RTV/DSV
+    if (depthSRV)            depthSRV->Release();
     if (dsv)                 dsv->Release();
     if (rtv)                 rtv->Release();
 
@@ -169,9 +179,9 @@ bool Renderer::Init(HWND hwnd, int width, int height)
     LoadModelShader();   // テクスチャ付きシェーダー（自機・敵機・炎・空・海 共通）
     LoadBackgroundShader(); // 空・海用（ワールドUV + フレネル）
     LoadSeaShader();        // 海をテクスチャなしで描く用（波の生成 + 反射）
-    LoadSkyShader();        // 空をテクスチャなしで描く用（グラデーション + 太陽 + 雲）
+    LoadSkyShader();        // 空をテクスチャなしで描く用（グラデーション + 太陽）
     LoadSpeedBlurShader();  // 全画面三角形のVSもこの中で作る
-    LoadCloudShader();
+    LoadVolumeCloudShader(); // 厚みのある雲。3Dノイズの生成もこの中で行う
 
     CreateCube();
     CreateSkyPlanes();
@@ -375,13 +385,9 @@ void Renderer::LoadSkyShader()
 
 // 空の設定をPSのb1へ送る。海のSeaBufferと同じスロットを使うが、
 // 空と海は別々のPSなので競合しない。
-void Renderer::ApplySkyProcSettings(float time)
+void Renderer::ApplySkyProcSettings()
 {
     SkyBuffer cb{};
-    cb.time = time;
-    cb.cloudScale = skyProc.cloudScale;
-    cb.cloudCoverage = skyProc.cloudCoverage;
-    cb.cloudSpeed = skyProc.cloudSpeed;
     cb.sunX = skyProc.sunDirection.x;
     cb.sunY = skyProc.sunDirection.y;
     cb.sunZ = skyProc.sunDirection.z;
@@ -390,12 +396,7 @@ void Renderer::ApplySkyProcSettings(float time)
     cb.zenithG = skyProc.zenithColor.y;
     cb.zenithB = skyProc.zenithColor.z;
     cb.sunIntensity = skyProc.sunIntensity;
-    cb.cloudR = skyProc.cloudColor.x;
-    cb.cloudG = skyProc.cloudColor.y;
-    cb.cloudB = skyProc.cloudColor.z;
-    cb.cloudSoftness = skyProc.cloudSoftness;
     cb.gradientPower = skyProc.gradientPower;
-    cb.cloudDetailFade = skyProc.cloudDetailFade;
 
     D3D11_MAPPED_SUBRESOURCE mapped{};
     context->Map(skyCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
@@ -539,7 +540,7 @@ void Renderer::ApplyBackgroundSettings(const BackgroundSettings& settings, const
     context->PSSetConstantBuffers(0, 1, &backgroundCB);
 }
 
-void Renderer::DrawSkyTop(const XMFLOAT3& cameraPos, float time)
+void Renderer::DrawSkyTop(const XMFLOAT3& cameraPos)
 {
     // 裏面も描画
     context->RSSetState(rasterStateNoCull);
@@ -551,12 +552,12 @@ void Renderer::DrawSkyTop(const XMFLOAT3& cameraPos, float time)
 
     if (skyProc.enabled)
     {
-        // テクスチャを使わず、グラデーション・太陽・雲をPSの中で作る。
+        // テクスチャを使わず、グラデーション・太陽をPSの中で作る。
         // カメラ位置と地平線の色はb0、空の設定はb1から渡す。
         context->VSSetShader(worldUVVertexShader, nullptr, 0);
         context->PSSetShader(skyPixelShader, nullptr, 0);
         ApplyBackgroundSettings(skySettings, cameraPos);
-        ApplySkyProcSettings(time);
+        ApplySkyProcSettings();
     }
     else if (skySettings.worldUV)
     {
@@ -724,16 +725,32 @@ bool Renderer::CreateDepthStencil()
     depthDesc.Height = m_height;
     depthDesc.MipLevels = 1;
     depthDesc.ArraySize = 1;
-    depthDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+    // 雲のパスで深度をテクスチャとして読むので、型なしで作ってDSVとSRVの両方を切り出す
+    depthDesc.Format = DXGI_FORMAT_R24G8_TYPELESS;
     depthDesc.SampleDesc.Count = 1;
     depthDesc.SampleDesc.Quality = 0;
-    depthDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+    depthDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE;
+
+    // Resize()から呼ばれたとき、古い深度テクスチャをつかんだままにしない
+    if (depthSRV) { depthSRV->Release(); depthSRV = nullptr; }
 
     ID3D11Texture2D* depthBuffer = nullptr;
     HRESULT hr = device->CreateTexture2D(&depthDesc, nullptr, &depthBuffer);
     if (FAILED(hr)) return false;
 
-    hr = device->CreateDepthStencilView(depthBuffer, nullptr, &dsv);
+    D3D11_DEPTH_STENCIL_VIEW_DESC dsvDesc{};
+    dsvDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+    dsvDesc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
+    hr = device->CreateDepthStencilView(depthBuffer, &dsvDesc, &dsv);
+
+    // 深度の24bitだけを0～1の値として読む。作れなくても雲が描かれないだけなので失敗扱いにしない
+    D3D11_SHADER_RESOURCE_VIEW_DESC srvDesc{};
+    srvDesc.Format = DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
+    srvDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+    srvDesc.Texture2D.MipLevels = 1;
+    if (FAILED(device->CreateShaderResourceView(depthBuffer, &srvDesc, &depthSRV)))
+        OutputDebugStringA("深度SRV 作成失敗\n");
+
     depthBuffer->Release();
 
     if (FAILED(hr)) return false;
@@ -760,6 +777,20 @@ bool Renderer::CreateSceneTarget()
     if (FAILED(device->CreateTexture2D(&td, nullptr, &sceneTexture)))            return false;
     if (FAILED(device->CreateRenderTargetView(sceneTexture, nullptr, &sceneRTV)))   return false;
     if (FAILED(device->CreateShaderResourceView(sceneTexture, nullptr, &sceneSRV))) return false;
+
+    // 厚みのある雲の描画先。重いので画面の半分の解像度で描き、CloudCompositePSで引き伸ばして重ねる。
+    // 透過率を細かく残したいので16bit浮動小数にする。作れなくても雲が描かれないだけにする
+    cloudWidth = (std::max)(1, (m_width + 1) / 2);
+    cloudHeight = (std::max)(1, (m_height + 1) / 2);
+    D3D11_TEXTURE2D_DESC ctd = td;
+    ctd.Width = cloudWidth;
+    ctd.Height = cloudHeight;
+    ctd.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+    if (SUCCEEDED(device->CreateTexture2D(&ctd, nullptr, &cloudTexture)))
+    {
+        device->CreateRenderTargetView(cloudTexture, nullptr, &cloudRTV);
+        device->CreateShaderResourceView(cloudTexture, nullptr, &cloudSRV);
+    }
     return true;
 }
 
@@ -768,6 +799,9 @@ void Renderer::ReleaseSceneTarget()
     if (sceneSRV)     { sceneSRV->Release();     sceneSRV = nullptr; }
     if (sceneRTV)     { sceneRTV->Release();     sceneRTV = nullptr; }
     if (sceneTexture) { sceneTexture->Release(); sceneTexture = nullptr; }
+    if (cloudSRV)     { cloudSRV->Release();     cloudSRV = nullptr; }
+    if (cloudRTV)     { cloudRTV->Release();     cloudRTV = nullptr; }
+    if (cloudTexture) { cloudTexture->Release(); cloudTexture = nullptr; }
 }
 
 void Renderer::CreateCube()
@@ -818,21 +852,6 @@ void Renderer::CreateCube()
     iinit.pSysMem = cubeIndices;
 
     device->CreateBuffer(&ibd, &iinit, &indexBuffer);
-}
-
-void Renderer::LoadCloudShader()
-{
-    std::vector<char> psData = LoadFile("CloudPS.cso");
-
-    HRESULT hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &cloudPixelShader);
-    if (FAILED(hr)) OutputDebugStringA("Cloud PS 作成失敗\n");
-
-    D3D11_BUFFER_DESC bd{};
-    bd.Usage = D3D11_USAGE_DYNAMIC;
-    bd.ByteWidth = sizeof(CloudBuffer);
-    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-    device->CreateBuffer(&bd, nullptr, &cloudCB);
 }
 
 void Renderer::LoadSpeedBlurShader()
@@ -1004,6 +1023,22 @@ bool Renderer::CreateStates()
     rtAdd.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
 
     if (FAILED(device->CreateBlendState(&bdAdd, &blendStateAdditive)))
+        return false;
+
+    // 雲の合成用。雲テクスチャは rgb = 雲が足す光、a = 透過率 なので
+    // 結果 = 雲の光 * 1 + シーン * 透過率 になるようにする
+    D3D11_BLEND_DESC bdCloud{};
+    auto& rtCloud = bdCloud.RenderTarget[0];
+    rtCloud.BlendEnable = TRUE;
+    rtCloud.SrcBlend = D3D11_BLEND_ONE;
+    rtCloud.DestBlend = D3D11_BLEND_SRC_ALPHA;
+    rtCloud.BlendOp = D3D11_BLEND_OP_ADD;
+    rtCloud.SrcBlendAlpha = D3D11_BLEND_ZERO;
+    rtCloud.DestBlendAlpha = D3D11_BLEND_ONE;
+    rtCloud.BlendOpAlpha = D3D11_BLEND_OP_ADD;
+    rtCloud.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+
+    if (FAILED(device->CreateBlendState(&bdCloud, &blendStateCloud)))
         return false;
 
     // 初期は通常ブレンド
@@ -1249,66 +1284,6 @@ void Renderer::LoadSmokeShader()
     bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
     bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
     device->CreateBuffer(&bd, nullptr, &smokeCB);
-}
-
-void Renderer::DrawClouds(float centerX, float baseY, float centerZ,
-    const XMMATRIX& view, const XMMATRIX& proj)
-{
-    context->RSSetState(rasterStateNoCull);
-    context->OMSetDepthStencilState(depthStateSky, 1);
-    context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
-
-    context->VSSetShader(modelVertexShader, nullptr, 0);
-    context->PSSetShader(cloudPixelShader, nullptr, 0);
-    context->IASetInputLayout(modelInputLayout);
-
-    UINT stride = sizeof(ModelVertex);
-    UINT offset = 0;
-    context->IASetVertexBuffers(0, 1, &skyTopVertexBuffer, &stride, &offset);
-    context->IASetIndexBuffer(skyTopIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
-    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-
-    const int   numLayers = 6;      // 重ねる枚数（多いほど厚みが滑らかになるが重い）
-    const float thickness = 12.0f;  // ★雲全体の縦の厚み。ここを大きくすると縦に大きくなる
-    const float halfThickness = thickness * 0.5f;
-
-    D3D11_MAPPED_SUBRESOURCE mapped{};
-
-    for (int i = 0; i < numLayers; i++)
-    {
-        float t = (numLayers > 1) ? (float)i / (numLayers - 1) : 0.5f; // 0.0(下)~1.0(上)
-        float layerY = baseY - halfThickness + thickness * t;
-
-        // 中心ほど濃く、上下端ほど薄い密度プロファイル（楕円状に見せる）
-        float distFromCenter = fabsf(t - 0.5f) * 2.0f; // 0(中心)~1(端)
-        float densityFalloff = 1.0f - distFromCenter * distFromCenter;
-
-        MatrixBuffer mb;
-        mb.world = XMMatrixTranspose(XMMatrixTranslation(centerX, layerY, centerZ));
-        mb.view = XMMatrixTranspose(view);
-        mb.proj = XMMatrixTranspose(proj);
-        SetMatrix(mb);
-
-        CloudBuffer cb{};
-        cb.coverage = 0.45f;
-        cb.scale = 40.0f;
-        cb.softness = 0.15f;
-        cb.layerAlpha = densityFalloff;
-        cb.offsetX = i * 13.37f; // レイヤーごとにノイズをずらし、単なる平行移動に見えないようにする
-        cb.offsetY = i * 7.91f;
-        cb.padding1 = 0.0f;
-        cb.padding2 = 0.0f;
-
-        context->Map(cloudCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
-        memcpy(mapped.pData, &cb, sizeof(cb));
-        context->Unmap(cloudCB, 0);
-        context->PSSetConstantBuffers(0, 1, &cloudCB);
-
-        context->DrawIndexed(skyTopIndexCount, 0, 0);
-    }
-
-    context->RSSetState(rasterState);
-    context->OMSetDepthStencilState(depthState, 1);
 }
 
 void Renderer::DrawSmokeParticles(
@@ -1612,4 +1587,301 @@ void Renderer::End()
     if (!sceneResolved) ResolveScene(0.5f, 0.5f, 0.0f, SpeedBlurSettings{});
 
     swapChain->Present(vsync ? 1 : 0, 0);
+}
+
+// ---- 厚みのある雲 ----
+
+namespace
+{
+    // 格子点ごとの乱数。座標を周期periodで折り返すので、ノイズがテクスチャの端でつながる
+    uint32_t CloudHash(int x, int y, int z, int period, uint32_t seed)
+    {
+        x = ((x % period) + period) % period;
+        y = ((y % period) + period) % period;
+        z = ((z % period) + period) % period;
+        uint32_t h = (uint32_t)x * 73856093u ^ (uint32_t)y * 19349663u ^ (uint32_t)z * 83492791u ^ seed * 2654435761u;
+        h ^= h >> 13;
+        h *= 0x5bd1e995u;
+        h ^= h >> 15;
+        return h;
+    }
+
+    float CloudHash01(int x, int y, int z, int period, uint32_t seed)
+    {
+        return (CloudHash(x, y, z, period, seed) & 0xFFFFFF) / 16777216.0f;
+    }
+
+    // 値ノイズ。滑らかな濃淡で、雲全体のうねりを作る
+    float TiledValueNoise(float x, float y, float z, int period, uint32_t seed)
+    {
+        int ix = (int)floorf(x), iy = (int)floorf(y), iz = (int)floorf(z);
+        float fx = x - ix, fy = y - iy, fz = z - iz;
+        float ux = fx * fx * (3.0f - 2.0f * fx);
+        float uy = fy * fy * (3.0f - 2.0f * fy);
+        float uz = fz * fz * (3.0f - 2.0f * fz);
+
+        auto corner = [&](int dx, int dy, int dz) { return CloudHash01(ix + dx, iy + dy, iz + dz, period, seed); };
+        auto lerp = [](float a, float b, float t) { return a + (b - a) * t; };
+
+        float x00 = lerp(corner(0, 0, 0), corner(1, 0, 0), ux);
+        float x10 = lerp(corner(0, 1, 0), corner(1, 1, 0), ux);
+        float x01 = lerp(corner(0, 0, 1), corner(1, 0, 1), ux);
+        float x11 = lerp(corner(0, 1, 1), corner(1, 1, 1), ux);
+        return lerp(lerp(x00, x10, uy), lerp(x01, x11, uy), uz);
+    }
+
+    // Worleyノイズ。散らばった点に近いほど1になり、もこもこした塊の形になる
+    float TiledWorley(float x, float y, float z, int period, uint32_t seed)
+    {
+        int ix = (int)floorf(x), iy = (int)floorf(y), iz = (int)floorf(z);
+        float minDist2 = 10.0f;
+        for (int dz = -1; dz <= 1; dz++)
+        for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            int cx = ix + dx, cy = iy + dy, cz = iz + dz;
+            float px = cx + CloudHash01(cx, cy, cz, period, seed);
+            float py = cy + CloudHash01(cx, cy, cz, period, seed + 1);
+            float pz = cz + CloudHash01(cx, cy, cz, period, seed + 2);
+            float ddx = px - x, ddy = py - y, ddz = pz - z;
+            minDist2 = (std::min)(minDist2, ddx * ddx + ddy * ddy + ddz * ddz);
+        }
+        return 1.0f - (std::min)(sqrtf(minDist2), 1.0f);
+    }
+
+    // 値の範囲を0～1いっぱいに引き伸ばしてからR8へ詰める。
+    // ノイズの組み合わせ方で偏った分布になっても、シェーダー側の「雲の量」が同じ感覚で効くようにする
+    std::vector<uint8_t> NormalizeToBytes(const std::vector<float>& v)
+    {
+        auto minMax = std::minmax_element(v.begin(), v.end());
+        float minV = *minMax.first, range = (std::max)(*minMax.second - *minMax.first, 0.0001f);
+        std::vector<uint8_t> out(v.size());
+        for (size_t i = 0; i < v.size(); i++)
+            out[i] = (uint8_t)((v[i] - minV) / range * 255.0f + 0.5f);
+        return out;
+    }
+
+    ID3D11ShaderResourceView* CreateNoiseTexture3D(ID3D11Device* device, const std::vector<uint8_t>& data, int size)
+    {
+        D3D11_TEXTURE3D_DESC td{};
+        td.Width = td.Height = td.Depth = size;
+        td.MipLevels = 1;
+        td.Format = DXGI_FORMAT_R8_UNORM;
+        td.Usage = D3D11_USAGE_IMMUTABLE;
+        td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+
+        D3D11_SUBRESOURCE_DATA init{};
+        init.pSysMem = data.data();
+        init.SysMemPitch = size;
+        init.SysMemSlicePitch = size * size;
+
+        ID3D11Texture3D* tex = nullptr;
+        if (FAILED(device->CreateTexture3D(&td, &init, &tex))) return nullptr;
+
+        ID3D11ShaderResourceView* srv = nullptr;
+        device->CreateShaderResourceView(tex, nullptr, &srv);
+        tex->Release();   // SRVが参照を持つので、テクスチャ本体はここで手放してよい
+        return srv;
+    }
+}
+
+void Renderer::CreateCloudNoiseTextures()
+{
+    // 雲の形(64^3)。値ノイズのうねりを、Worleyのもこもこした塊に沿わせる(Perlin-Worley)
+    const int shapeSize = 64;
+    std::vector<float> shape(shapeSize * shapeSize * shapeSize);
+    for (int z = 0; z < shapeSize; z++)
+    for (int y = 0; y < shapeSize; y++)
+    for (int x = 0; x < shapeSize; x++)
+    {
+        float u = (x + 0.5f) / shapeSize, v = (y + 0.5f) / shapeSize, w = (z + 0.5f) / shapeSize;
+
+        float value = (TiledValueNoise(u * 4, v * 4, w * 4, 4, 11) * 0.5f
+                     + TiledValueNoise(u * 8, v * 8, w * 8, 8, 12) * 0.25f
+                     + TiledValueNoise(u * 16, v * 16, w * 16, 16, 13) * 0.125f) / 0.875f;
+
+        float worley = TiledWorley(u * 4, v * 4, w * 4, 4, 21) * 0.625f
+                     + TiledWorley(u * 8, v * 8, w * 8, 8, 22) * 0.25f
+                     + TiledWorley(u * 16, v * 16, w * 16, 16, 23) * 0.125f;
+
+        // うねりの値を「Worleyの値～1」の範囲へ押し込む。塊の中ほど濃く、塊の間は薄くなる
+        shape[(z * shapeSize + y) * shapeSize + x] = worley + value * (1.0f - worley);
+    }
+    cloudShapeSRV = CreateNoiseTexture3D(device, NormalizeToBytes(shape), shapeSize);
+
+    // 縁を削る細かい模様(32^3)。Worleyだけで作る
+    const int detailSize = 32;
+    std::vector<float> detail(detailSize * detailSize * detailSize);
+    for (int z = 0; z < detailSize; z++)
+    for (int y = 0; y < detailSize; y++)
+    for (int x = 0; x < detailSize; x++)
+    {
+        float u = (x + 0.5f) / detailSize, v = (y + 0.5f) / detailSize, w = (z + 0.5f) / detailSize;
+        detail[(z * detailSize + y) * detailSize + x] =
+              TiledWorley(u * 4, v * 4, w * 4, 4, 31) * 0.625f
+            + TiledWorley(u * 8, v * 8, w * 8, 8, 32) * 0.25f
+            + TiledWorley(u * 16, v * 16, w * 16, 16, 33) * 0.125f;
+    }
+    cloudDetailSRV = CreateNoiseTexture3D(device, NormalizeToBytes(detail), detailSize);
+
+    if (!cloudShapeSRV || !cloudDetailSRV) OutputDebugStringA("雲ノイズテクスチャ 作成失敗\n");
+}
+
+void Renderer::LoadVolumeCloudShader()
+{
+    std::vector<char> psData = LoadFile("VolumeCloudPS.cso");
+    HRESULT hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &volumeCloudPixelShader);
+    if (FAILED(hr)) OutputDebugStringA("VolumeCloud PS 作成失敗\n");
+
+    psData = LoadFile("CloudCompositePS.cso");
+    hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &cloudCompositePixelShader);
+    if (FAILED(hr)) OutputDebugStringA("CloudComposite PS 作成失敗\n");
+
+    D3D11_BUFFER_DESC bd{};
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.ByteWidth = sizeof(VolumeCloudBuffer);
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    device->CreateBuffer(&bd, nullptr, &volumeCloudCB);
+
+    bd.ByteWidth = sizeof(CloudCarveBuffer);
+    device->CreateBuffer(&bd, nullptr, &cloudCarveCB);
+
+    // ワールド座標をそのまま縮めて読むので、どれだけ遠くへ飛んでも繰り返して読めるようWRAPにする
+    D3D11_SAMPLER_DESC sd{};
+    sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+    sd.AddressU = D3D11_TEXTURE_ADDRESS_WRAP;
+    sd.AddressV = D3D11_TEXTURE_ADDRESS_WRAP;
+    sd.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+    sd.MaxLOD = D3D11_FLOAT32_MAX;
+    device->CreateSamplerState(&sd, &cloudNoiseSampler);
+
+    CreateCloudNoiseTextures();
+}
+
+void Renderer::DrawVolumetricClouds(const XMMATRIX& view, const XMMATRIX& proj,
+                                    const XMFLOAT3& cameraPos, float time,
+                                    const CloudCarveParams& carve)
+{
+    if (!volumeCloud.enabled) return;
+    if (!volumeCloudPixelShader || !cloudCompositePixelShader || !cloudRTV || !depthSRV ||
+        !cloudShapeSRV || !cloudDetailSRV || !cloudCarveCB) return;
+
+    const VolumeCloudSettings& s = volumeCloud;
+
+    // 深度バッファの値を距離へ戻すため、射影行列から必要な2要素だけ取り出す
+    XMFLOAT4X4 p;
+    XMStoreFloat4x4(&p, proj);
+
+    XMMATRIX invView = XMMatrixInverse(nullptr, view);
+    XMFLOAT3 forward;
+    XMStoreFloat3(&forward, XMVector3Normalize(invView.r[2]));
+
+    XMFLOAT3 sun;
+    XMStoreFloat3(&sun, XMVector3Normalize(XMLoadFloat3(&skyProc.sunDirection)));
+
+    VolumeCloudBuffer cb{};
+    cb.invViewProj = XMMatrixTranspose(XMMatrixInverse(nullptr, view * proj));
+    cb.cameraX = cameraPos.x; cb.cameraY = cameraPos.y; cb.cameraZ = cameraPos.z;
+    cb.time = time;
+    cb.forwardX = forward.x; cb.forwardY = forward.y; cb.forwardZ = forward.z;
+    cb.projA = p._33;
+    cb.sunX = sun.x; cb.sunY = sun.y; cb.sunZ = sun.z;
+    cb.projB = p._43;
+    cb.cloudBottom = s.bottom;
+    cb.cloudTop = (std::max)(s.top, s.bottom + 1.0f);
+    cb.coverage = s.coverage;
+    cb.extinction = s.extinction;
+    cb.shapeScale = s.shapeScale;
+    cb.detailScale = s.detailScale;
+    cb.weatherScale = s.weatherScale;
+    cb.erosion = s.erosion;
+    cb.windX = s.wind.x; cb.windZ = s.wind.y;
+    cb.maxDistance = s.maxDistance;
+    cb.fogDistance = (std::max)(s.fogDistance, 1.0f);
+    cb.nearFadeStart = s.nearFadeStart;
+    cb.nearFadeEnd = (std::max)(s.nearFadeEnd, s.nearFadeStart + 0.01f);
+    cb.forwardScatter = s.forwardScatter;
+    cb.ambientStrength = s.ambientStrength;
+    cb.sunR = s.sunColor.x; cb.sunG = s.sunColor.y; cb.sunB = s.sunColor.z;
+    cb.primarySteps = (float)s.primarySteps;
+    // 遠くの雲は空・海と同じ地平線の色へ溶かす。環境光の上側は空の天頂色
+    cb.horizonR = skySettings.horizonColor.x; cb.horizonG = skySettings.horizonColor.y; cb.horizonB = skySettings.horizonColor.z;
+    cb.lightSteps = (float)s.lightSteps;
+    cb.zenithR = skyProc.zenithColor.x; cb.zenithG = skyProc.zenithColor.y; cb.zenithB = skyProc.zenithColor.z;
+    cb.weatherAmount = s.weatherAmount;
+    cb.depthWidth = (float)m_width;
+    cb.depthHeight = (float)m_height;
+    cb.lightStepLength = s.lightStepLength;
+    cb.emptySkipStride = (float)(std::max)(s.emptySkipStride, 1);
+
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    context->Map(volumeCloudCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+    memcpy(mapped.pData, &cb, sizeof(cb));
+    context->Unmap(volumeCloudCB, 0);
+
+    // 自機が掘る穴
+    CloudCarveBuffer carveCb{};
+    const int trailCount = carve.trail ? (std::min)(carve.trailCount, cloudTrailCapacity) : 0;
+    for (int i = 0; i < trailCount; i++) carveCb.trail[i] = carve.trail[i];
+    carveCb.sightStartX = carve.sightStart.x; carveCb.sightStartY = carve.sightStart.y; carveCb.sightStartZ = carve.sightStart.z;
+    carveCb.sightStrength = carve.sightStrength;
+    carveCb.sightEndX = carve.sightEnd.x; carveCb.sightEndY = carve.sightEnd.y; carveCb.sightEndZ = carve.sightEnd.z;
+    carveCb.trailCount = (float)trailCount;
+    carveCb.trailRadius = s.trailRadius;
+    carveCb.sightRadius = s.sightRadius;
+    carveCb.recoverTime = (std::max)(s.recoverTime, 0.01f);
+    carveCb.carveEdgeNoise = s.carveEdgeNoise;
+
+    context->Map(cloudCarveCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+    memcpy(mapped.pData, &carveCb, sizeof(carveCb));
+    context->Unmap(cloudCarveCB, 0);
+
+    // 全画面三角形の共通設定
+    context->VSSetShader(fullscreenVertexShader, nullptr, 0);
+    context->IASetInputLayout(nullptr);
+    ID3D11Buffer* nullVB = nullptr;
+    UINT stride = 0, offset = 0;
+    context->IASetVertexBuffers(0, 1, &nullVB, &stride, &offset);
+    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    context->OMSetDepthStencilState(depthStateUI, 1);
+
+    // ---- 1. 半分の解像度で雲を描く ----
+    // 深度をSRVで読むので、DSVは外しておく。
+    // 同じテクスチャをDSVとSRVに同時に挿すと、D3DがSRVの方を黙って外してしまう
+    context->OMSetRenderTargets(1, &cloudRTV, nullptr);
+    D3D11_VIEWPORT vp{};
+    vp.Width = (float)cloudWidth;
+    vp.Height = (float)cloudHeight;
+    vp.MaxDepth = 1.0f;
+    context->RSSetViewports(1, &vp);
+    context->OMSetBlendState(nullptr, nullptr, 0xFFFFFFFF);
+
+    context->PSSetShader(volumeCloudPixelShader, nullptr, 0);
+    context->PSSetConstantBuffers(0, 1, &volumeCloudCB);
+    context->PSSetConstantBuffers(1, 1, &cloudCarveCB);
+    ID3D11ShaderResourceView* srvs[3] = { depthSRV, cloudShapeSRV, cloudDetailSRV };
+    context->PSSetShaderResources(0, 3, srvs);
+    context->PSSetSamplers(0, 1, &cloudNoiseSampler);
+    context->Draw(3, 0);
+
+    ID3D11ShaderResourceView* nullSRVs[3] = { nullptr, nullptr, nullptr };
+    context->PSSetShaderResources(0, 3, nullSRVs);
+
+    // ---- 2. シーンへ重ねる ----
+    context->OMSetRenderTargets(1, &sceneRTV, nullptr);
+    SetViewport();
+    context->OMSetBlendState(blendStateCloud, nullptr, 0xFFFFFFFF);
+
+    context->PSSetShader(cloudCompositePixelShader, nullptr, 0);
+    context->PSSetShaderResources(0, 1, &cloudSRV);
+    context->PSSetSamplers(0, 1, &sceneSampler);
+    context->Draw(3, 0);
+
+    context->PSSetShaderResources(0, 1, nullSRVs);
+
+    // 以降の半透明は深度テストを使うので、DSVを付け直して既定の状態へ戻す
+    context->OMSetRenderTargets(1, &sceneRTV, dsv);
+    context->OMSetDepthStencilState(depthState, 1);
+    context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
 }

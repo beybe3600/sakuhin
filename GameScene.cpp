@@ -597,20 +597,60 @@ void GameScene::DrawBackgroundDebugUI()
     ImGui::SetItemTooltip(u8"切るとテクスチャ描画に戻る");
     if (renderer.skyProc.enabled)
     {
-        ImGui::DragFloat(u8"雲の細かさ", &renderer.skyProc.cloudScale, 0.0001f, 0.0002f, 0.05f, "%.4f");
-        ImGui::DragFloat(u8"雲の量", &renderer.skyProc.cloudCoverage, 0.01f, 0.0f, 1.0f);
-        ImGui::DragFloat(u8"雲の流れる速さ", &renderer.skyProc.cloudSpeed, 0.01f, 0.0f, 5.0f);
-        ImGui::DragFloat(u8"雲の輪郭のぼかし", &renderer.skyProc.cloudSoftness, 0.005f, 0.0f, 0.5f);
         ImGui::DragFloat(u8"グラデーションのカーブ", &renderer.skyProc.gradientPower, 0.01f, 0.05f, 4.0f);
         ImGui::SetItemTooltip(u8"小さいほど地平線の淡い色が上まで広がる");
         ImGui::DragFloat(u8"太陽の大きさ", &renderer.skyProc.sunSize, 0.001f, 0.0f, 0.2f, "%.4f");
         ImGui::DragFloat(u8"太陽の明るさ", &renderer.skyProc.sunIntensity, 0.01f, 0.0f, 4.0f);
-        ImGui::DragFloat(u8"遠景の雲の平坦化", &renderer.skyProc.cloudDetailFade, 0.0001f, 0.0f, 0.02f, "%.4f");
         ImGui::DragFloat3(u8"太陽の向き(空)", &renderer.skyProc.sunDirection.x, 0.01f, -1.0f, 1.0f);
         ImGui::ColorEdit3(u8"天頂の色", &renderer.skyProc.zenithColor.x);
-        ImGui::ColorEdit3(u8"雲の色", &renderer.skyProc.cloudColor.x);
         if (ImGui::Button(u8"空を初期値に戻す")) renderer.skyProc = Renderer::SkyProcSettings{};
     }
+
+    ImGui::SeparatorText(u8"雲(ボリューム)");
+    ImGui::PushID("volumeCloud");   // 他の欄と同じラベルがあってもぶつからないようIDを分ける
+    {
+        auto& vc = renderer.volumeCloud;
+        ImGui::Checkbox(u8"厚みのある雲を描く", &vc.enabled);
+        if (vc.enabled)
+        {
+            ImGui::DragFloatRange2(u8"雲の高さ(下端/上端)", &vc.bottom, &vc.top, 1.0f, -100.0f, 400.0f);
+            ImGui::SetItemTooltip(u8"自機の飛行範囲は海面-100～上限90。重ねると雲に突っ込める");
+            ImGui::DragFloat(u8"雲の量", &vc.coverage, 0.005f, 0.0f, 1.0f);
+            ImGui::DragFloat(u8"濃さ", &vc.extinction, 0.001f, 0.0f, 0.5f, "%.3f");
+            ImGui::DragFloat(u8"塊の細かさ", &vc.shapeScale, 0.0001f, 0.0005f, 0.05f, "%.4f");
+            ImGui::SetItemTooltip(u8"1/雲の塊の大きさ。0.004なら250ワールド長で模様が一巡する");
+            ImGui::DragFloat(u8"縁の細かさ", &vc.detailScale, 0.0005f, 0.001f, 0.2f, "%.4f");
+            ImGui::DragFloat(u8"縁の削れ", &vc.erosion, 0.01f, 0.0f, 1.0f);
+            ImGui::DragFloat(u8"地域差の大きさ", &vc.weatherScale, 0.0001f, 0.0f, 0.01f, "%.4f");
+            ImGui::SetItemTooltip(u8"1/雲の多い地域・少ない地域の大きさ");
+            ImGui::DragFloat(u8"地域差の強さ", &vc.weatherAmount, 0.01f, 0.0f, 2.0f);
+            ImGui::DragFloat2(u8"風(X,Z)", &vc.wind.x, 0.1f, -30.0f, 30.0f);
+            ImGui::DragFloat(u8"描画距離", &vc.maxDistance, 10.0f, 100.0f, 5000.0f);
+            ImGui::DragFloat(u8"遠景の霞む距離", &vc.fogDistance, 10.0f, 50.0f, 5000.0f);
+            ImGui::DragFloatRange2(u8"近くを薄くする範囲", &vc.nearFadeStart, &vc.nearFadeEnd, 0.5f, 0.0f, 200.0f);
+            ImGui::SetItemTooltip(u8"雲の中で視界が真っ白になりすぎるときは広げる");
+            ImGui::DragFloat(u8"太陽側の縁の光り", &vc.forwardScatter, 0.01f, 0.0f, 0.9f);
+            ImGui::DragFloat(u8"環境光", &vc.ambientStrength, 0.01f, 0.0f, 2.0f);
+            ImGui::ColorEdit3(u8"日差しの色", &vc.sunColor.x);
+            ImGui::SliderInt(u8"視線のサンプル数", &vc.primarySteps, 8, 128);
+            ImGui::SetItemTooltip(u8"多いほど滑らかだが重い。負荷は性能タブのGPU時間(フレーム全体)で比べる");
+            ImGui::SliderInt(u8"影のサンプル数", &vc.lightSteps, 1, 10);
+            ImGui::SliderInt(u8"雲のない所の歩幅", &vc.emptySkipStride, 1, 8);
+            ImGui::SetItemTooltip(u8"雲のない所を通常の何倍の歩幅で進むか。1で無効(負荷の比較用)");
+
+            ImGui::SeparatorText(u8"自機が掘る穴");
+            ImGui::DragFloat(u8"航跡の穴の半径", &vc.trailRadius, 0.5f, 0.0f, 60.0f);
+            ImGui::DragFloat(u8"視線の穴の半径", &vc.sightRadius, 0.5f, 0.0f, 40.0f);
+            ImGui::SetItemTooltip(u8"カメラから自機までを掘る。旋回中にカメラが航跡から外れても機体が隠れない");
+            ImGui::DragFloat(u8"雲が戻るまでの時間(秒)", &vc.recoverTime, 0.1f, 0.5f, 60.0f, "%.1f");
+            ImGui::DragFloat(u8"記録の間隔", &vc.trailSpacing, 0.1f, 1.0f, 20.0f);
+            ImGui::SetItemTooltip(u8"点は最大63個。間隔×63より長い航跡は、時間が来る前に古い方から消える");
+            ImGui::DragFloat(u8"穴の縁の乱れ", &vc.carveEdgeNoise, 0.01f, 0.0f, 1.0f);
+
+            if (ImGui::Button(u8"雲を初期値に戻す")) vc = Renderer::VolumeCloudSettings{};
+        }
+    }
+    ImGui::PopID();
 
     ImGui::SeparatorText(u8"海の波(テクスチャなし)");
     ImGui::Checkbox(u8"波をシェーダーで描く", &renderer.seaWave.enabled);
@@ -1214,6 +1254,57 @@ void GameScene::Update(float dt)
     // 被弾はフェーズ更新の中(HandleHitEvents)で積まれるので、その後に進めて同じフレームで揺らす。
     // フェーズの外に置くのは、落下からResultへ移っても揺れが途切れず自然に収まるようにするため
     camera.UpdateShake(dt);
+
+    // 自機が移動した後で記録する
+    UpdateCloudTrail();
+}
+
+void GameScene::UpdateCloudTrail()
+{
+    const auto& vc = renderer.volumeCloud;
+
+    // 雲が戻りきった点は捨てる
+    while (!cloudTrail.empty() && sceneTime - cloudTrail.front().w > vc.recoverTime)
+        cloudTrail.erase(cloudTrail.begin());
+
+    // 着水した後は掘らない
+    if (!IsPlaneVisible()) return;
+
+    // 時間ではなく距離で刻む。ブースト中でもトンネルの間隔が変わらない
+    const XMFLOAT3 p = plane.GetPosition();
+    if (!cloudTrail.empty())
+    {
+        const XMFLOAT4& last = cloudTrail.back();
+        const float dx = p.x - last.x, dy = p.y - last.y, dz = p.z - last.z;
+        const float spacing = (std::max)(vc.trailSpacing, 1.0f);
+        if (dx * dx + dy * dy + dz * dz < spacing * spacing) return;
+    }
+
+    // 最後の1枠は、描画時に今の自機の位置を足してトンネルの先端を機体までつなぐために空けておく
+    if ((int)cloudTrail.size() >= Renderer::cloudTrailCapacity - 1)
+        cloudTrail.erase(cloudTrail.begin());
+    cloudTrail.push_back({ p.x, p.y, p.z, sceneTime });
+}
+
+float GameScene::GetCloudSightStrength() const
+{
+    if (!IsPlaneVisible()) return 0.0f;
+
+    switch (phase)
+    {
+    case Phase::Playing:
+    case Phase::Falling:
+        return 1.0f;
+    case Phase::Transition:
+    {
+        // カメラが機体の後ろへ寄っていくのに合わせて効かせる。
+        // タイトルの離れたカメラから掘ると、雲に長い溝が見えてしまう
+        const float t = (std::min)(transitionTimer / transitionDuration, 1.0f);
+        return t * t * (3.0f - 2.0f * t);
+    }
+    default:
+        return 0.0f;
+    }
 }
 
 void GameScene::ClearProjectiles()
@@ -2141,7 +2232,7 @@ void GameScene::Render()
     skyTop.view = XMMatrixTranspose(camera.GetViewMatrix());
     skyTop.proj = XMMatrixTranspose(backgroundProj);
     renderer.SetMatrix(skyTop);
-    renderer.DrawSkyTop(camera.position, sceneTime);
+    renderer.DrawSkyTop(camera.position);
 
     MatrixBuffer skyBottom;
     skyBottom.world = XMMatrixTranspose(
@@ -2150,15 +2241,7 @@ void GameScene::Render()
     skyBottom.proj = XMMatrixTranspose(backgroundProj);
     renderer.SetMatrix(skyBottom);
     renderer.DrawSkyBottom(camera.position, sceneTime);
-    XMFLOAT3 planePosForCloud = plane.GetPosition();
-    const float cloudAltitudeOffset = 15.0f; // 自機より少し上に浮かせる
-    renderer.DrawClouds(
-        camera.position.x,
-        planePosForCloud.y + cloudAltitudeOffset,
-        camera.position.z,
-        camera.GetViewMatrix(),
-        proj
-    );
+    // 雲は不透明物の後にボリュームで描く(下の「雲(ボリューム)」)
 
     PROFILE_END();
 
@@ -2297,6 +2380,32 @@ void GameScene::Render()
             renderer.SetMatrix(bm);
             renderer.DrawBullet();
         }
+    }
+    PROFILE_END();
+
+    // 厚みのある雲。深度を読んで機体より奥の雲だけを描くので、不透明物(機体・弾・ミサイル)を
+    // すべて描いた後に置く。煙や炎は雲の手前に重ねたいので、半透明より前
+    PROFILE_BEGIN(u8"雲(ボリューム)");
+    {
+        // 航跡は記録した点に今の自機の位置を足し、トンネルの先端を機体までつなぐ
+        XMFLOAT4 carvePoints[Renderer::cloudTrailCapacity];
+        int carveCount = 0;
+        for (const auto& t : cloudTrail)
+        {
+            if (carveCount >= Renderer::cloudTrailCapacity - 1) break;
+            carvePoints[carveCount++] = t;
+        }
+        if (IsPlaneVisible())
+            carvePoints[carveCount++] = { planePos.x, planePos.y, planePos.z, sceneTime };
+
+        Renderer::CloudCarveParams carve;
+        carve.trail = carvePoints;
+        carve.trailCount = carveCount;
+        carve.sightStart = camera.position;
+        carve.sightEnd = planePos;
+        carve.sightStrength = GetCloudSightStrength();
+
+        renderer.DrawVolumetricClouds(camera.GetViewMatrix(), proj, camera.position, sceneTime, carve);
     }
     PROFILE_END();
 

@@ -68,6 +68,26 @@ float simHeight(float2 worldXZ)
     return (simEnabled < 0.5) ? 0.0 : v;
 }
 
+// グリッド1マスのワールド長。
+// 傾きを1マスより細かい間隔で取ると、バイリニア補間の傾きがマスの中で一定になり、
+// マスの境目で法線が切り替わって四角いブロックが見える。差分の間隔はこれより狭くしない
+float simCellSize()
+{
+    float w, hgt;
+    waveHeightTex.GetDimensions(w, hgt);
+    return 1.0 / max(simTileScale * w, 0.0001);
+}
+
+// 波紋を効かせる範囲(1で全部、0で無し)。
+// グリッドはタイルとして海全体に敷き詰めているので、1か所の波紋がタイル幅おきに全部の場所へ写る。
+// カメラを中心にタイルの半分までに絞れば、その円はタイル1枚に収まり、写しが2つ入ることはない
+float simRangeMask(float2 worldXZ)
+{
+    float halfTile = 0.5 / max(simTileScale, 0.000001);
+    float d = length(worldXZ - cameraPos.xz);
+    return 1.0 - smoothstep(halfTile * 0.6, halfTile, d);
+}
+
 struct PS_IN
 {
     float4 pos      : SV_POSITION;
@@ -75,7 +95,7 @@ struct PS_IN
     float3 worldPos : TEXCOORD1;
 };
 
-// ---- 値ノイズ。CloudPS.hlslと同じ作りにして、雲と海の質感をそろえている ----
+// ---- 値ノイズ ----
 float seaHash(float2 p)
 {
     p = frac(p * float2(123.34, 456.21));
@@ -174,15 +194,6 @@ float4 main(PS_IN input) : SV_TARGET
     float hx = seaHeight(p + float2(eps, 0.0), t, detail);
     float hz = seaHeight(p + float2(0.0, eps), t, detail);
 
-    // 波動方程式の波紋を同じ3点で足す。
-    // pはwaveScaleを掛けた座標なので、ワールド単位のずらし幅はeps/waveScaleになる。
-    // 高さに足してから法線を取るので、波紋の傾きが陰影と反射にそのまま現れる。
-    float2 wxz  = input.worldPos.xz;
-    float  wEps = eps / max(waveScale, 0.0001);
-    h  += simHeight(wxz);
-    hx += simHeight(wxz + float2(wEps, 0.0));
-    hz += simHeight(wxz + float2(0.0, wEps));
-
     // 遠景ほど波を薄くする。
     // オクターブを減らしても基本波長の縞は残り、遠くでは1ピクセルに何本も入って固まった筋になる。
     // 法線の起伏と色の明暗を距離で連続的に弱め、遠くは空を映す平らな面へ近づける。
@@ -190,13 +201,34 @@ float4 main(PS_IN input) : SV_TARGET
     float farFade = saturate(1.0 - dist * detailFade * 0.6);
     farFade *= farFade;
 
-    // 傾き(h-hx, h-hz)を横成分、epsを上成分に置くと、その方向が法線になる。
-    float3 normal = normalize(float3((h - hx) * waveHeight * farFade,
-                                     eps,
-                                     (h - hz) * waveHeight * farFade));
+    // うねりの傾き(pの1単位あたり)
+    float2 slope = float2(hx - h, hz - h) / eps * waveHeight * farFade;
 
-    // 色に使う高さも平らへ寄せる(0.45は谷と峰の中間あたり)。差分を取った後に行うこと
+    // 波動方程式の波紋の傾き。うねりとは別に、波紋のグリッドに合わせた間隔で取る。
+    // 間隔は1マス以上にし、遠景ではうねりと同じく距離に比例して広げる(ミップが無いのでその代わり)。
+    // 中心差分にすると、1マス間隔でも傾きがマスの中で滑らかにつながる。
+    float2 wxz     = input.worldPos.xz;
+    float  wEps    = eps / max(waveScale, 0.0001);
+    float  sEps    = max(simCellSize(), wEps);
+    float  simMask = simRangeMask(wxz);
+    float  simC    = simHeight(wxz);
+    float2 simSlope = float2(simHeight(wxz + float2(sEps, 0.0)) - simHeight(wxz - float2(sEps, 0.0)),
+                             simHeight(wxz + float2(0.0, sEps)) - simHeight(wxz - float2(0.0, sEps)))
+                      / (2.0 * sEps);
+
+    // 波紋の傾きはワールド単位なので、うねりと同じpの単位(1/waveScale倍)に直して足す。
+    // うねりのfarFadeの代わりに範囲の制限を掛ける
+    slope += simSlope / max(waveScale, 0.0001) * waveHeight * simMask;
+
+    // 傾きを横成分、1を上成分に置くと、その方向が法線になる。
+    float3 normal = normalize(float3(-slope.x, 1.0, -slope.y));
+
+    // 色に使う高さも平らへ寄せる(0.45は谷と峰の中間あたり)
     h = lerp(0.45, h, farFade);
+
+    // 波紋は盛り上がった所だけを、上限つきで足す。着水の輪の頂点が白波になる。
+    // そのまま足すと±数の値が0～1前提の峰や泡の判定を飽和させ、輪の全体が白い斑点になる
+    h += smoothstep(0.0, 1.0, simC) * simMask * 0.5;
 
     float3 sunDir = normalize(sunDirection);
     float3 sunColor = float3(1.0, 0.96, 0.88);   // 太陽光はわずかに暖色
@@ -241,7 +273,7 @@ float4 main(PS_IN input) : SV_TARGET
 
     // 峰の白波。細かい波が見えている近距離だけに出す
     // 波が高い(waveHeightが大きい)ほど低い位置から白くなり、荒れた海ほど泡が増える。
-    // 波紋(simHeight)もhに足されているので、着水の盛り上がりの頂点も白くなる。
+    // 波紋(simHeight)の盛り上がりもhに足してあるので、着水の輪の頂点も白くなる。
     float foamStart = lerp(0.78, 0.55, saturate(waveHeight / 4.0));
     float foam = smoothstep(foamStart, foamStart + 0.2, h);
 

@@ -220,9 +220,6 @@
     <FxCompile Include="SplashVS.hlsl">
       <Filter>リソース ファイル</Filter>
     </FxCompile>
-    <FxCompile Include="CloudPS.hlsl">
-      <Filter>リソース ファイル</Filter>
-    </FxCompile>
     <FxCompile Include="VertexShader_WorldUV.hlsl">
       <Filter>リソース ファイル</Filter>
     </FxCompile>
@@ -236,6 +233,12 @@
       <Filter>リソース ファイル</Filter>
     </FxCompile>
     <FxCompile Include="SpeedBlurPS.hlsl">
+      <Filter>リソース ファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="VolumeCloudPS.hlsl">
+      <Filter>リソース ファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="CloudCompositePS.hlsl">
       <Filter>リソース ファイル</Filter>
     </FxCompile>
   </ItemGroup>
