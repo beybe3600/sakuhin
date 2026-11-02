@@ -1,4 +1,4 @@
-#include "GameScene.h"
+ï»¿#include "GameScene.h"
 #include <stdio.h>
 #include "imgui.h"
 #include <imgui_impl_win32.h>
@@ -15,13 +15,13 @@ const XMFLOAT3 GameScene::gunOffsets[2] = {
     { 0.75f, -0.05f, -0.8f },
     {-0.75f, -0.05f, -0.8f },
 };
-// AVMT300.obj‚ÍBlender‚ÌŒ´“_‚©‚ç—£‚ê‚½êŠ‚ÉA‹@ñ‚ğ-X•ûŒü‚ÉŒü‚¯‚Ä’u‚©‚ê‚Ä‚¢‚éB
-// ƒQ[ƒ€‘¤‚Íu+Z‚ª‘O•ûv‚ÅˆÊ’u‚Í’†SŠî€‚È‚Ì‚ÅA•`‰æ‚É‚Ü‚Æ‚ß‚Ä•â³‚·‚éB
-// ’l‚Í’¸“_‚ÌÀ‘ª(ƒoƒEƒ“ƒfƒBƒ“ƒOƒ{ƒbƒNƒX‚Ì’†S‚Æ‘S’·)B
+// AVMT300.objã¯Blenderã®åŸç‚¹ã‹ã‚‰é›¢ã‚ŒãŸå ´æ‰€ã«ã€æ©Ÿé¦–ã‚’-Xæ–¹å‘ã«å‘ã‘ã¦ç½®ã‹ã‚Œã¦ã„ã‚‹ã€‚
+// ã‚²ãƒ¼ãƒ å´ã¯ã€Œ+ZãŒå‰æ–¹ã€ã§ä½ç½®ã¯ä¸­å¿ƒåŸºæº–ãªã®ã§ã€æç”»æ™‚ã«ã¾ã¨ã‚ã¦è£œæ­£ã™ã‚‹ã€‚
+// å€¤ã¯é ‚ç‚¹ã®å®Ÿæ¸¬(ãƒã‚¦ãƒ³ãƒ‡ã‚£ãƒ³ã‚°ãƒœãƒƒã‚¯ã‚¹ã®ä¸­å¿ƒã¨å…¨é•·)ã€‚
 static const XMFLOAT3 missileModelCenter = { -2.101f, 7.146f, 10.873f };
 static constexpr float missileModelLength = 35.6f;
 
-// —ƒ‰º‚ÌƒpƒCƒƒ“Bå—ƒ‚Ì•t‚¯ª(}1.4)‚æ‚è“à‘¤A‹@‘Ì‚æ‚è‰º‚É’İ‚é
+// ç¿¼ä¸‹ã®ãƒ‘ã‚¤ãƒ­ãƒ³ã€‚ä¸»ç¿¼ã®ä»˜ã‘æ ¹(Â±1.4)ã‚ˆã‚Šå†…å´ã€æ©Ÿä½“ã‚ˆã‚Šä¸‹ã«åŠã‚‹
 const XMFLOAT3 GameScene::missileOffsets[2] = {
     { 1.1f, -0.25f, -0.1f },
     {-1.1f, -0.25f, -0.1f },
@@ -36,13 +36,13 @@ void GameScene::Init()
     firstPlaneUpdate = true;
     prevPlanePos = { 0.0f, 0.0f, 0.0f };
     if (!exhaust.Create(renderer))
-        OutputDebugStringA("•¬Ë‰ŠƒƒbƒVƒ…‚Ìì¬‚É¸”s‚µ‚Ü‚µ‚½\n");
+        OutputDebugStringA("å™´å°„ç‚ãƒ¡ãƒƒã‚·ãƒ¥ã®ä½œæˆã«å¤±æ•—ã—ã¾ã—ãŸ\n");
     smokeParticles.clear();
     splashParticles.clear();
     effects.Clear();
     enemies.clear();
 
-    // ƒ^ƒCƒgƒ‹‚©‚çn‚ß‚éBEnter‚ª‰Ÿ‚³‚ê‚é‚Ü‚Å©‹@‚Í“®‚©‚È‚¢
+    // ã‚¿ã‚¤ãƒˆãƒ«ã‹ã‚‰å§‹ã‚ã‚‹ã€‚EnterãŒæŠ¼ã•ã‚Œã‚‹ã¾ã§è‡ªæ©Ÿã¯å‹•ã‹ãªã„
     phase = Phase::Title;
     prevEnterState = false;
     adjustMode = false;
@@ -65,7 +65,7 @@ void GameScene::Init()
     }
     else
     {
-        OutputDebugStringA("í“¬‹@ƒ‚ƒfƒ‹‚Ì“Ç‚İ‚İ‚É¸”s‚µ‚Ü‚µ‚½\n");
+        OutputDebugStringA("æˆ¦é—˜æ©Ÿãƒ¢ãƒ‡ãƒ«ã®èª­ã¿è¾¼ã¿ã«å¤±æ•—ã—ã¾ã—ãŸ\n");
     }
 
     if (enemyModel.LoadFromFile(renderer, "Assets/StarSparrow/StarSparrow01.obj"))
@@ -74,20 +74,20 @@ void GameScene::Init()
     }
     else
     {
-        OutputDebugStringA("“G‹@ƒ‚ƒfƒ‹‚Ì“Ç‚İ‚İ‚É¸”s‚µ‚Ü‚µ‚½\n");
+        OutputDebugStringA("æ•µæ©Ÿãƒ¢ãƒ‡ãƒ«ã®èª­ã¿è¾¼ã¿ã«å¤±æ•—ã—ã¾ã—ãŸ\n");
     }
 
-    // .mtl‚ª“¯«‚³‚ê‚Ä‚¢‚È‚¢‚ªAƒeƒNƒXƒ`ƒƒ‚Í’¼Úw’è‚·‚é‚Ì‚ÅŒx‚ªo‚é‚¾‚¯‚Å–â‘è‚È‚¢
+    // .mtlãŒåŒæ¢±ã•ã‚Œã¦ã„ãªã„ãŒã€ãƒ†ã‚¯ã‚¹ãƒãƒ£ã¯ç›´æ¥æŒ‡å®šã™ã‚‹ã®ã§è­¦å‘ŠãŒå‡ºã‚‹ã ã‘ã§å•é¡Œãªã„
     if (missileModel.LoadFromFile(renderer, "Assets/Weapon/AVMT300.obj"))
     {
         missileModel.LoadTexture(renderer, L"Assets/Weapon/Texture/texture.jpg");
     }
     else
     {
-        OutputDebugStringA("ƒ~ƒTƒCƒ‹ƒ‚ƒfƒ‹‚Ì“Ç‚İ‚İ‚É¸”s‚µ‚Ü‚µ‚½\n");
+        OutputDebugStringA("ãƒŸã‚µã‚¤ãƒ«ãƒ¢ãƒ‡ãƒ«ã®èª­ã¿è¾¼ã¿ã«å¤±æ•—ã—ã¾ã—ãŸ\n");
     }
 
-    // ”g“®•û’ö®‚Ì”g–äB256x256‚Å600ƒ[ƒ‹ƒh‚Ìƒ^ƒCƒ‹(1ƒ}ƒX–ñ2.3ƒ[ƒ‹ƒh)
+    // æ³¢å‹•æ–¹ç¨‹å¼ã®æ³¢ç´‹ã€‚256x256ã§600ãƒ¯ãƒ¼ãƒ«ãƒ‰ã®ã‚¿ã‚¤ãƒ«(1ãƒã‚¹ç´„2.3ãƒ¯ãƒ¼ãƒ«ãƒ‰)
     waveSim.Init(256);
     renderer.CreateWaveTexture(waveSim.GridSize());
 
@@ -107,40 +107,40 @@ void GameScene::Init()
     e2.speed = 40.0f;
     enemies.push_back(e2);
 
-    // š‹óEŠCE‰ŠƒeƒNƒXƒ`ƒƒ‚ÍWinMain‘¤‚ÅRenderer‰Šú‰»’¼Œã‚É1‰ñ‚¾‚¯“Ç‚İ‚Ş‚Ì‚ÅA‚±‚±‚Å‚Í‰½‚à‚µ‚È‚¢
+    // â˜…ç©ºãƒ»æµ·ãƒ»ç‚ãƒ†ã‚¯ã‚¹ãƒãƒ£ã¯WinMainå´ã§RendereråˆæœŸåŒ–ç›´å¾Œã«1å›ã ã‘èª­ã¿è¾¼ã‚€ã®ã§ã€ã“ã“ã§ã¯ä½•ã‚‚ã—ãªã„
 }
 
-// ƒfƒoƒbƒOUI‚Í‚±‚±1‚Â‚ÌƒEƒBƒ“ƒhƒE‚ÉW–ñ‚·‚éB
-// ŒÂ•Ê‚ÉBegin/End‚·‚é‚Æ‰æ–Ê’†‚ÉƒEƒBƒ“ƒhƒE‚ªU‚ç‚Î‚Á‚Äˆµ‚¦‚È‚­‚È‚é‚½‚ßA
-// ŠeDraw*DebugUI()‚ÍƒEƒBƒ“ƒhƒE‚ğ‚½‚¸’†g‚¾‚¯‚ğo‚µA‚±‚±‚ªƒ^ƒu‚ÉŠ„‚èU‚éB
+// ãƒ‡ãƒãƒƒã‚°UIã¯ã“ã“1ã¤ã®ã‚¦ã‚£ãƒ³ãƒ‰ã‚¦ã«é›†ç´„ã™ã‚‹ã€‚
+// å€‹åˆ¥ã«Begin/Endã™ã‚‹ã¨ç”»é¢ä¸­ã«ã‚¦ã‚£ãƒ³ãƒ‰ã‚¦ãŒæ•£ã‚‰ã°ã£ã¦æ‰±ãˆãªããªã‚‹ãŸã‚ã€
+// å„Draw*DebugUI()ã¯ã‚¦ã‚£ãƒ³ãƒ‰ã‚¦ã‚’æŒãŸãšä¸­èº«ã ã‘ã‚’å‡ºã—ã€ã“ã“ãŒã‚¿ãƒ–ã«å‰²ã‚ŠæŒ¯ã‚‹ã€‚
 void GameScene::DrawDebugWindow()
 {
     ImGui::SetNextWindowSize(ImVec2(440.0f, 600.0f), ImGuiCond_FirstUseEver);
-    ImGui::Begin(u8"ƒfƒoƒbƒO");
+    ImGui::Begin(u8"ãƒ‡ãƒãƒƒã‚°");
 
-    // BeginTabItem‚ªƒ^ƒu‚²‚Æ‚ÉID‚ğÏ‚Ş‚Ì‚ÅAƒ^ƒuŠÔ‚Å“¯‚¶ƒ‰ƒxƒ‹‚ğg‚Á‚Ä‚àÕ“Ë‚µ‚È‚¢
+    // BeginTabItemãŒã‚¿ãƒ–ã”ã¨ã«IDã‚’ç©ã‚€ã®ã§ã€ã‚¿ãƒ–é–“ã§åŒã˜ãƒ©ãƒ™ãƒ«ã‚’ä½¿ã£ã¦ã‚‚è¡çªã—ãªã„
     if (ImGui::BeginTabBar("DebugTabs"))
     {
-        if (ImGui::BeginTabItem(u8"«”\"))     { DrawPerfDebugUI();       ImGui::EndTabItem(); }
-        if (ImGui::BeginTabItem(u8"©‹@"))     { DrawPlaneDebugUI();      ImGui::EndTabItem(); }
-        if (ImGui::BeginTabItem(u8"•Ší"))     { DrawWeaponDebugUI();     ImGui::EndTabItem(); }
-        if (ImGui::BeginTabItem(u8"“G"))       { DrawDebugUI();           ImGui::EndTabItem(); }
-        if (ImGui::BeginTabItem(u8"ƒJƒƒ‰"))   { DrawCameraDebugUI();     ImGui::EndTabItem(); }
-        if (ImGui::BeginTabItem(u8"•¬Ë‰Š"))   { DrawExhaustDebugUI();    ImGui::EndTabItem(); }
-        if (ImGui::BeginTabItem(u8"¾‘–Š´"))   { DrawSpeedBlurDebugUI();  ImGui::EndTabItem(); }
-        if (ImGui::BeginTabItem(u8"ƒŒ[ƒ_[")) { DrawRadarDebugUI();      ImGui::EndTabItem(); }
-        if (ImGui::BeginTabItem(u8"”wŒi"))     { DrawBackgroundDebugUI(); ImGui::EndTabItem(); }
-        if (ImGui::BeginTabItem(u8"”g–ä"))     { DrawWaveSimDebugUI();    ImGui::EndTabItem(); }
-        if (ImGui::BeginTabItem(u8"…‚µ‚Ô‚«")) { DrawSplashDebugUI();     ImGui::EndTabItem(); }
-        if (ImGui::BeginTabItem(u8"ƒGƒtƒFƒNƒg")) { DrawEffectDebugUI();   ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"æ€§èƒ½"))     { DrawPerfDebugUI();       ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"è‡ªæ©Ÿ"))     { DrawPlaneDebugUI();      ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"æ­¦å™¨"))     { DrawWeaponDebugUI();     ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"æ•µ"))       { DrawDebugUI();           ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"ã‚«ãƒ¡ãƒ©"))   { DrawCameraDebugUI();     ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"å™´å°„ç‚"))   { DrawExhaustDebugUI();    ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"ç–¾èµ°æ„Ÿ"))   { DrawSpeedBlurDebugUI();  ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"ãƒ¬ãƒ¼ãƒ€ãƒ¼")) { DrawRadarDebugUI();      ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"èƒŒæ™¯"))     { DrawBackgroundDebugUI(); ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"æ³¢ç´‹"))     { DrawWaveSimDebugUI();    ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"æ°´ã—ã¶ã")) { DrawSplashDebugUI();     ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"ã‚¨ãƒ•ã‚§ã‚¯ãƒˆ")) { DrawEffectDebugUI();   ImGui::EndTabItem(); }
         ImGui::EndTabBar();
     }
 
     ImGui::End();
 }
 
-// FPSEƒtƒŒ[ƒ€ŠÔE‹æŠÔ‚²‚Æ‚Ì“à–ó‚ÍProfiler‚ª‚Á‚Ä‚¢‚éB
-// ‚±‚±‚Í‘¼‚Ìƒ^ƒu‚ÆŒ`‚ğ‚»‚ë‚¦‚é‚½‚ß‚Ì“üŒûB
+// FPSãƒ»ãƒ•ãƒ¬ãƒ¼ãƒ æ™‚é–“ãƒ»åŒºé–“ã”ã¨ã®å†…è¨³ã¯ProfilerãŒæŒã£ã¦ã„ã‚‹ã€‚
+// ã“ã“ã¯ä»–ã®ã‚¿ãƒ–ã¨å½¢ã‚’ãã‚ãˆã‚‹ãŸã‚ã®å…¥å£ã€‚
 void GameScene::DrawPerfDebugUI()
 {
     Profiler::Get().DrawImGui();
@@ -148,69 +148,69 @@ void GameScene::DrawPerfDebugUI()
 
 void GameScene::DrawPlaneDebugUI()
 {
-    ImGui::SeparatorText(u8"Œ»İ‚Ìó‘Ô");
-    ImGui::Text(u8"À‘¬“x   : %.1f", plane.GetCurrentSpeed());
-    ImGui::Text(u8"„q / ƒu[ƒXƒg : %.1f / %.1f",
+    ImGui::SeparatorText(u8"ç¾åœ¨ã®çŠ¶æ…‹");
+    ImGui::Text(u8"å®Ÿé€Ÿåº¦   : %.1f", plane.GetCurrentSpeed());
+    ImGui::Text(u8"å·¡èˆª / ãƒ–ãƒ¼ã‚¹ãƒˆ : %.1f / %.1f",
         plane.baseSpeed, plane.baseSpeed * plane.boostMultiplier);
-    ImGui::Text(u8"‚“x     : %.1f", plane.GetPosition().y);
-    ImGui::Text(u8"ƒu[ƒXƒg : %s", plane.IsBoosting() ? u8"ON" : u8"OFF");
+    ImGui::Text(u8"é«˜åº¦     : %.1f", plane.GetPosition().y);
+    ImGui::Text(u8"ãƒ–ãƒ¼ã‚¹ãƒˆ : %s", plane.IsBoosting() ? u8"ON" : u8"OFF");
 
-    ImGui::SeparatorText(u8"ˆÚ“®");
-    ImGui::DragFloat(u8"„q‘¬“x", &plane.baseSpeed, 0.5f, 0.5f, 100.0f);
-    ImGui::SetItemTooltip(u8"W‰Ÿ‚µ‚Á‚Ï‚È‚µ‚Ì‚Æ‚«‚Ì‘¬“x");
-    ImGui::DragFloat(u8"ƒu[ƒXƒg”{—¦", &plane.boostMultiplier, 0.05f, 1.0f, 10.0f);
-    ImGui::SetItemTooltip(u8"Shift‚Ì”{—¦B„q‘¬“x~‚±‚Ì’l‚ªƒu[ƒXƒg‘¬“x‚É‚È‚é");
-    ImGui::DragFloat(u8"p¨’Ç]‚Ì‘¬‚³", &plane.turnSmoothSpeed, 0.1f, 0.1f, 20.0f);
+    ImGui::SeparatorText(u8"ç§»å‹•");
+    ImGui::DragFloat(u8"å·¡èˆªé€Ÿåº¦", &plane.baseSpeed, 0.5f, 0.5f, 100.0f);
+    ImGui::SetItemTooltip(u8"WæŠ¼ã—ã£ã±ãªã—ã®ã¨ãã®é€Ÿåº¦");
+    ImGui::DragFloat(u8"ãƒ–ãƒ¼ã‚¹ãƒˆå€ç‡", &plane.boostMultiplier, 0.05f, 1.0f, 10.0f);
+    ImGui::SetItemTooltip(u8"Shiftæ™‚ã®å€ç‡ã€‚å·¡èˆªé€Ÿåº¦Ã—ã“ã®å€¤ãŒãƒ–ãƒ¼ã‚¹ãƒˆé€Ÿåº¦ã«ãªã‚‹");
+    ImGui::DragFloat(u8"å§¿å‹¢è¿½å¾“ã®é€Ÿã•", &plane.turnSmoothSpeed, 0.1f, 0.1f, 20.0f);
 
-    // ’Ç”ö’†‚Ì“G‚æ‚è‘¬‚­‚È‚¢‚ÆU‚èØ‚ê‚È‚­‚È‚é‚Ì‚ÅA‚±‚±‚Å‹C‚Ã‚¯‚é‚æ‚¤‚É‚µ‚Ä‚¨‚­
+    // è¿½å°¾ä¸­ã®æ•µã‚ˆã‚Šé€Ÿããªã„ã¨æŒ¯ã‚Šåˆ‡ã‚Œãªããªã‚‹ã®ã§ã€ã“ã“ã§æ°—ã¥ã‘ã‚‹ã‚ˆã†ã«ã—ã¦ãŠã
     float boostSpeed = plane.baseSpeed * plane.boostMultiplier;
     for (size_t i = 0; i < enemies.size(); i++)
     {
         if (enemies[i].combatSpeed >= boostSpeed)
         {
             ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.3f, 1.0f),
-                u8"Œx: Enemy %d ‚Ì’Ç”ö‘¬“x(%.1f)‚ªƒu[ƒXƒg(%.1f)ˆÈã‚Å‚·BU‚èØ‚ê‚Ü‚¹‚ñ",
+                u8"è­¦å‘Š: Enemy %d ã®è¿½å°¾é€Ÿåº¦(%.1f)ãŒãƒ–ãƒ¼ã‚¹ãƒˆ(%.1f)ä»¥ä¸Šã§ã™ã€‚æŒ¯ã‚Šåˆ‡ã‚Œã¾ã›ã‚“",
                 (int)i, enemies[i].combatSpeed, boostSpeed);
         }
     }
 
-    ImGui::SeparatorText(u8"ù‰ñ");
-    ImGui::DragFloat(u8"ù‰ñƒŒ[ƒgãŒÀ", &plane.maxTurnRate, 0.05f, 0.1f, 10.0f);
-    ImGui::SetItemTooltip(u8"ƒ}ƒEƒX‚ğ‚Ç‚ê‚¾‚¯‘¬‚­U‚Á‚Ä‚àA‹@ñ‚Í‚±‚ÌŠp‘¬“x(rad/s)‚Ü‚Å‚µ‚©‰ñ‚ç‚È‚¢");
-    ImGui::DragFloat(u8"“ü—Í‚Ì—­‚ßãŒÀ", &plane.maxLookAhead, 0.02f, 0.0f, 3.0f);
-    ImGui::SetItemTooltip(u8"‹@ñ‚ª’Ç‚¢‚Â‚­‘O‚É—­‚ß‚ß‚éƒ}ƒEƒX“ü—Í‚Ì—Ê(rad)");
+    ImGui::SeparatorText(u8"æ—‹å›");
+    ImGui::DragFloat(u8"æ—‹å›ãƒ¬ãƒ¼ãƒˆä¸Šé™", &plane.maxTurnRate, 0.05f, 0.1f, 10.0f);
+    ImGui::SetItemTooltip(u8"ãƒã‚¦ã‚¹ã‚’ã©ã‚Œã ã‘é€ŸãæŒ¯ã£ã¦ã‚‚ã€æ©Ÿé¦–ã¯ã“ã®è§’é€Ÿåº¦(rad/s)ã¾ã§ã—ã‹å›ã‚‰ãªã„");
+    ImGui::DragFloat(u8"å…¥åŠ›ã®æºœã‚ä¸Šé™", &plane.maxLookAhead, 0.02f, 0.0f, 3.0f);
+    ImGui::SetItemTooltip(u8"æ©Ÿé¦–ãŒè¿½ã„ã¤ãå‰ã«æºœã‚è¾¼ã‚ã‚‹ãƒã‚¦ã‚¹å…¥åŠ›ã®é‡(rad)");
 
-    ImGui::SeparatorText(u8"ƒoƒ“ƒN(A/D‚ÌŒX‚«)");
+    ImGui::SeparatorText(u8"ãƒãƒ³ã‚¯(A/Dã®å‚¾ã)");
     float tiltMaxDeg = XMConvertToDegrees(plane.tiltMax);
-    if (ImGui::DragFloat(u8"Å‘åŒX‚«(“x)", &tiltMaxDeg, 0.5f, 0.0f, 89.0f))
+    if (ImGui::DragFloat(u8"æœ€å¤§å‚¾ã(åº¦)", &tiltMaxDeg, 0.5f, 0.0f, 89.0f))
         plane.tiltMax = XMConvertToRadians(tiltMaxDeg);
-    ImGui::DragFloat(u8"ŒX‚«‚ÌŠŠ‚ç‚©‚³", &plane.tiltSmooth, 0.1f, 0.1f, 30.0f);
-    ImGui::DragFloat(u8"ƒoƒ“ƒNù‰ñ‚ÌŒø‚«", &plane.bankTurnRate, 0.05f, 0.0f, 10.0f);
-    ImGui::SetItemTooltip(u8"ŒX‚¯‚½‚Æ‚«‚É‹@ñ‚ª‰ñ‚è‚Ş‹­‚³Bù‰ñŠp‘¬“x = ‚±‚Ì’l ~ sin(ŒX‚«)");
+    ImGui::DragFloat(u8"å‚¾ãã®æ»‘ã‚‰ã‹ã•", &plane.tiltSmooth, 0.1f, 0.1f, 30.0f);
+    ImGui::DragFloat(u8"ãƒãƒ³ã‚¯æ—‹å›ã®åŠ¹ã", &plane.bankTurnRate, 0.05f, 0.0f, 10.0f);
+    ImGui::SetItemTooltip(u8"å‚¾ã‘ãŸã¨ãã«æ©Ÿé¦–ãŒå›ã‚Šè¾¼ã‚€å¼·ã•ã€‚æ—‹å›è§’é€Ÿåº¦ = ã“ã®å€¤ Ã— sin(å‚¾ã)");
 
-    ImGui::SeparatorText(u8"ƒoƒŒƒ‹ƒ[ƒ‹(Space)");
-    ImGui::DragFloat(u8"1‰ñ“]‚É‚©‚©‚éŠÔ", &plane.rollDuration, 0.01f, 0.1f, 3.0f);
+    ImGui::SeparatorText(u8"ãƒãƒ¬ãƒ«ãƒ­ãƒ¼ãƒ«(Space)");
+    ImGui::DragFloat(u8"1å›è»¢ã«ã‹ã‹ã‚‹æ™‚é–“", &plane.rollDuration, 0.01f, 0.1f, 3.0f);
 
-    ImGui::SeparatorText(u8"Œ‚’Ä");
-    ImGui::DragFloat(u8"—‰º‚Ìd—Í", &plane.fallGravity, 0.5f, 0.0f, 100.0f);
-    ImGui::DragFloat(u8"—‰º’†‚Ì…•½‚ÌŒ¸‘¬", &plane.fallDrag, 0.01f, 0.0f, 5.0f);
-    ImGui::DragFloat(u8"‚«‚è‚à‚İ‚Ì‘¬‚³", &plane.fallSpinSpeed, 0.1f, 0.0f, 20.0f);
-    ImGui::DragFloat(u8"‹@ñ‚ª‰º‚ğŒü‚­‘¬‚³", &plane.fallNoseDownSpeed, 0.05f, 0.0f, 10.0f);
-    ImGui::DragFloat(u8"—‰º‚Ì‘Å‚¿Ø‚è(•b)", &fallMaxTime, 0.1f, 1.0f, 30.0f);
-    ImGui::SetItemTooltip(u8"‚±‚Ì•b”‚ğ‰ß‚¬‚Ä‚à’……‚µ‚È‚¯‚ê‚ÎGAME OVER‚Öi‚ß‚é");
-    if (phase == Phase::Playing && ImGui::Button(u8"Œ‚’ÄƒeƒXƒg"))
-        plane.TakeDamage(plane.GetHP());   // ’Êí‚Ì€–SŒo˜H(IsDead¨Falling¨’……¨Result)‚ğ’Ê‚·
+    ImGui::SeparatorText(u8"æ’ƒå¢œ");
+    ImGui::DragFloat(u8"è½ä¸‹ã®é‡åŠ›", &plane.fallGravity, 0.5f, 0.0f, 100.0f);
+    ImGui::DragFloat(u8"è½ä¸‹ä¸­ã®æ°´å¹³ã®æ¸›é€Ÿ", &plane.fallDrag, 0.01f, 0.0f, 5.0f);
+    ImGui::DragFloat(u8"ãã‚Šã‚‚ã¿ã®é€Ÿã•", &plane.fallSpinSpeed, 0.1f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"æ©Ÿé¦–ãŒä¸‹ã‚’å‘ãé€Ÿã•", &plane.fallNoseDownSpeed, 0.05f, 0.0f, 10.0f);
+    ImGui::DragFloat(u8"è½ä¸‹ã®æ‰“ã¡åˆ‡ã‚Š(ç§’)", &fallMaxTime, 0.1f, 1.0f, 30.0f);
+    ImGui::SetItemTooltip(u8"ã“ã®ç§’æ•°ã‚’éãã¦ã‚‚ç€æ°´ã—ãªã‘ã‚Œã°GAME OVERã¸é€²ã‚ã‚‹");
+    if (phase == Phase::Playing && ImGui::Button(u8"æ’ƒå¢œãƒ†ã‚¹ãƒˆ"))
+        plane.TakeDamage(plane.GetHP());   // é€šå¸¸ã®æ­»äº¡çµŒè·¯(IsDeadâ†’Fallingâ†’ç€æ°´â†’Result)ã‚’é€šã™
 
-    ImGui::SeparatorText(u8"‚“x§ŒÀ");
-    ImGui::DragFloat(u8"Å’á‚“x", &plane.minAltitude, 0.5f, -300.0f, 0.0f);
-    ImGui::DragFloat(u8"Å‚‚“x", &plane.maxAltitude, 0.5f, 0.0f, 300.0f);
+    ImGui::SeparatorText(u8"é«˜åº¦åˆ¶é™");
+    ImGui::DragFloat(u8"æœ€ä½é«˜åº¦", &plane.minAltitude, 0.5f, -300.0f, 0.0f);
+    ImGui::DragFloat(u8"æœ€é«˜é«˜åº¦", &plane.maxAltitude, 0.5f, 0.0f, 300.0f);
 
-    ImGui::SeparatorText(u8"ƒ^ƒCƒgƒ‹‚Ì©“®‘€c");
-    ImGui::DragFloat(u8"©“®‘€c‚Ì‘¬“x", &plane.autoPilotSpeed, 0.5f, 0.0f, 100.0f);
-    ImGui::DragFloat(u8"©“®‘€c‚Ìù‰ñ", &plane.autoPilotYawRate, 0.01f, -3.0f, 3.0f);
-    ImGui::SetItemTooltip(u8"ù‰ñ”¼Œa = ‘¬“x / ‚±‚Ì’l");
+    ImGui::SeparatorText(u8"ã‚¿ã‚¤ãƒˆãƒ«ã®è‡ªå‹•æ“ç¸¦");
+    ImGui::DragFloat(u8"è‡ªå‹•æ“ç¸¦ã®é€Ÿåº¦", &plane.autoPilotSpeed, 0.5f, 0.0f, 100.0f);
+    ImGui::DragFloat(u8"è‡ªå‹•æ“ç¸¦ã®æ—‹å›", &plane.autoPilotYawRate, 0.01f, -3.0f, 3.0f);
+    ImGui::SetItemTooltip(u8"æ—‹å›åŠå¾„ = é€Ÿåº¦ / ã“ã®å€¤");
 
-    if (ImGui::Button(u8"Šù’è’l‚É–ß‚·"))
+    if (ImGui::Button(u8"æ—¢å®šå€¤ã«æˆ»ã™"))
     {
         plane.baseSpeed = 12.0f;
         plane.boostMultiplier = 3.5f;
@@ -242,66 +242,66 @@ void GameScene::DrawDebugUI()
         if (ImGui::CollapsingHeader((std::string(u8"Enemy ") + std::to_string(i)).c_str(),
             ImGuiTreeNodeFlags_DefaultOpen))
         {
-            ImGui::SeparatorText(u8"Œ»İ‚Ìó‘Ô");
+            ImGui::SeparatorText(u8"ç¾åœ¨ã®çŠ¶æ…‹");
             const char* stateName =
-                (e.state == EnemyState::Attack) ? u8"UŒ‚" :
-                (e.state == EnemyState::Search) ? u8"‘{õ" : u8"„‰ñ";
+                (e.state == EnemyState::Attack) ? u8"æ”»æ’ƒ" :
+                (e.state == EnemyState::Search) ? u8"æœç´¢" : u8"å·¡å›";
             const char* phaseName =
-                (e.GetAttackPhase() == AttackPhase::Engage) ? u8"Ú“G(Œ‚‚Â)" : u8"—£’E";
+                (e.GetAttackPhase() == AttackPhase::Engage) ? u8"æ¥æ•µ(æ’ƒã¤)" : u8"é›¢è„±";
 
-            ImGui::Text(u8"ƒXƒe[ƒg : %s", stateName);
+            ImGui::Text(u8"ã‚¹ãƒ†ãƒ¼ãƒˆ : %s", stateName);
             if (e.state == EnemyState::Attack)
-                ImGui::Text(u8"ƒtƒF[ƒY : %s  (‚±‚ÌƒpƒX‚Å %d / %d ”­)",
+                ImGui::Text(u8"ãƒ•ã‚§ãƒ¼ã‚º : %s  (ã“ã®ãƒ‘ã‚¹ã§ %d / %d ç™º)",
                     phaseName, e.GetShotsFiredThisPass(), e.shotsPerPass);
-            ImGui::Text(u8"Œ»İˆÊ’u : (%.1f, %.1f, %.1f)",
+            ImGui::Text(u8"ç¾åœ¨ä½ç½® : (%.1f, %.1f, %.1f)",
                 e.position.x, e.position.y, e.position.z);
-            ImGui::Checkbox(u8"Œ‚”jÏ‚İ", &e.isDestroyed);
+            ImGui::Checkbox(u8"æ’ƒç ´æ¸ˆã¿", &e.isDestroyed);
 
-            ImGui::SeparatorText(u8"„‰ñ");
-            ImGui::DragFloat3(u8"„‰ñ’†S (patrolCenter)", &e.patrolCenter.x, 0.5f);
-            ImGui::DragFloat(u8"…•½„‰ñ”¼Œa (XZ)", &e.patrolRadiusXZ, 0.5f, 0.0f, 300.0f);
-            ImGui::DragFloat(u8"‚’¼„‰ñ”¼Œa (Y)", &e.patrolRadiusY, 0.5f, 0.0f, 300.0f);
-            ImGui::DragFloat(u8"„‰ñ‘¬“x (speed)", &e.speed, 0.5f, 0.0f, 100.0f);
+            ImGui::SeparatorText(u8"å·¡å›");
+            ImGui::DragFloat3(u8"å·¡å›ä¸­å¿ƒ (patrolCenter)", &e.patrolCenter.x, 0.5f);
+            ImGui::DragFloat(u8"æ°´å¹³å·¡å›åŠå¾„ (XZ)", &e.patrolRadiusXZ, 0.5f, 0.0f, 300.0f);
+            ImGui::DragFloat(u8"å‚ç›´å·¡å›åŠå¾„ (Y)", &e.patrolRadiusY, 0.5f, 0.0f, 300.0f);
+            ImGui::DragFloat(u8"å·¡å›é€Ÿåº¦ (speed)", &e.speed, 0.5f, 0.0f, 100.0f);
 
-            ImGui::SeparatorText(u8"õ“G");
-            ImGui::DragFloat(u8"õ“G‹——£", &e.sightRadius, 0.5f, 0.0f, 300.0f);
-            ImGui::DragFloat(u8"Œ©¸‚¤‹——£", &e.loseSightRadius, 0.5f, 0.0f, 300.0f);
-            ImGui::DragFloat(u8"’Ç‚¢‘±‚¯‚éŠÔ", &e.memoryDuration, 0.1f, 0.0f, 20.0f);
-            ImGui::SetItemTooltip(u8"Œ©¸‚Á‚Ä‚©‚çÅŒã‚Ì–ÚŒ‚ˆÊ’u‚ÖH‚ç‚¢‚Â‚­•b”");
+            ImGui::SeparatorText(u8"ç´¢æ•µ");
+            ImGui::DragFloat(u8"ç´¢æ•µè·é›¢", &e.sightRadius, 0.5f, 0.0f, 300.0f);
+            ImGui::DragFloat(u8"è¦‹å¤±ã†è·é›¢", &e.loseSightRadius, 0.5f, 0.0f, 300.0f);
+            ImGui::DragFloat(u8"è¿½ã„ç¶šã‘ã‚‹æ™‚é–“", &e.memoryDuration, 0.1f, 0.0f, 20.0f);
+            ImGui::SetItemTooltip(u8"è¦‹å¤±ã£ã¦ã‹ã‚‰æœ€å¾Œã®ç›®æ’ƒä½ç½®ã¸é£Ÿã‚‰ã„ã¤ãç§’æ•°");
 
-            ImGui::SeparatorText(u8"’Ç”ö");
-            ImGui::DragFloat(u8"’Ç”ö‘¬“x", &e.combatSpeed, 0.5f, 0.0f, 100.0f);
-            ImGui::SetItemTooltip(u8"©‹@‚Ìƒu[ƒXƒg(%.1f)‚æ‚è’x‚­‚·‚é‚±‚ÆB‘¬‚¢‚ÆU‚èØ‚ê‚È‚­‚È‚é",
+            ImGui::SeparatorText(u8"è¿½å°¾");
+            ImGui::DragFloat(u8"è¿½å°¾é€Ÿåº¦", &e.combatSpeed, 0.5f, 0.0f, 100.0f);
+            ImGui::SetItemTooltip(u8"è‡ªæ©Ÿã®ãƒ–ãƒ¼ã‚¹ãƒˆ(%.1f)ã‚ˆã‚Šé…ãã™ã‚‹ã“ã¨ã€‚é€Ÿã„ã¨æŒ¯ã‚Šåˆ‡ã‚Œãªããªã‚‹",
                 plane.baseSpeed * plane.boostMultiplier);
-            ImGui::DragFloat(u8"’Ç”öù‰ñƒŒ[ƒg", &e.combatTurnRate, 0.05f, 0.0f, 5.0f);
-            ImGui::SetItemTooltip(u8"©‹@‚Ìù‰ñ(%.2f)‚æ‚è’x‚­‚·‚é‚±‚ÆB‘¬‚¢‚Æ“à‘¤‚É“ü‚ê‚È‚­‚È‚é",
+            ImGui::DragFloat(u8"è¿½å°¾æ—‹å›ãƒ¬ãƒ¼ãƒˆ", &e.combatTurnRate, 0.05f, 0.0f, 5.0f);
+            ImGui::SetItemTooltip(u8"è‡ªæ©Ÿã®æ—‹å›(%.2f)ã‚ˆã‚Šé…ãã™ã‚‹ã“ã¨ã€‚é€Ÿã„ã¨å†…å´ã«å…¥ã‚Œãªããªã‚‹",
                 plane.maxTurnRate);
 
-            ImGui::SeparatorText(u8"UŒ‚ƒpƒX");
-            ImGui::DragInt(u8"1ƒpƒX‚Ì’e”", &e.shotsPerPass, 0.1f, 1, 20);
-            ImGui::SetItemTooltip(u8"‚±‚ê‚¾‚¯Œ‚‚Á‚½‚ç•K‚¸—£’E‚·‚é");
-            ImGui::DragFloat(u8"˜AËŠÔŠu", &e.fireInterval, 0.01f, 0.05f, 3.0f);
-            ImGui::DragFloat(u8"Ú“G‚ÌŠÔØ‚ê", &e.engageTimeout, 0.1f, 0.5f, 30.0f);
-            ImGui::SetItemTooltip(u8"Œ‚‚Ä‚È‚¢‚Ü‚Ü’£‚è•t‚­‚Ì‚ğ–h‚®•ÛŒ¯");
-            ImGui::DragFloat(u8"—£’E‚É“ü‚é‹——£", &e.breakawayRange, 0.5f, 0.0f, 100.0f);
-            ImGui::DragFloat(u8"—£’E‚ÌÅ’ZŠÔ", &e.breakawayDuration, 0.1f, 0.0f, 10.0f);
-            ImGui::DragFloat(u8"—£’E‚Ì‘¬“x”{—¦", &e.breakawaySpeedMul, 0.05f, 1.0f, 3.0f);
-            ImGui::DragFloat(u8"Ä“Ë“ü‚·‚é‹——£", &e.repositionDist, 0.5f, 0.0f, 200.0f);
-            ImGui::DragFloat(u8"Ä“Ë“ü‚ÌŠÔØ‚ê", &e.repositionTimeout, 0.1f, 0.0f, 30.0f);
+            ImGui::SeparatorText(u8"æ”»æ’ƒãƒ‘ã‚¹");
+            ImGui::DragInt(u8"1ãƒ‘ã‚¹ã®å¼¾æ•°", &e.shotsPerPass, 0.1f, 1, 20);
+            ImGui::SetItemTooltip(u8"ã“ã‚Œã ã‘æ’ƒã£ãŸã‚‰å¿…ãšé›¢è„±ã™ã‚‹");
+            ImGui::DragFloat(u8"é€£å°„é–“éš”", &e.fireInterval, 0.01f, 0.05f, 3.0f);
+            ImGui::DragFloat(u8"æ¥æ•µã®æ™‚é–“åˆ‡ã‚Œ", &e.engageTimeout, 0.1f, 0.5f, 30.0f);
+            ImGui::SetItemTooltip(u8"æ’ƒã¦ãªã„ã¾ã¾å¼µã‚Šä»˜ãã®ã‚’é˜²ãä¿é™º");
+            ImGui::DragFloat(u8"é›¢è„±ã«å…¥ã‚‹è·é›¢", &e.breakawayRange, 0.5f, 0.0f, 100.0f);
+            ImGui::DragFloat(u8"é›¢è„±ã®æœ€çŸ­æ™‚é–“", &e.breakawayDuration, 0.1f, 0.0f, 10.0f);
+            ImGui::DragFloat(u8"é›¢è„±æ™‚ã®é€Ÿåº¦å€ç‡", &e.breakawaySpeedMul, 0.05f, 1.0f, 3.0f);
+            ImGui::DragFloat(u8"å†çªå…¥ã™ã‚‹è·é›¢", &e.repositionDist, 0.5f, 0.0f, 200.0f);
+            ImGui::DragFloat(u8"å†çªå…¥ã®æ™‚é–“åˆ‡ã‚Œ", &e.repositionTimeout, 0.1f, 0.0f, 30.0f);
 
-            ImGui::SeparatorText(u8"ËŒ‚");
-            ImGui::DragFloat(u8"Ë’ö", &e.fireRange, 0.5f, 0.0f, 300.0f);
+            ImGui::SeparatorText(u8"å°„æ’ƒ");
+            ImGui::DragFloat(u8"å°„ç¨‹", &e.fireRange, 0.5f, 0.0f, 300.0f);
             float fireAngleDeg = XMConvertToDegrees(e.fireHalfAngle);
-            if (ImGui::DragFloat(u8"”­Ë‚·‚éŠp“x(“x)", &fireAngleDeg, 0.5f, 0.5f, 90.0f))
+            if (ImGui::DragFloat(u8"ç™ºå°„ã™ã‚‹è§’åº¦(åº¦)", &fireAngleDeg, 0.5f, 0.5f, 90.0f))
                 e.fireHalfAngle = XMConvertToRadians(fireAngleDeg);
-            ImGui::SetItemTooltip(u8"‹@ñ‚ª‚±‚ÌŠp“x“à‚É‘_“_‚ğ‘¨‚¦‚½‚Æ‚«‚¾‚¯Œ‚‚Â");
-            ImGui::DragFloat(u8"•Î·ËŒ‚‚Ì‹­‚³", &e.leadFactor, 0.05f, 0.0f, 2.0f);
-            ImGui::SetItemTooltip(u8"0‚Å©‹@‚ÌŒ»İˆÊ’u‚ğ’¼ËB1‚Å’e‚Ì“’BŠÔ‚Ô‚ñæ“Ç‚İ‚·‚é");
-            ImGui::DragFloat(u8"’e‘¬", &e.bulletSpeed, 0.5f, 1.0f, 200.0f);
+            ImGui::SetItemTooltip(u8"æ©Ÿé¦–ãŒã“ã®è§’åº¦å†…ã«ç‹™ç‚¹ã‚’æ‰ãˆãŸã¨ãã ã‘æ’ƒã¤");
+            ImGui::DragFloat(u8"åå·®å°„æ’ƒã®å¼·ã•", &e.leadFactor, 0.05f, 0.0f, 2.0f);
+            ImGui::SetItemTooltip(u8"0ã§è‡ªæ©Ÿã®ç¾åœ¨ä½ç½®ã‚’ç›´å°„ã€‚1ã§å¼¾ã®åˆ°é”æ™‚é–“ã¶ã‚“å…ˆèª­ã¿ã™ã‚‹");
+            ImGui::DragFloat(u8"å¼¾é€Ÿ", &e.bulletSpeed, 0.5f, 1.0f, 200.0f);
 
-            ImGui::SeparatorText(u8"‚“x§ŒÀ");
-            ImGui::DragFloat(u8"Å’á‚“x", &e.minAltitude, 0.5f, -300.0f, 0.0f);
-            ImGui::DragFloat(u8"Å‚‚“x", &e.maxAltitude, 0.5f, 0.0f, 300.0f);
+            ImGui::SeparatorText(u8"é«˜åº¦åˆ¶é™");
+            ImGui::DragFloat(u8"æœ€ä½é«˜åº¦", &e.minAltitude, 0.5f, -300.0f, 0.0f);
+            ImGui::DragFloat(u8"æœ€é«˜é«˜åº¦", &e.maxAltitude, 0.5f, 0.0f, 300.0f);
         }
 
         ImGui::PopID();
@@ -310,23 +310,23 @@ void GameScene::DrawDebugUI()
 
 void GameScene::DrawSpeedBlurDebugUI()
 {
-    ImGui::Text(u8"Œ»İ‚Ì‹­‚³ : %.2f", plane.GetSpeedLineIntensity());
-    ImGui::TextUnformatted(u8"iShift‚Åƒu[ƒXƒg’†‚Ì‚İo‚Ü‚·j");
+    ImGui::Text(u8"ç¾åœ¨ã®å¼·ã• : %.2f", plane.GetSpeedLineIntensity());
+    ImGui::TextUnformatted(u8"ï¼ˆShiftã§ãƒ–ãƒ¼ã‚¹ãƒˆä¸­ã®ã¿å‡ºã¾ã™ï¼‰");
 
-    ImGui::SeparatorText(u8"—¬‚ê‚é”ÍˆÍ");
-    ImGui::DragFloat(u8"•ÛŒì”¼Œa", &speedBlurSettings.innerRadius, 0.005f, 0.0f, 1.0f);
-    ImGui::SetItemTooltip(u8"‚±‚±‚Ü‚Å‚ÍŠ®‘S‚É‘N–¾B©‹@‚ªŸø‚Ü‚È‚¢”ÍˆÍ");
-    ImGui::DragFloat(u8"‘SŠJ‚É‚È‚é”¼Œa", &speedBlurSettings.outerRadius, 0.005f, 0.0f, 2.0f);
-    ImGui::SetItemTooltip(u8"‚±‚±‚ÅÅ‘åB‚±‚ê‚æ‚èŠO‚ÍÅ‘å‚Ì‚Ü‚Ü");
+    ImGui::SeparatorText(u8"æµã‚Œã‚‹ç¯„å›²");
+    ImGui::DragFloat(u8"ä¿è­·åŠå¾„", &speedBlurSettings.innerRadius, 0.005f, 0.0f, 1.0f);
+    ImGui::SetItemTooltip(u8"ã“ã“ã¾ã§ã¯å®Œå…¨ã«é®®æ˜ã€‚è‡ªæ©ŸãŒæ»²ã¾ãªã„ç¯„å›²");
+    ImGui::DragFloat(u8"å…¨é–‹ã«ãªã‚‹åŠå¾„", &speedBlurSettings.outerRadius, 0.005f, 0.0f, 2.0f);
+    ImGui::SetItemTooltip(u8"ã“ã“ã§æœ€å¤§ã€‚ã“ã‚Œã‚ˆã‚Šå¤–ã¯æœ€å¤§ã®ã¾ã¾");
 
-    ImGui::SeparatorText(u8"Œ©‚½–Ú");
-    ImGui::DragFloat(u8"—¬‚ê‚Ì’·‚³", &speedBlurSettings.strength, 0.01f, 0.0f, 1.0f);
-    ImGui::SetItemTooltip(u8"ã‚°‚·‚¬‚é‚Æ‰æ–Ê’[‚ªˆø‚«L‚Î‚³‚ê‚½“h‚è‚É‚È‚é");
-    ImGui::DragFloat(u8"‹Ø‚Ì‹­‚³", &speedBlurSettings.streakiness, 0.01f, 0.0f, 1.0f);
-    ImGui::SetItemTooltip(u8"0‚Å‰à‚Ì‚æ‚¤‚É‚Ú‚¯A1‚Å–¾‚é‚¢‹Ø‚Æ‚µ‚Äc‚é");
-    ImGui::DragFloat(u8"‹­‚³", &speedBlurSettings.maxIntensity, 0.05f, 0.0f, 2.0f);
+    ImGui::SeparatorText(u8"è¦‹ãŸç›®");
+    ImGui::DragFloat(u8"æµã‚Œã®é•·ã•", &speedBlurSettings.strength, 0.01f, 0.0f, 1.0f);
+    ImGui::SetItemTooltip(u8"ä¸Šã’ã™ãã‚‹ã¨ç”»é¢ç«¯ãŒå¼•ãä¼¸ã°ã•ã‚ŒãŸå¡—ã‚Šã«ãªã‚‹");
+    ImGui::DragFloat(u8"ç­‹ã®å¼·ã•", &speedBlurSettings.streakiness, 0.01f, 0.0f, 1.0f);
+    ImGui::SetItemTooltip(u8"0ã§éœã®ã‚ˆã†ã«ã¼ã‘ã€1ã§æ˜ã‚‹ã„ç­‹ã¨ã—ã¦æ®‹ã‚‹");
+    ImGui::DragFloat(u8"å¼·ã•", &speedBlurSettings.maxIntensity, 0.05f, 0.0f, 2.0f);
 
-    if (ImGui::Button(u8"Šù’è’l‚É–ß‚·"))
+    if (ImGui::Button(u8"æ—¢å®šå€¤ã«æˆ»ã™"))
     {
         speedBlurSettings = Renderer::SpeedBlurSettings{};
     }
@@ -334,88 +334,88 @@ void GameScene::DrawSpeedBlurDebugUI()
 
 void GameScene::DrawWeaponDebugUI()
 {
-    ImGui::Text(u8"‘I‘ğ’† : %s",
-        (currentWeapon == WeaponType::Gun) ? u8"‹@e" : u8"ƒ~ƒTƒCƒ‹");
-    ImGui::Text(u8"”òãÄ’†‚Ì’e : %d", (int)weapon.GetBullets().size());
+    ImGui::Text(u8"é¸æŠä¸­ : %s",
+        (currentWeapon == WeaponType::Gun) ? u8"æ©ŸéŠƒ" : u8"ãƒŸã‚µã‚¤ãƒ«");
+    ImGui::Text(u8"é£›ç¿”ä¸­ã®å¼¾ : %d", (int)weapon.GetBullets().size());
 
-    ImGui::SeparatorText(u8"‹@e");
-    ImGui::DragFloat(u8"˜AËŠÔŠu(•b)", &weapon.fireInterval, 0.01f, 0.01f, 1.0f);
-    ImGui::DragFloat(u8"’e‘¬", &weapon.bulletSpeed, 1.0f, 1.0f, 300.0f);
-    ImGui::DragFloat(u8"’e‚Ìõ–½(•b)", &weapon.bulletLifeTime, 0.1f, 0.1f, 20.0f);
-    ImGui::DragInt(u8"ˆĞ—Í", &weapon.bulletDamage, 0.1f, 0, 20);
+    ImGui::SeparatorText(u8"æ©ŸéŠƒ");
+    ImGui::DragFloat(u8"é€£å°„é–“éš”(ç§’)", &weapon.fireInterval, 0.01f, 0.01f, 1.0f);
+    ImGui::DragFloat(u8"å¼¾é€Ÿ", &weapon.bulletSpeed, 1.0f, 1.0f, 300.0f);
+    ImGui::DragFloat(u8"å¼¾ã®å¯¿å‘½(ç§’)", &weapon.bulletLifeTime, 0.1f, 0.1f, 20.0f);
+    ImGui::DragInt(u8"å¨åŠ›", &weapon.bulletDamage, 0.1f, 0, 20);
 
-    ImGui::SeparatorText(u8"ƒz[ƒ~ƒ“ƒO(Æ€•â³)");
-    // ”¼Œa‚ğí‚é‚Æu‹ß‚¢‚Ì‚É‹È‚ª‚ç‚È‚¢v•s˜A‘±‚È‘ÌŠ´‚É‚È‚é‚Ì‚ÅA
-    // Œø‚«‚ğã‚ß‚½‚¢‚Æ‚«‚Í”¼Œa‚Å‚Í‚È‚­ù‰ñ—¦‚ğ‰º‚°‚é
-    ImGui::DragFloat(u8"’Ç”ö”¼Œa", &weapon.homingRadius, 0.5f, 0.0f, 60.0f);
+    ImGui::SeparatorText(u8"ãƒ›ãƒ¼ãƒŸãƒ³ã‚°(ç…§æº–è£œæ­£)");
+    // åŠå¾„ã‚’å‰Šã‚‹ã¨ã€Œè¿‘ã„ã®ã«æ›²ãŒã‚‰ãªã„ã€ä¸é€£ç¶šãªä½“æ„Ÿã«ãªã‚‹ã®ã§ã€
+    // åŠ¹ãã‚’å¼±ã‚ãŸã„ã¨ãã¯åŠå¾„ã§ã¯ãªãæ—‹å›ç‡ã‚’ä¸‹ã’ã‚‹
+    ImGui::DragFloat(u8"è¿½å°¾åŠå¾„", &weapon.homingRadius, 0.5f, 0.0f, 60.0f);
 
-    // “à•”‚Íƒ‰ƒWƒAƒ“‚¾‚ªAŠ´Šo‚Å‹l‚ß‚½‚¢‚Ì‚Å“x‚ÅŒ©‚¹‚é
+    // å†…éƒ¨ã¯ãƒ©ã‚¸ã‚¢ãƒ³ã ãŒã€æ„Ÿè¦šã§è©°ã‚ãŸã„ã®ã§åº¦ã§è¦‹ã›ã‚‹
     float turnDeg = XMConvertToDegrees(weapon.homingTurnRate);
-    if (ImGui::DragFloat(u8"ù‰ñ—¦(“x/•b)", &turnDeg, 1.0f, 0.0f, 360.0f))
+    if (ImGui::DragFloat(u8"æ—‹å›ç‡(åº¦/ç§’)", &turnDeg, 1.0f, 0.0f, 360.0f))
     {
         weapon.homingTurnRate = XMConvertToRadians(turnDeg);
     }
 
-    ImGui::SeparatorText(u8"ƒ~ƒTƒCƒ‹");
-    ImGui::Text(u8"”òãÄ’† : %d", (int)missiles.GetMissiles().size());
-    ImGui::Text(u8"ƒƒbƒN : %s (%.0f%%)  ‘ÎÛƒCƒ“ƒfƒbƒNƒX %d",
-        (missiles.GetLockState() == LockState::Locked)    ? u8"Š®—¹" :
-        (missiles.GetLockState() == LockState::Acquiring) ? u8"is’†" : u8"‚È‚µ",
+    ImGui::SeparatorText(u8"ãƒŸã‚µã‚¤ãƒ«");
+    ImGui::Text(u8"é£›ç¿”ä¸­ : %d", (int)missiles.GetMissiles().size());
+    ImGui::Text(u8"ãƒ­ãƒƒã‚¯ : %s (%.0f%%)  å¯¾è±¡ã‚¤ãƒ³ãƒ‡ãƒƒã‚¯ã‚¹ %d",
+        (missiles.GetLockState() == LockState::Locked)    ? u8"å®Œäº†" :
+        (missiles.GetLockState() == LockState::Acquiring) ? u8"é€²è¡Œä¸­" : u8"ãªã—",
         missiles.GetLockProgress() * 100.0f, missiles.GetLockTargetIndex());
 
-    ImGui::DragFloat(u8"ƒƒbƒN‹——£", &missiles.lockRange, 0.5f, 0.0f, 300.0f);
-    ImGui::SetItemTooltip(u8"“G‚ÌË’ö(45)‚æ‚è­‚µŠO‚É’u‚­‚Æ‹ì‚¯ˆø‚«‚É‚È‚é");
-    ImGui::DragFloat(u8"ƒƒbƒNˆÛ‹——£", &missiles.loseLockRange, 0.5f, 0.0f, 400.0f);
-    ImGui::SetItemTooltip(u8"æ“¾‚æ‚èL‚­‚µ‚È‚¢‚ÆA‘ÎÛ‚ªƒ`ƒJƒ`ƒJ“ü‚ê‘Ö‚í‚é");
+    ImGui::DragFloat(u8"ãƒ­ãƒƒã‚¯è·é›¢", &missiles.lockRange, 0.5f, 0.0f, 300.0f);
+    ImGui::SetItemTooltip(u8"æ•µã®å°„ç¨‹(45)ã‚ˆã‚Šå°‘ã—å¤–ã«ç½®ãã¨é§†ã‘å¼•ãã«ãªã‚‹");
+    ImGui::DragFloat(u8"ãƒ­ãƒƒã‚¯ç¶­æŒè·é›¢", &missiles.loseLockRange, 0.5f, 0.0f, 400.0f);
+    ImGui::SetItemTooltip(u8"å–å¾—ã‚ˆã‚Šåºƒãã—ãªã„ã¨ã€å¯¾è±¡ãŒãƒã‚«ãƒã‚«å…¥ã‚Œæ›¿ã‚ã‚‹");
 
     float lockDeg = XMConvertToDegrees(missiles.lockHalfAngle);
-    if (ImGui::DragFloat(u8"ƒƒbƒNŠp“x(“x)", &lockDeg, 0.5f, 1.0f, 90.0f))
+    if (ImGui::DragFloat(u8"ãƒ­ãƒƒã‚¯è§’åº¦(åº¦)", &lockDeg, 0.5f, 1.0f, 90.0f))
     {
         missiles.lockHalfAngle = XMConvertToRadians(lockDeg);
     }
-    ImGui::DragFloat(u8"ƒƒbƒNŠÔ(•b)", &missiles.lockTime, 0.05f, 0.1f, 5.0f);
-    ImGui::DragFloat(u8"”­ËŠÔŠu(•b)", &missiles.fireInterval, 0.05f, 0.1f, 5.0f);
-    ImGui::DragFloat(u8"ƒ~ƒTƒCƒ‹‘¬“x", &missiles.missileSpeed, 1.0f, 10.0f, 300.0f);
-    ImGui::DragInt(u8"ƒ~ƒTƒCƒ‹ˆĞ—Í", &missiles.missileDamage, 0.1f, 1, 50);
+    ImGui::DragFloat(u8"ãƒ­ãƒƒã‚¯æ™‚é–“(ç§’)", &missiles.lockTime, 0.05f, 0.1f, 5.0f);
+    ImGui::DragFloat(u8"ç™ºå°„é–“éš”(ç§’)", &missiles.fireInterval, 0.05f, 0.1f, 5.0f);
+    ImGui::DragFloat(u8"ãƒŸã‚µã‚¤ãƒ«é€Ÿåº¦", &missiles.missileSpeed, 1.0f, 10.0f, 300.0f);
+    ImGui::DragInt(u8"ãƒŸã‚µã‚¤ãƒ«å¨åŠ›", &missiles.missileDamage, 0.1f, 1, 50);
 
-    ImGui::DragFloat(u8"q–@’è”(N)", &missiles.navConstant, 0.1f, 1.0f, 10.0f);
-    ImGui::SetItemTooltip(u8"‹ü‚Ì‰ñ“]‚É‚Ç‚ê‚¾‚¯‹­‚­”½‰‚·‚é‚©BÀ‹@‚Å‚à3?5’ö“x");
-    ImGui::DragFloat(u8"‰¡GãŒÀ", &missiles.maxLateralAccel, 5.0f, 10.0f, 1000.0f);
-    ImGui::SetItemTooltip(u8"ƒ~ƒTƒCƒ‹‚Ìù‰ñ«”\B‰º‚°‚é‚Ù‚Ç‹È‚ª‚è‚«‚ê‚¸‘å‚«‚­‰ñ‚è‚Ş");
-    ImGui::DragFloat(u8"‹ßÚMŠÇ‚Ì”¼Œa", &missiles.proximityFuse, 0.1f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"èˆªæ³•å®šæ•°(N)", &missiles.navConstant, 0.1f, 1.0f, 10.0f);
+    ImGui::SetItemTooltip(u8"è¦–ç·šã®å›è»¢ã«ã©ã‚Œã ã‘å¼·ãåå¿œã™ã‚‹ã‹ã€‚å®Ÿæ©Ÿã§ã‚‚3?5ç¨‹åº¦");
+    ImGui::DragFloat(u8"æ¨ªGä¸Šé™", &missiles.maxLateralAccel, 5.0f, 10.0f, 1000.0f);
+    ImGui::SetItemTooltip(u8"ãƒŸã‚µã‚¤ãƒ«ã®æ—‹å›æ€§èƒ½ã€‚ä¸‹ã’ã‚‹ã»ã©æ›²ãŒã‚Šãã‚Œãšå¤§ããå›ã‚Šè¾¼ã‚€");
+    ImGui::DragFloat(u8"è¿‘æ¥ä¿¡ç®¡ã®åŠå¾„", &missiles.proximityFuse, 0.1f, 0.0f, 20.0f);
 
-    ImGui::Text(u8"c’e : %d / 2", missiles.GetRemaining());
-    ImGui::DragFloat(u8"Ä‘•“U(•b)", &missiles.reloadTime, 0.1f, 0.5f, 30.0f);
-    ImGui::SetItemTooltip(u8"‹ó‚ÌƒpƒCƒƒ“1–{‚ ‚½‚è‚ÌŠÔB1”­‚¸‚Â‡‚É–ß‚é");
+    ImGui::Text(u8"æ®‹å¼¾ : %d / 2", missiles.GetRemaining());
+    ImGui::DragFloat(u8"å†è£…å¡«(ç§’)", &missiles.reloadTime, 0.1f, 0.5f, 30.0f);
+    ImGui::SetItemTooltip(u8"ç©ºã®ãƒ‘ã‚¤ãƒ­ãƒ³1æœ¬ã‚ãŸã‚Šã®æ™‚é–“ã€‚1ç™ºãšã¤é †ã«æˆ»ã‚‹");
 
-    ImGui::SeparatorText(u8"ƒ~ƒTƒCƒ‹•`‰æ‚Ìf’f");
-    ImGui::Text(u8"ƒ‚ƒfƒ‹ : %s", missileModel.IsReady() ? u8"“Ç‚İ‚İÏ‚İ" : u8"–¢“Ç‚İ‚İ");
-    ImGui::Text(u8"ƒCƒ“ƒfƒbƒNƒX” : %u", missileModel.GetIndexCount());
-    ImGui::Text(u8"ƒeƒNƒXƒ`ƒƒ : %s", missileModel.HasTexture() ? u8"‚ ‚è" : u8"‚È‚µ");
-    ImGui::Text(u8"ƒXƒP[ƒ‹ : %.5f", missileLength / missileModelLength);
+    ImGui::SeparatorText(u8"ãƒŸã‚µã‚¤ãƒ«æç”»ã®è¨ºæ–­");
+    ImGui::Text(u8"ãƒ¢ãƒ‡ãƒ« : %s", missileModel.IsReady() ? u8"èª­ã¿è¾¼ã¿æ¸ˆã¿" : u8"æœªèª­ã¿è¾¼ã¿");
+    ImGui::Text(u8"ã‚¤ãƒ³ãƒ‡ãƒƒã‚¯ã‚¹æ•° : %u", missileModel.GetIndexCount());
+    ImGui::Text(u8"ãƒ†ã‚¯ã‚¹ãƒãƒ£ : %s", missileModel.HasTexture() ? u8"ã‚ã‚Š" : u8"ãªã—");
+    ImGui::Text(u8"ã‚¹ã‚±ãƒ¼ãƒ« : %.5f", missileLength / missileModelLength);
     if (missiles.GetMissiles().empty())
     {
-        ImGui::TextUnformatted(u8"”òãÄ’†‚Ìƒ~ƒTƒCƒ‹ : ‚È‚µ");
+        ImGui::TextUnformatted(u8"é£›ç¿”ä¸­ã®ãƒŸã‚µã‚¤ãƒ« : ãªã—");
     }
     else
     {
         const Missile& m = missiles.GetMissiles()[0];
         XMFLOAT3 pp = plane.GetPosition();
         float dx = m.position.x - pp.x, dy = m.position.y - pp.y, dz = m.position.z - pp.z;
-        ImGui::Text(u8"1”­–Ú‚ÌˆÊ’u : (%.1f, %.1f, %.1f)", m.position.x, m.position.y, m.position.z);
-        ImGui::Text(u8"©‹@‚©‚ç‚Ì‹——£ : %.1f", sqrtf(dx * dx + dy * dy + dz * dz));
-        ImGui::Text(u8"‘¬“x‚Ì‘å‚«‚³ : %.1f",
+        ImGui::Text(u8"1ç™ºç›®ã®ä½ç½® : (%.1f, %.1f, %.1f)", m.position.x, m.position.y, m.position.z);
+        ImGui::Text(u8"è‡ªæ©Ÿã‹ã‚‰ã®è·é›¢ : %.1f", sqrtf(dx * dx + dy * dy + dz * dz));
+        ImGui::Text(u8"é€Ÿåº¦ã®å¤§ãã• : %.1f",
             sqrtf(m.velocity.x * m.velocity.x + m.velocity.y * m.velocity.y + m.velocity.z * m.velocity.z));
     }
 
-    ImGui::SeparatorText(u8"ƒ~ƒTƒCƒ‹‚ÌŒ©‚½–Ú");
-    ImGui::DragFloat(u8"‘S’·", &missileLength, 0.05f, 0.1f, 20.0f);
-    ImGui::SetItemTooltip(u8"ƒ[ƒ‹ƒh’PˆÊB©‹@‚Í‘S’·‚¨‚æ‚»5?7");
-    ImGui::DragFloat(u8"‹@ñ‚ÌŒü‚«•â³(“x)", &missileModelYaw, 1.0f, 0.0f, 360.0f);
-    ImGui::SetItemTooltip(u8"‘OŒã‚ª‹t‚ÉŒ©‚¦‚½‚ç270‚É‚·‚é");
+    ImGui::SeparatorText(u8"ãƒŸã‚µã‚¤ãƒ«ã®è¦‹ãŸç›®");
+    ImGui::DragFloat(u8"å…¨é•·", &missileLength, 0.05f, 0.1f, 20.0f);
+    ImGui::SetItemTooltip(u8"ãƒ¯ãƒ¼ãƒ«ãƒ‰å˜ä½ã€‚è‡ªæ©Ÿã¯å…¨é•·ãŠã‚ˆã5?7");
+    ImGui::DragFloat(u8"æ©Ÿé¦–ã®å‘ãè£œæ­£(åº¦)", &missileModelYaw, 1.0f, 0.0f, 360.0f);
+    ImGui::SetItemTooltip(u8"å‰å¾ŒãŒé€†ã«è¦‹ãˆãŸã‚‰270ã«ã™ã‚‹");
 
-    // ’e‘¬‚Í‚±‚±‚Å•Ï‚¦‚Ä‚àAŠù‚É”ò‚ñ‚Å‚¢‚é’e‚É‚ÍŒø‚©‚È‚¢(Ÿ‚ÉŒ‚‚Â’e‚©‚ç”½‰f)
-    if (ImGui::Button(u8"Šù’è’l‚É–ß‚·"))
+    // å¼¾é€Ÿã¯ã“ã“ã§å¤‰ãˆã¦ã‚‚ã€æ—¢ã«é£›ã‚“ã§ã„ã‚‹å¼¾ã«ã¯åŠ¹ã‹ãªã„(æ¬¡ã«æ’ƒã¤å¼¾ã‹ã‚‰åæ˜ )
+    if (ImGui::Button(u8"æ—¢å®šå€¤ã«æˆ»ã™"))
     {
         weapon.fireInterval = 0.12f;
         weapon.bulletSpeed = 60.0f;
@@ -428,23 +428,23 @@ void GameScene::DrawWeaponDebugUI()
 
 void GameScene::DrawExhaustDebugUI()
 {
-    // ‚±‚±‚ª 0.00 ‚Ì‚Ü‚Ü‚È‚çA•`‰æˆÈ‘O‚ÉƒƒbƒVƒ…¶¬‚ª¸”s‚µ‚Ä‚¢‚é
-    ImGui::Text(u8"Œ»İ‚Ì’·‚³ : %.2f", exhaust.GetCurrentLength());
+    // ã“ã“ãŒ 0.00 ã®ã¾ã¾ãªã‚‰ã€æç”»ä»¥å‰ã«ãƒ¡ãƒƒã‚·ãƒ¥ç”ŸæˆãŒå¤±æ•—ã—ã¦ã„ã‚‹
+    ImGui::Text(u8"ç¾åœ¨ã®é•·ã• : %.2f", exhaust.GetCurrentLength());
 
-    ImGui::SeparatorText(u8"‘å‚«‚³");
-    ImGui::DragFloat(u8"”¼Œa", &exhaust.radius, 0.01f, 0.0f, 3.0f);
-    ImGui::DragFloat(u8"’Êí‚Ì’·‚³", &exhaust.idleLength, 0.1f, 0.0f, 20.0f);
-    ImGui::DragFloat(u8"ƒu[ƒXƒg‚Ì’·‚³", &exhaust.boostLength, 0.1f, 0.0f, 40.0f);
-    ImGui::DragFloat(u8"Lk‚ÌŠŠ‚ç‚©‚³", &exhaust.lengthSmooth, 0.1f, 0.1f, 30.0f);
+    ImGui::SeparatorText(u8"å¤§ãã•");
+    ImGui::DragFloat(u8"åŠå¾„", &exhaust.radius, 0.01f, 0.0f, 3.0f);
+    ImGui::DragFloat(u8"é€šå¸¸æ™‚ã®é•·ã•", &exhaust.idleLength, 0.1f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"ãƒ–ãƒ¼ã‚¹ãƒˆæ™‚ã®é•·ã•", &exhaust.boostLength, 0.1f, 0.0f, 40.0f);
+    ImGui::DragFloat(u8"ä¼¸ç¸®ã®æ»‘ã‚‰ã‹ã•", &exhaust.lengthSmooth, 0.1f, 0.1f, 30.0f);
 
-    ImGui::SeparatorText(u8"Œ©‚½–Ú");
-    ImGui::DragFloat(u8"–¾‚é‚³", &exhaust.intensity, 0.05f, 0.0f, 8.0f);
-    ImGui::DragFloat(u8"‚¿‚ç‚Â‚«‚Ì‹­‚³", &exhaust.flickerAmount, 0.01f, 0.0f, 1.0f);
-    ImGui::DragFloat(u8"‚¿‚ç‚Â‚«‚Ì‘¬‚³", &exhaust.flickerSpeed, 0.5f, 0.0f, 120.0f);
-    ImGui::ColorEdit3(u8"ƒmƒYƒ‹‘¤‚ÌF", &exhaust.colorNear.x);
-    ImGui::ColorEdit3(u8"æ’[‘¤‚ÌF", &exhaust.colorFar.x);
+    ImGui::SeparatorText(u8"è¦‹ãŸç›®");
+    ImGui::DragFloat(u8"æ˜ã‚‹ã•", &exhaust.intensity, 0.05f, 0.0f, 8.0f);
+    ImGui::DragFloat(u8"ã¡ã‚‰ã¤ãã®å¼·ã•", &exhaust.flickerAmount, 0.01f, 0.0f, 1.0f);
+    ImGui::DragFloat(u8"ã¡ã‚‰ã¤ãã®é€Ÿã•", &exhaust.flickerSpeed, 0.5f, 0.0f, 120.0f);
+    ImGui::ColorEdit3(u8"ãƒã‚ºãƒ«å´ã®è‰²", &exhaust.colorNear.x);
+    ImGui::ColorEdit3(u8"å…ˆç«¯å´ã®è‰²", &exhaust.colorFar.x);
 
-    if (ImGui::Button(u8"Šù’è’l‚É–ß‚·"))
+    if (ImGui::Button(u8"æ—¢å®šå€¤ã«æˆ»ã™"))
     {
         exhaust.radius = 0.45f;
         exhaust.idleLength = 1.5f;
@@ -460,75 +460,75 @@ void GameScene::DrawExhaustDebugUI()
 
 void GameScene::DrawCameraDebugUI()
 {
-    ImGui::SeparatorText(u8"‹——£");
-    ImGui::DragFloat(u8"•½í‚Ì‹——£", &camera.distance, 0.5f, 6.0f, 40.0f);
-    ImGui::DragFloat(u8"‚‚³", &camera.heightOffset, 0.1f, 0.0f, 20.0f);
-    ImGui::DragFloat(u8"©‹@‚Ì‰f‚éˆÊ’u(“x)", &camera.framingAngle, 0.25f, -20.0f, 20.0f);
-    ImGui::SetItemTooltip(u8"©‹@‚ğ‰æ–Ê’†‰›‚©‚ç‰½“x‰º‚É‰f‚·‚©B0‚Å’†‰›");
-    ImGui::DragFloat(u8"ƒu[ƒXƒg‚Ì’Ç‰Á‹——£", &camera.boostExtraDistance, 0.5f, 0.0f, 40.0f);
-    ImGui::DragFloat(u8"‹——£•Ï‰»‚ÌŠŠ‚ç‚©‚³", &camera.boostSmoothSpeed, 0.1f, 0.1f, 20.0f);
+    ImGui::SeparatorText(u8"è·é›¢");
+    ImGui::DragFloat(u8"å¹³å¸¸æ™‚ã®è·é›¢", &camera.distance, 0.5f, 6.0f, 40.0f);
+    ImGui::DragFloat(u8"é«˜ã•", &camera.heightOffset, 0.1f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"è‡ªæ©Ÿã®æ˜ ã‚‹ä½ç½®(åº¦)", &camera.framingAngle, 0.25f, -20.0f, 20.0f);
+    ImGui::SetItemTooltip(u8"è‡ªæ©Ÿã‚’ç”»é¢ä¸­å¤®ã‹ã‚‰ä½•åº¦ä¸‹ã«æ˜ ã™ã‹ã€‚0ã§ä¸­å¤®");
+    ImGui::DragFloat(u8"ãƒ–ãƒ¼ã‚¹ãƒˆæ™‚ã®è¿½åŠ è·é›¢", &camera.boostExtraDistance, 0.5f, 0.0f, 40.0f);
+    ImGui::DragFloat(u8"è·é›¢å¤‰åŒ–ã®æ»‘ã‚‰ã‹ã•", &camera.boostSmoothSpeed, 0.1f, 0.1f, 20.0f);
 
-    ImGui::SeparatorText(u8"’Ç]");
-    ImGui::DragFloat(u8"‘OŒã‚Ì’Ç]", &camera.positionSmoothSpeed, 0.05f, 0.1f, 10.0f);
-    ImGui::SetItemTooltip(u8"¬‚³‚¢‚Ù‚Ç’x‚ê‚éB‘¬“x‚É‰‚¶‚½‹——£‚Ìˆø‚«‚Í‚±‚±‚ÅŒˆ‚Ü‚é");
-    ImGui::DragFloat(u8"up‚Ì’Ç]", &camera.rotationSmoothSpeed, 0.05f, 0.1f, 10.0f);
+    ImGui::SeparatorText(u8"è¿½å¾“");
+    ImGui::DragFloat(u8"å‰å¾Œã®è¿½å¾“", &camera.positionSmoothSpeed, 0.05f, 0.1f, 10.0f);
+    ImGui::SetItemTooltip(u8"å°ã•ã„ã»ã©é…ã‚Œã‚‹ã€‚é€Ÿåº¦ã«å¿œã˜ãŸè·é›¢ã®å¼•ãã¯ã“ã“ã§æ±ºã¾ã‚‹");
+    ImGui::DragFloat(u8"upã®è¿½å¾“", &camera.rotationSmoothSpeed, 0.05f, 0.1f, 10.0f);
 
-    ImGui::SeparatorText(u8"‰æŠp(FOV)");
-    ImGui::DragFloat(u8"„q‚Ì‰æŠp(“x)", &camera.fovNormal, 0.5f, 20.0f, 100.0f);
-    ImGui::DragFloat(u8"ƒu[ƒXƒg‚Ì‰æŠp(“x)", &camera.fovBoost, 0.5f, 20.0f, 100.0f);
-    ImGui::DragFloat(u8"‰æŠp•Ï‰»‚ÌŠŠ‚ç‚©‚³", &camera.fovSmoothSpeed, 0.1f, 0.1f, 20.0f);
+    ImGui::SeparatorText(u8"ç”»è§’(FOV)");
+    ImGui::DragFloat(u8"å·¡èˆªæ™‚ã®ç”»è§’(åº¦)", &camera.fovNormal, 0.5f, 20.0f, 100.0f);
+    ImGui::DragFloat(u8"ãƒ–ãƒ¼ã‚¹ãƒˆæ™‚ã®ç”»è§’(åº¦)", &camera.fovBoost, 0.5f, 20.0f, 100.0f);
+    ImGui::DragFloat(u8"ç”»è§’å¤‰åŒ–ã®æ»‘ã‚‰ã‹ã•", &camera.fovSmoothSpeed, 0.1f, 0.1f, 20.0f);
 
-    ImGui::SeparatorText(u8"Œã•ûŠm”F(‰EƒNƒŠƒbƒN)");
-    ImGui::DragFloat(u8"‘O•û‚Ö‚Ì‹——£", &camera.lookBackDistance, 0.5f, 4.0f, 40.0f);
-    ImGui::DragFloat(u8"Œã•ûŠm”F‚Ì‚‚³", &camera.lookBackHeight, 0.1f, 0.0f, 20.0f);
-    ImGui::DragFloat(u8"Œã•û‚Ì’‹‹——£", &camera.lookBehindDistance, 0.5f, 0.0f, 100.0f);
-    ImGui::SetItemTooltip(u8"‘å‚«‚¢‚Ù‚Ç©‹@‚ª‰æ–Ê‚Ì‰ºŠñ‚è‚É‚È‚èA’†‰›‚É’Ç‚Áè‚ª—ˆ‚é");
+    ImGui::SeparatorText(u8"å¾Œæ–¹ç¢ºèª(å³ã‚¯ãƒªãƒƒã‚¯)");
+    ImGui::DragFloat(u8"å‰æ–¹ã¸ã®è·é›¢", &camera.lookBackDistance, 0.5f, 4.0f, 40.0f);
+    ImGui::DragFloat(u8"å¾Œæ–¹ç¢ºèªã®é«˜ã•", &camera.lookBackHeight, 0.1f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"å¾Œæ–¹ã®æ³¨è¦–è·é›¢", &camera.lookBehindDistance, 0.5f, 0.0f, 100.0f);
+    ImGui::SetItemTooltip(u8"å¤§ãã„ã»ã©è‡ªæ©ŸãŒç”»é¢ã®ä¸‹å¯„ã‚Šã«ãªã‚Šã€ä¸­å¤®ã«è¿½ã£æ‰‹ãŒæ¥ã‚‹");
 
-    ImGui::SeparatorText(u8"”í’e‚Ì—h‚ê");
-    ImGui::DragFloat(u8"”í’e", &shakeOnPlayerHit, 0.05f, 0.0f, 2.0f);
-    ImGui::DragFloat(u8"Œ‚’Ä", &shakeOnPlayerKilled, 0.05f, 0.0f, 2.0f);
-    ImGui::DragFloat(u8"’……", &shakeOnPlayerHitSea, 0.05f, 0.0f, 2.0f);
-    ImGui::DragFloat(u8"—h‚ê‚ÌãŒÀ", &camera.shakeMax, 0.05f, 0.0f, 4.0f);
-    ImGui::DragFloat(u8"û‚Ü‚é‘¬‚³", &camera.shakeDecay, 0.1f, 0.1f, 20.0f);
-    ImGui::DragFloat(u8"•½sˆÚ“®(m)", &camera.shakeTranslate, 0.01f, 0.0f, 2.0f);
-    ImGui::DragFloat(u8"‰ñ“](rad)", &camera.shakeRotate, 0.001f, 0.0f, 0.1f, "%.3f");
-    if (ImGui::Button(u8"”í’e‚Ì—h‚ê‚ğ‚·")) camera.AddShake(shakeOnPlayerHit);
+    ImGui::SeparatorText(u8"è¢«å¼¾æ™‚ã®æºã‚Œ");
+    ImGui::DragFloat(u8"è¢«å¼¾", &shakeOnPlayerHit, 0.05f, 0.0f, 2.0f);
+    ImGui::DragFloat(u8"æ’ƒå¢œ", &shakeOnPlayerKilled, 0.05f, 0.0f, 2.0f);
+    ImGui::DragFloat(u8"ç€æ°´", &shakeOnPlayerHitSea, 0.05f, 0.0f, 2.0f);
+    ImGui::DragFloat(u8"æºã‚Œã®ä¸Šé™", &camera.shakeMax, 0.05f, 0.0f, 4.0f);
+    ImGui::DragFloat(u8"åã¾ã‚‹é€Ÿã•", &camera.shakeDecay, 0.1f, 0.1f, 20.0f);
+    ImGui::DragFloat(u8"å¹³è¡Œç§»å‹•(m)", &camera.shakeTranslate, 0.01f, 0.0f, 2.0f);
+    ImGui::DragFloat(u8"å›è»¢(rad)", &camera.shakeRotate, 0.001f, 0.0f, 0.1f, "%.3f");
+    if (ImGui::Button(u8"è¢«å¼¾ã®æºã‚Œã‚’è©¦ã™")) camera.AddShake(shakeOnPlayerHit);
     ImGui::SameLine();
-    ImGui::Text(u8"Œ»İ‚Ì‹­‚³: %.2f", camera.shake);
+    ImGui::Text(u8"ç¾åœ¨ã®å¼·ã•: %.2f", camera.shake);
 
-    ImGui::SeparatorText(u8"‰¡•ûŒü‚Ìƒfƒbƒhƒ][ƒ“");
-    // Šp“x‚Í“x‚ÅŒ©‚¹‚éB“à•”‚Írad‚È‚Ì‚Å“üo—Í‚Å•ÏŠ·‚·‚é
+    ImGui::SeparatorText(u8"æ¨ªæ–¹å‘ã®ãƒ‡ãƒƒãƒ‰ã‚¾ãƒ¼ãƒ³");
+    // è§’åº¦ã¯åº¦ã§è¦‹ã›ã‚‹ã€‚å†…éƒ¨ã¯radãªã®ã§å…¥å‡ºåŠ›ã§å¤‰æ›ã™ã‚‹
     float deadzoneDeg = XMConvertToDegrees(camera.followDeadzoneAngle);
-    if (ImGui::DragFloat(u8"ƒfƒbƒhƒ][ƒ“(“x)", &deadzoneDeg, 0.5f, 0.0f, 80.0f))
+    if (ImGui::DragFloat(u8"ãƒ‡ãƒƒãƒ‰ã‚¾ãƒ¼ãƒ³(åº¦)", &deadzoneDeg, 0.5f, 0.0f, 80.0f))
         camera.followDeadzoneAngle = XMConvertToRadians(deadzoneDeg);
-    ImGui::SetItemTooltip(u8"‚±‚ÌŠp“x‚Ü‚ÅƒJƒƒ‰‚Í‰ñ‚è‚Ü‚È‚¢");
+    ImGui::SetItemTooltip(u8"ã“ã®è§’åº¦ã¾ã§ã‚«ãƒ¡ãƒ©ã¯å›ã‚Šè¾¼ã¾ãªã„");
 
     float maxAngleDeg = XMConvertToDegrees(camera.maxFollowAngle);
-    if (ImGui::DragFloat(u8"ãŒÀŠp“x(“x)", &maxAngleDeg, 0.5f, 5.0f, 170.0f))
+    if (ImGui::DragFloat(u8"ä¸Šé™è§’åº¦(åº¦)", &maxAngleDeg, 0.5f, 5.0f, 170.0f))
         camera.maxFollowAngle = XMConvertToRadians(maxAngleDeg);
-    ImGui::SetItemTooltip(u8"^Œã‚ë‚©‚ç‚±‚êˆÈã‚Í—£‚ê‚ç‚ê‚È‚¢B^ã‚Ö‚Ì‰ñ‚è‚İ‚ğ–h‚®");
+    ImGui::SetItemTooltip(u8"çœŸå¾Œã‚ã‹ã‚‰ã“ã‚Œä»¥ä¸Šã¯é›¢ã‚Œã‚‰ã‚Œãªã„ã€‚çœŸä¸Šã¸ã®å›ã‚Šè¾¼ã¿ã‚’é˜²ã");
 
-    ImGui::DragFloat(u8"‰ñ‚è‚İ‚Ì‘¬‚³", &camera.lateralFollowSpeed, 0.05f, 0.0f, 10.0f);
-    ImGui::SetItemTooltip(u8"¬‚³‚¢‚Ù‚Ç’u‚¢‚Ä‚¢‚©‚ê‚é");
-    ImGui::DragFloat(u8"”ÍˆÍ“à‚Ì’Ç]", &camera.idleFollowSpeed, 0.05f, 0.0f, 10.0f);
-    ImGui::SetItemTooltip(u8"0.0‚ÅŠ®‘S‚ÉÃ~‚·‚é");
+    ImGui::DragFloat(u8"å›ã‚Šè¾¼ã¿ã®é€Ÿã•", &camera.lateralFollowSpeed, 0.05f, 0.0f, 10.0f);
+    ImGui::SetItemTooltip(u8"å°ã•ã„ã»ã©ç½®ã„ã¦ã„ã‹ã‚Œã‚‹");
+    ImGui::DragFloat(u8"ç¯„å›²å†…ã®è¿½å¾“", &camera.idleFollowSpeed, 0.05f, 0.0f, 10.0f);
+    ImGui::SetItemTooltip(u8"0.0ã§å®Œå…¨ã«é™æ­¢ã™ã‚‹");
 
-    ImGui::SeparatorText(u8"‹——£ƒNƒ‰ƒ“ƒv");
-    ImGui::DragFloat(u8"Å¬”{—¦", &camera.minDistanceRatio, 0.01f, 0.1f, 1.0f);
-    ImGui::DragFloat(u8"Å‘å”{—¦", &camera.maxDistanceRatio, 0.01f, 1.0f, 4.0f);
+    ImGui::SeparatorText(u8"è·é›¢ã‚¯ãƒ©ãƒ³ãƒ—");
+    ImGui::DragFloat(u8"æœ€å°å€ç‡", &camera.minDistanceRatio, 0.01f, 0.1f, 1.0f);
+    ImGui::DragFloat(u8"æœ€å¤§å€ç‡", &camera.maxDistanceRatio, 0.01f, 1.0f, 4.0f);
 
-    ImGui::SeparatorText(u8"Œ»İ‚Ìó‘Ô");
-    ImGui::Text(u8"À‹——£         : %.1f", camera.debugCamDistance);
-    ImGui::Text(u8"Œ»İ‚Ì‰æŠp     : %.1f“x", camera.fovY);
-    ImGui::Text(u8"^Œã‚ë‚Æ‚ÌŠp“x : %.1f“x / %.1f“x",
+    ImGui::SeparatorText(u8"ç¾åœ¨ã®çŠ¶æ…‹");
+    ImGui::Text(u8"å®Ÿè·é›¢         : %.1f", camera.debugCamDistance);
+    ImGui::Text(u8"ç¾åœ¨ã®ç”»è§’     : %.1fåº¦", camera.fovY);
+    ImGui::Text(u8"çœŸå¾Œã‚ã¨ã®è§’åº¦ : %.1fåº¦ / %.1fåº¦",
                 XMConvertToDegrees(camera.debugFollowAngle),
                 XMConvertToDegrees(camera.followDeadzoneAngle));
     if (camera.debugFollowAngle > camera.followDeadzoneAngle)
-        ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.2f, 1.0f), u8"¨ ‰ñ‚è‚İ’†");
+        ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.2f, 1.0f), u8"â†’ å›ã‚Šè¾¼ã¿ä¸­");
     else
-        ImGui::TextColored(ImVec4(0.5f, 1.0f, 0.5f, 1.0f), u8"¨ ƒfƒbƒhƒ][ƒ““àiÃ~j");
+        ImGui::TextColored(ImVec4(0.5f, 1.0f, 0.5f, 1.0f), u8"â†’ ãƒ‡ãƒƒãƒ‰ã‚¾ãƒ¼ãƒ³å†…ï¼ˆé™æ­¢ï¼‰");
 
-    if (ImGui::Button(u8"Šù’è’l‚É–ß‚·"))
+    if (ImGui::Button(u8"æ—¢å®šå€¤ã«æˆ»ã™"))
     {
         camera.distance = 16.0f;
         camera.heightOffset = 5.0f;
@@ -561,132 +561,136 @@ void GameScene::DrawCameraDebugUI()
 
 void GameScene::DrawBackgroundDebugUI()
 {
-    // ƒ^ƒCƒ‹‚Ì‘å‚«‚³‚Æ—¬‚ê•û‚ÍÀÛ‚É”ò‚ñ‚ÅŒˆ‚ß‚é’l‚È‚Ì‚ÅƒXƒ‰ƒCƒ_[‚É‚µ‚Ä‚ ‚éB
-    // worldUV‚ğØ‚é‚Æ]—ˆ‚Ìu”Â1–‡‚Éˆø‚«L‚Î‚µv‚É–ß‚é‚Ì‚ÅAŒø‰Ê‚ğŒ©”ä‚×‚ç‚ê‚éB
+    // ã‚¿ã‚¤ãƒ«ã®å¤§ãã•ã¨æµã‚Œæ–¹ã¯å®Ÿéš›ã«é£›ã‚“ã§æ±ºã‚ã‚‹å€¤ãªã®ã§ã‚¹ãƒ©ã‚¤ãƒ€ãƒ¼ã«ã—ã¦ã‚ã‚‹ã€‚
+    // worldUVã‚’åˆ‡ã‚‹ã¨å¾“æ¥ã®ã€Œæ¿1æšã«å¼•ãä¼¸ã°ã—ã€ã«æˆ»ã‚‹ã®ã§ã€åŠ¹æœã‚’è¦‹æ¯”ã¹ã‚‰ã‚Œã‚‹ã€‚
     auto section = [](const char* label, Renderer::BackgroundSettings& s)
     {
         ImGui::PushID(label);
         ImGui::SeparatorText(label);
 
-        ImGui::Checkbox(u8"ƒ[ƒ‹ƒhUV", &s.worldUV);
-        ImGui::SetItemTooltip(u8"Ø‚é‚Æ]—ˆ‚Ì“\‚è•û(”Â1–‡‚Éˆø‚«L‚Î‚µ)‚É–ß‚é");
+        ImGui::Checkbox(u8"ãƒ¯ãƒ¼ãƒ«ãƒ‰UV", &s.worldUV);
+        ImGui::SetItemTooltip(u8"åˆ‡ã‚‹ã¨å¾“æ¥ã®è²¼ã‚Šæ–¹(æ¿1æšã«å¼•ãä¼¸ã°ã—)ã«æˆ»ã‚‹");
 
-        ImGui::DragFloat(u8"ƒ^ƒCƒ‹‚Ì‘å‚«‚³", &s.tileSize, 1.0f, 5.0f, 3000.0f);
-        ImGui::SetItemTooltip(u8"¬‚³‚¢‚Ù‚Ç–Í—l‚ª×‚©‚­‚È‚èA”ò‚ñ‚¾‚Æ‚«‚É‘¬‚­—¬‚ê‚ÄŒ©‚¦‚é");
+        ImGui::DragFloat(u8"ã‚¿ã‚¤ãƒ«ã®å¤§ãã•", &s.tileSize, 1.0f, 5.0f, 3000.0f);
+        ImGui::SetItemTooltip(u8"å°ã•ã„ã»ã©æ¨¡æ§˜ãŒç´°ã‹ããªã‚Šã€é£›ã‚“ã ã¨ãã«é€Ÿãæµã‚Œã¦è¦‹ãˆã‚‹");
 
-        ImGui::DragFloat(u8"•ö‚µ”{—¦", &s.detailScale, 0.01f, 0.05f, 3.0f);
-        ImGui::DragFloat(u8"•ö‚µ¬‚º‹ï‡", &s.detailBlend, 0.01f, 0.0f, 1.0f);
-        ImGui::SetItemTooltip(u8"“¯‚¶ŠG‚ğ•Ê”{—¦‚Åd‚Ë‚Äƒ^ƒCƒ‹‚ÌŒJ‚è•Ô‚µ‚ğ–Ú—§‚½‚È‚­‚·‚éB0‚Å–³Œø");
+        ImGui::DragFloat(u8"å´©ã—å€ç‡", &s.detailScale, 0.01f, 0.05f, 3.0f);
+        ImGui::DragFloat(u8"å´©ã—æ··ãœå…·åˆ", &s.detailBlend, 0.01f, 0.0f, 1.0f);
+        ImGui::SetItemTooltip(u8"åŒã˜çµµã‚’åˆ¥å€ç‡ã§é‡ã­ã¦ã‚¿ã‚¤ãƒ«ã®ç¹°ã‚Šè¿”ã—ã‚’ç›®ç«‹ãŸãªãã™ã‚‹ã€‚0ã§ç„¡åŠ¹");
 
-        ImGui::DragFloat(u8"ƒtƒŒƒlƒ‹‚Ì‰s‚³", &s.fresnelPower, 0.1f, 0.5f, 40.0f);
-        ImGui::SetItemTooltip(u8"‘å‚«‚¢‚Ù‚Ç’n•½ü‚Ì‚«‚í‚¾‚¯‚ªõ‚Ü‚é");
-        ImGui::DragFloat(u8"ƒtƒŒƒlƒ‹‚Ì‹­‚³", &s.fresnelStrength, 0.01f, 0.0f, 2.0f);
+        ImGui::DragFloat(u8"ãƒ•ãƒ¬ãƒãƒ«ã®é‹­ã•", &s.fresnelPower, 0.1f, 0.5f, 40.0f);
+        ImGui::SetItemTooltip(u8"å¤§ãã„ã»ã©åœ°å¹³ç·šã®ãã‚ã ã‘ãŒæŸ“ã¾ã‚‹");
+        ImGui::DragFloat(u8"ãƒ•ãƒ¬ãƒãƒ«ã®å¼·ã•", &s.fresnelStrength, 0.01f, 0.0f, 2.0f);
 
-        ImGui::ColorEdit3(u8"‘f‚ÌF", &s.baseColor.x);
-        ImGui::SetItemTooltip(u8"ƒeƒNƒXƒ`ƒƒ‚ª“§–¾‚ÈŠ‚Åg‚¤FBsea.png‚Ìã’[‚Ì“§–¾•”•ª‚ª‚±‚ÌF‚É‚È‚é");
-        ImGui::ColorEdit3(u8"’n•½ü‚ÌF", &s.horizonColor.x);
+        ImGui::ColorEdit3(u8"ç´ ã®è‰²", &s.baseColor.x);
+        ImGui::SetItemTooltip(u8"ãƒ†ã‚¯ã‚¹ãƒãƒ£ãŒé€æ˜ãªæ‰€ã§ä½¿ã†è‰²ã€‚sea.pngã®ä¸Šç«¯ã®é€æ˜éƒ¨åˆ†ãŒã“ã®è‰²ã«ãªã‚‹");
+        ImGui::ColorEdit3(u8"åœ°å¹³ç·šã®è‰²", &s.horizonColor.x);
 
         ImGui::PopID();
     };
 
-    section(u8"‹ó", renderer.skySettings);
-    section(u8"ŠC", renderer.seaSettings);
+    section(u8"ç©º", renderer.skySettings);
+    section(u8"æµ·", renderer.seaSettings);
 
-    ImGui::SeparatorText(u8"‹ó(ƒeƒNƒXƒ`ƒƒ‚È‚µ)");
-    ImGui::Checkbox(u8"‹ó‚ğƒVƒF[ƒ_[‚Å•`‚­", &renderer.skyProc.enabled);
-    ImGui::SetItemTooltip(u8"Ø‚é‚ÆƒeƒNƒXƒ`ƒƒ•`‰æ‚É–ß‚é");
+    ImGui::SeparatorText(u8"ç©º(ãƒ†ã‚¯ã‚¹ãƒãƒ£ãªã—)");
+    ImGui::Checkbox(u8"ç©ºã‚’ã‚·ã‚§ãƒ¼ãƒ€ãƒ¼ã§æã", &renderer.skyProc.enabled);
+    ImGui::SetItemTooltip(u8"åˆ‡ã‚‹ã¨ãƒ†ã‚¯ã‚¹ãƒãƒ£æç”»ã«æˆ»ã‚‹");
     if (renderer.skyProc.enabled)
     {
-        ImGui::DragFloat(u8"ƒOƒ‰ƒf[ƒVƒ‡ƒ“‚ÌƒJ[ƒu", &renderer.skyProc.gradientPower, 0.01f, 0.05f, 4.0f);
-        ImGui::SetItemTooltip(u8"¬‚³‚¢‚Ù‚Ç’n•½ü‚Ì’W‚¢F‚ªã‚Ü‚ÅL‚ª‚é");
-        ImGui::DragFloat(u8"‘¾—z‚Ì‘å‚«‚³", &renderer.skyProc.sunSize, 0.001f, 0.0f, 0.2f, "%.4f");
-        ImGui::DragFloat(u8"‘¾—z‚Ì–¾‚é‚³", &renderer.skyProc.sunIntensity, 0.01f, 0.0f, 4.0f);
-        ImGui::DragFloat3(u8"‘¾—z‚ÌŒü‚«(‹ó)", &renderer.skyProc.sunDirection.x, 0.01f, -1.0f, 1.0f);
-        ImGui::ColorEdit3(u8"“V’¸‚ÌF", &renderer.skyProc.zenithColor.x);
-        if (ImGui::Button(u8"‹ó‚ğ‰Šú’l‚É–ß‚·")) renderer.skyProc = Renderer::SkyProcSettings{};
+        ImGui::DragFloat(u8"ã‚°ãƒ©ãƒ‡ãƒ¼ã‚·ãƒ§ãƒ³ã®ã‚«ãƒ¼ãƒ–", &renderer.skyProc.gradientPower, 0.01f, 0.05f, 4.0f);
+        ImGui::SetItemTooltip(u8"å°ã•ã„ã»ã©åœ°å¹³ç·šã®æ·¡ã„è‰²ãŒä¸Šã¾ã§åºƒãŒã‚‹");
+        ImGui::DragFloat(u8"å¤ªé™½ã®å¤§ãã•", &renderer.skyProc.sunSize, 0.001f, 0.0f, 0.2f, "%.4f");
+        ImGui::DragFloat(u8"å¤ªé™½ã®æ˜ã‚‹ã•", &renderer.skyProc.sunIntensity, 0.01f, 0.0f, 4.0f);
+        ImGui::DragFloat3(u8"å¤ªé™½ã®å‘ã(ç©º)", &renderer.skyProc.sunDirection.x, 0.01f, -1.0f, 1.0f);
+        ImGui::ColorEdit3(u8"å¤©é ‚ã®è‰²", &renderer.skyProc.zenithColor.x);
+        if (ImGui::Button(u8"ç©ºã‚’åˆæœŸå€¤ã«æˆ»ã™")) renderer.skyProc = Renderer::SkyProcSettings{};
     }
 
-    ImGui::SeparatorText(u8"‰_(ƒ{ƒŠƒ…[ƒ€)");
-    ImGui::PushID("volumeCloud");   // ‘¼‚Ì—“‚Æ“¯‚¶ƒ‰ƒxƒ‹‚ª‚ ‚Á‚Ä‚à‚Ô‚Â‚©‚ç‚È‚¢‚æ‚¤ID‚ğ•ª‚¯‚é
+    ImGui::SeparatorText(u8"é›²(ãƒœãƒªãƒ¥ãƒ¼ãƒ )");
+    ImGui::PushID("volumeCloud");   // ä»–ã®æ¬„ã¨åŒã˜ãƒ©ãƒ™ãƒ«ãŒã‚ã£ã¦ã‚‚ã¶ã¤ã‹ã‚‰ãªã„ã‚ˆã†IDã‚’åˆ†ã‘ã‚‹
     {
         auto& vc = renderer.volumeCloud;
-        ImGui::Checkbox(u8"Œú‚İ‚Ì‚ ‚é‰_‚ğ•`‚­", &vc.enabled);
+        ImGui::Checkbox(u8"åšã¿ã®ã‚ã‚‹é›²ã‚’æã", &vc.enabled);
         if (vc.enabled)
         {
-            ImGui::DragFloatRange2(u8"‰_‚Ì‚‚³(‰º’[/ã’[)", &vc.bottom, &vc.top, 1.0f, -100.0f, 400.0f);
-            ImGui::SetItemTooltip(u8"©‹@‚Ì”òs”ÍˆÍ‚ÍŠC–Ê-100`ãŒÀ90Bd‚Ë‚é‚Æ‰_‚É“Ë‚Á‚ß‚é");
-            ImGui::DragFloat(u8"‰_‚Ì—Ê", &vc.coverage, 0.005f, 0.0f, 1.0f);
-            ImGui::DragFloat(u8"”Z‚³", &vc.extinction, 0.001f, 0.0f, 0.5f, "%.3f");
-            ImGui::DragFloat(u8"‰ò‚Ì×‚©‚³", &vc.shapeScale, 0.0001f, 0.0005f, 0.05f, "%.4f");
-            ImGui::SetItemTooltip(u8"1/‰_‚Ì‰ò‚Ì‘å‚«‚³B0.004‚È‚ç250ƒ[ƒ‹ƒh’·‚Å–Í—l‚ªˆê„‚·‚é");
-            ImGui::DragFloat(u8"‰‚Ì×‚©‚³", &vc.detailScale, 0.0005f, 0.001f, 0.2f, "%.4f");
-            ImGui::DragFloat(u8"‰‚Ìí‚ê", &vc.erosion, 0.01f, 0.0f, 1.0f);
-            ImGui::DragFloat(u8"’nˆæ·‚Ì‘å‚«‚³", &vc.weatherScale, 0.0001f, 0.0f, 0.01f, "%.4f");
-            ImGui::SetItemTooltip(u8"1/‰_‚Ì‘½‚¢’nˆæE­‚È‚¢’nˆæ‚Ì‘å‚«‚³");
-            ImGui::DragFloat(u8"’nˆæ·‚Ì‹­‚³", &vc.weatherAmount, 0.01f, 0.0f, 2.0f);
-            ImGui::DragFloat2(u8"•—(X,Z)", &vc.wind.x, 0.1f, -30.0f, 30.0f);
-            ImGui::DragFloat(u8"•`‰æ‹——£", &vc.maxDistance, 10.0f, 100.0f, 5000.0f);
-            ImGui::DragFloat(u8"‰“Œi‚Ì‰à‚Ş‹——£", &vc.fogDistance, 10.0f, 50.0f, 5000.0f);
-            ImGui::DragFloatRange2(u8"‹ß‚­‚ğ”–‚­‚·‚é”ÍˆÍ", &vc.nearFadeStart, &vc.nearFadeEnd, 0.5f, 0.0f, 200.0f);
-            ImGui::SetItemTooltip(u8"‰_‚Ì’†‚Å‹ŠE‚ª^‚Á”’‚É‚È‚è‚·‚¬‚é‚Æ‚«‚ÍL‚°‚é");
-            ImGui::DragFloat(u8"‘¾—z‘¤‚Ì‰‚ÌŒõ‚è", &vc.forwardScatter, 0.01f, 0.0f, 0.9f);
-            ImGui::DragFloat(u8"ŠÂ‹«Œõ", &vc.ambientStrength, 0.01f, 0.0f, 2.0f);
-            ImGui::ColorEdit3(u8"“ú·‚µ‚ÌF", &vc.sunColor.x);
-            ImGui::SliderInt(u8"‹ü‚ÌƒTƒ“ƒvƒ‹”", &vc.primarySteps, 8, 128);
-            ImGui::SetItemTooltip(u8"‘½‚¢‚Ù‚ÇŠŠ‚ç‚©‚¾‚ªd‚¢B•‰‰×‚Í«”\ƒ^ƒu‚ÌGPUŠÔ(ƒtƒŒ[ƒ€‘S‘Ì)‚Å”ä‚×‚é");
-            ImGui::SliderInt(u8"‰e‚ÌƒTƒ“ƒvƒ‹”", &vc.lightSteps, 1, 10);
-            ImGui::SliderInt(u8"‰_‚Ì‚È‚¢Š‚Ì•à•", &vc.emptySkipStride, 1, 8);
-            ImGui::SetItemTooltip(u8"‰_‚Ì‚È‚¢Š‚ğ’Êí‚Ì‰½”{‚Ì•à•‚Åi‚Ş‚©B1‚Å–³Œø(•‰‰×‚Ì”äŠr—p)");
+            ImGui::DragFloatRange2(u8"é›²ã®é«˜ã•(ä¸‹ç«¯/ä¸Šç«¯)", &vc.bottom, &vc.top, 1.0f, -100.0f, 400.0f);
+            ImGui::SetItemTooltip(u8"è‡ªæ©Ÿã®é£›è¡Œç¯„å›²ã¯æµ·é¢-100ï½ä¸Šé™90ã€‚é‡ã­ã‚‹ã¨é›²ã«çªã£è¾¼ã‚ã‚‹");
+            ImGui::DragFloat(u8"é›²ã®é‡", &vc.coverage, 0.005f, 0.0f, 1.0f);
+            ImGui::DragFloat(u8"æ¿ƒã•", &vc.extinction, 0.001f, 0.0f, 0.5f, "%.3f");
+            ImGui::DragFloat(u8"å¡Šã®ç´°ã‹ã•", &vc.shapeScale, 0.0001f, 0.0005f, 0.05f, "%.4f");
+            ImGui::SetItemTooltip(u8"1/é›²ã®å¡Šã®å¤§ãã•ã€‚0.004ãªã‚‰250ãƒ¯ãƒ¼ãƒ«ãƒ‰é•·ã§æ¨¡æ§˜ãŒä¸€å·¡ã™ã‚‹");
+            ImGui::DragFloat(u8"ç¸ã®ç´°ã‹ã•", &vc.detailScale, 0.0005f, 0.001f, 0.2f, "%.4f");
+            ImGui::DragFloat(u8"ç¸ã®å‰Šã‚Œ", &vc.erosion, 0.01f, 0.0f, 1.0f);
+            ImGui::DragFloat(u8"åœ°åŸŸå·®ã®å¤§ãã•", &vc.weatherScale, 0.0001f, 0.0f, 0.01f, "%.4f");
+            ImGui::SetItemTooltip(u8"1/é›²ã®å¤šã„åœ°åŸŸãƒ»å°‘ãªã„åœ°åŸŸã®å¤§ãã•");
+            ImGui::DragFloat(u8"åœ°åŸŸå·®ã®å¼·ã•", &vc.weatherAmount, 0.01f, 0.0f, 2.0f);
+            ImGui::DragFloat2(u8"é¢¨(X,Z)", &vc.wind.x, 0.1f, -30.0f, 30.0f);
+            ImGui::DragFloat(u8"æç”»è·é›¢", &vc.maxDistance, 10.0f, 100.0f, 5000.0f);
+            ImGui::DragFloat(u8"é æ™¯ã®éœã‚€è·é›¢", &vc.fogDistance, 10.0f, 50.0f, 5000.0f);
+            ImGui::DragFloatRange2(u8"è¿‘ãã‚’è–„ãã™ã‚‹ç¯„å›²", &vc.nearFadeStart, &vc.nearFadeEnd, 0.5f, 0.0f, 200.0f);
+            ImGui::SetItemTooltip(u8"é›²ã®ä¸­ã§è¦–ç•ŒãŒçœŸã£ç™½ã«ãªã‚Šã™ãã‚‹ã¨ãã¯åºƒã’ã‚‹");
+            ImGui::DragFloat(u8"å¤ªé™½å´ã®ç¸ã®å…‰ã‚Š", &vc.forwardScatter, 0.01f, 0.0f, 0.9f);
+            ImGui::DragFloat(u8"ç’°å¢ƒå…‰", &vc.ambientStrength, 0.01f, 0.0f, 2.0f);
+            ImGui::ColorEdit3(u8"æ—¥å·®ã—ã®è‰²", &vc.sunColor.x);
+            ImGui::SliderInt(u8"è¦–ç·šã®ã‚µãƒ³ãƒ—ãƒ«æ•°", &vc.primarySteps, 8, 128);
+            ImGui::SetItemTooltip(u8"å¤šã„ã»ã©æ»‘ã‚‰ã‹ã ãŒé‡ã„ã€‚è² è·ã¯æ€§èƒ½ã‚¿ãƒ–ã®GPUæ™‚é–“(ãƒ•ãƒ¬ãƒ¼ãƒ å…¨ä½“)ã§æ¯”ã¹ã‚‹");
+            ImGui::SliderInt(u8"å½±ã®ã‚µãƒ³ãƒ—ãƒ«æ•°", &vc.lightSteps, 1, 10);
+            ImGui::SliderInt(u8"é›²ã®ãªã„æ‰€ã®æ­©å¹…", &vc.emptySkipStride, 1, 8);
+            ImGui::SetItemTooltip(u8"é›²ã®ãªã„æ‰€ã‚’é€šå¸¸ã®ä½•å€ã®æ­©å¹…ã§é€²ã‚€ã‹ã€‚1ã§ç„¡åŠ¹(è² è·ã®æ¯”è¼ƒç”¨)");
+            ImGui::Checkbox(u8"é›²ã®ä¸­ã§ã¯è§£åƒåº¦ã‚’ä¸‹ã’ã‚‹", &vc.dynamicResolution);
+            ImGui::SetItemTooltip(u8"é›²ã®ä¸­ã«ã„ã‚‹é–“ã ã‘1/4è§£åƒåº¦ã§æãã€‚åˆ‡ã‚‹ã¨å¸¸ã«1/2(è² è·ã®æ¯”è¼ƒç”¨)");
+            ImGui::SameLine();
+            ImGui::TextDisabled(renderer.IsCloudLowResolution() ? u8"(ä»Š: 1/4)" : u8"(ä»Š: 1/2)");
 
-            ImGui::SeparatorText(u8"©‹@‚ªŒ@‚éŒŠ");
-            ImGui::DragFloat(u8"qÕ‚ÌŒŠ‚Ì”¼Œa", &vc.trailRadius, 0.5f, 0.0f, 60.0f);
-            ImGui::DragFloat(u8"‹ü‚ÌŒŠ‚Ì”¼Œa", &vc.sightRadius, 0.5f, 0.0f, 40.0f);
-            ImGui::SetItemTooltip(u8"ƒJƒƒ‰‚©‚ç©‹@‚Ü‚Å‚ğŒ@‚éBù‰ñ’†‚ÉƒJƒƒ‰‚ªqÕ‚©‚çŠO‚ê‚Ä‚à‹@‘Ì‚ª‰B‚ê‚È‚¢");
-            ImGui::DragFloat(u8"‰_‚ª–ß‚é‚Ü‚Å‚ÌŠÔ(•b)", &vc.recoverTime, 0.1f, 0.5f, 60.0f, "%.1f");
-            ImGui::DragFloat(u8"‹L˜^‚ÌŠÔŠu", &vc.trailSpacing, 0.1f, 1.0f, 20.0f);
-            ImGui::SetItemTooltip(u8"“_‚ÍÅ‘å63ŒÂBŠÔŠu~63‚æ‚è’·‚¢qÕ‚ÍAŠÔ‚ª—ˆ‚é‘O‚ÉŒÃ‚¢•û‚©‚çÁ‚¦‚é");
-            ImGui::DragFloat(u8"ŒŠ‚Ì‰‚Ì—‚ê", &vc.carveEdgeNoise, 0.01f, 0.0f, 1.0f);
+            ImGui::SeparatorText(u8"è‡ªæ©ŸãŒæ˜ã‚‹ç©´");
+            ImGui::DragFloat(u8"èˆªè·¡ã®ç©´ã®åŠå¾„", &vc.trailRadius, 0.5f, 0.0f, 60.0f);
+            ImGui::DragFloat(u8"è¦–ç·šã®ç©´ã®åŠå¾„", &vc.sightRadius, 0.5f, 0.0f, 40.0f);
+            ImGui::SetItemTooltip(u8"ã‚«ãƒ¡ãƒ©ã‹ã‚‰è‡ªæ©Ÿã¾ã§ã‚’æ˜ã‚‹ã€‚æ—‹å›ä¸­ã«ã‚«ãƒ¡ãƒ©ãŒèˆªè·¡ã‹ã‚‰å¤–ã‚Œã¦ã‚‚æ©Ÿä½“ãŒéš ã‚Œãªã„");
+            ImGui::DragFloat(u8"é›²ãŒæˆ»ã‚‹ã¾ã§ã®æ™‚é–“(ç§’)", &vc.recoverTime, 0.1f, 0.5f, 60.0f, "%.1f");
+            ImGui::DragFloat(u8"è¨˜éŒ²ã®é–“éš”", &vc.trailSpacing, 0.1f, 1.0f, 20.0f);
+            ImGui::SetItemTooltip(u8"ç‚¹ã¯æœ€å¤§63å€‹ã€‚é–“éš”Ã—63ã‚ˆã‚Šé•·ã„èˆªè·¡ã¯ã€æ™‚é–“ãŒæ¥ã‚‹å‰ã«å¤ã„æ–¹ã‹ã‚‰æ¶ˆãˆã‚‹");
+            ImGui::DragFloat(u8"ç©´ã®ç¸ã®ä¹±ã‚Œ", &vc.carveEdgeNoise, 0.01f, 0.0f, 1.0f);
 
-            if (ImGui::Button(u8"‰_‚ğ‰Šú’l‚É–ß‚·")) vc = Renderer::VolumeCloudSettings{};
+            if (ImGui::Button(u8"é›²ã‚’åˆæœŸå€¤ã«æˆ»ã™")) vc = Renderer::VolumeCloudSettings{};
         }
     }
     ImGui::PopID();
 
-    ImGui::SeparatorText(u8"ŠC‚Ì”g(ƒeƒNƒXƒ`ƒƒ‚È‚µ)");
-    ImGui::Checkbox(u8"”g‚ğƒVƒF[ƒ_[‚Å•`‚­", &renderer.seaWave.enabled);
-    ImGui::SetItemTooltip(u8"Ø‚é‚ÆƒeƒNƒXƒ`ƒƒ•`‰æ‚É–ß‚é");
+    ImGui::SeparatorText(u8"æµ·ã®æ³¢(ãƒ†ã‚¯ã‚¹ãƒãƒ£ãªã—)");
+    ImGui::Checkbox(u8"æ³¢ã‚’ã‚·ã‚§ãƒ¼ãƒ€ãƒ¼ã§æã", &renderer.seaWave.enabled);
+    ImGui::SetItemTooltip(u8"åˆ‡ã‚‹ã¨ãƒ†ã‚¯ã‚¹ãƒãƒ£æç”»ã«æˆ»ã‚‹");
     if (renderer.seaWave.enabled)
     {
-        ImGui::DragFloat(u8"”g‚Ì×‚©‚³", &renderer.seaWave.waveScale, 0.001f, 0.005f, 0.5f, "%.4f");
-        ImGui::SetItemTooltip(u8"1/”g’·B0.05‚È‚çŠî–{‚Ì”g’·‚ª20ƒ[ƒ‹ƒh’·");
-        ImGui::DragFloat(u8"”g‚Ì‚‚³", &renderer.seaWave.waveHeight, 0.02f, 0.0f, 10.0f);
-        ImGui::DragFloat(u8"”g‚Ì‘¬‚³", &renderer.seaWave.waveSpeed, 0.02f, 0.0f, 6.0f);
-        ImGui::SliderAngle(u8"•—Œü‚«", &renderer.seaWave.windAngle, -180.0f, 180.0f);
-        ImGui::SetItemTooltip(u8"”g‚Í‚±‚ÌŒü‚«‚Öi‚Ş");
-        ImGui::SliderAngle(u8"‚¤‚Ë‚è‚ÌŒğ·Šp", &renderer.seaWave.crossAngle, 0.0f, 80.0f);
-        ImGui::SetItemTooltip(u8"•—Œü‚«‚Ì¶‰E‚ÉU‚é2–{‚Ì”g—ñ‚ÌŠJ‚«B0‚Åˆê•ûŒü‚ÌÈA‘å‚«‚¢‚Ù‚Ç•HŒ`");
-        ImGui::DragFloat(u8"•ô‚Ìë‚è", &renderer.seaWave.sharpness, 0.02f, 0.3f, 6.0f);
-        ImGui::DragFloat(u8"’¼ü•ö‚µ", &renderer.seaWave.warpAmount, 0.05f, 0.0f, 8.0f);
-        ImGui::SetItemTooltip(u8"0‚¾‚Æ’è‹K‚Åˆø‚¢‚½È‚É‚È‚éB‘å‚«‚¢‚Ù‚Ç•s‹K‘¥");
-        ImGui::DragFloat(u8"”’”g‚Ì—Ê", &renderer.seaWave.foamIntensity, 0.01f, 0.0f, 1.0f);
-        ImGui::DragFloat(u8"‰“Œi‚Ì•½’R‰»", &renderer.seaWave.detailFade, 0.0001f, 0.0f, 0.02f, "%.4f");
-        ImGui::SetItemTooltip(u8"‘å‚«‚¢‚Ù‚Çè‘O‚Å”g‚ªÁ‚¦‚éB¬‚³‚·‚¬‚é‚Æ‰“Œi‚ª‚´‚ç‚Â‚­");
-        ImGui::DragFloat(u8"ƒMƒ‰‚Â‚«‚Ìi‚è", &renderer.seaWave.specularPower, 1.0f, 1.0f, 400.0f);
-        ImGui::DragFloat(u8"ƒMƒ‰‚Â‚«‚Ì‹­‚³", &renderer.seaWave.specularIntensity, 0.01f, 0.0f, 4.0f);
-        ImGui::DragFloat3(u8"‘¾—z‚ÌŒü‚«", &renderer.seaWave.sunDirection.x, 0.01f, -1.0f, 1.0f);
-        ImGui::ColorEdit3(u8"”g‚Ì’J‚ÌF", &renderer.seaWave.deepColor.x);
-        ImGui::ColorEdit3(u8"”g‚Ì•ô‚ÌF", &renderer.seaWave.shallowColor.x);
-        if (ImGui::Button(u8"”g‚ğ‰Šú’l‚É–ß‚·")) renderer.seaWave = Renderer::SeaWaveSettings{};
+        ImGui::DragFloat(u8"æ³¢ã®ç´°ã‹ã•", &renderer.seaWave.waveScale, 0.001f, 0.005f, 0.5f, "%.4f");
+        ImGui::SetItemTooltip(u8"1/æ³¢é•·ã€‚0.05ãªã‚‰åŸºæœ¬ã®æ³¢é•·ãŒ20ãƒ¯ãƒ¼ãƒ«ãƒ‰é•·");
+        ImGui::DragFloat(u8"æ³¢ã®é«˜ã•", &renderer.seaWave.waveHeight, 0.02f, 0.0f, 10.0f);
+        ImGui::DragFloat(u8"æ³¢ã®é€Ÿã•", &renderer.seaWave.waveSpeed, 0.02f, 0.0f, 6.0f);
+        ImGui::SliderAngle(u8"é¢¨å‘ã", &renderer.seaWave.windAngle, -180.0f, 180.0f);
+        ImGui::SetItemTooltip(u8"æ³¢ã¯ã“ã®å‘ãã¸é€²ã‚€");
+        ImGui::SliderAngle(u8"ã†ã­ã‚Šã®äº¤å·®è§’", &renderer.seaWave.crossAngle, 0.0f, 80.0f);
+        ImGui::SetItemTooltip(u8"é¢¨å‘ãã®å·¦å³ã«æŒ¯ã‚‹2æœ¬ã®æ³¢åˆ—ã®é–‹ãã€‚0ã§ä¸€æ–¹å‘ã®ç¸ã€å¤§ãã„ã»ã©è±å½¢");
+        ImGui::DragFloat(u8"å³°ã®å°–ã‚Š", &renderer.seaWave.sharpness, 0.02f, 0.3f, 6.0f);
+        ImGui::DragFloat(u8"ç›´ç·šå´©ã—", &renderer.seaWave.warpAmount, 0.05f, 0.0f, 8.0f);
+        ImGui::SetItemTooltip(u8"0ã ã¨å®šè¦ã§å¼•ã„ãŸç¸ã«ãªã‚‹ã€‚å¤§ãã„ã»ã©ä¸è¦å‰‡");
+        ImGui::DragFloat(u8"ç™½æ³¢ã®é‡", &renderer.seaWave.foamIntensity, 0.01f, 0.0f, 1.0f);
+        ImGui::DragFloat(u8"é æ™¯ã®å¹³å¦åŒ–", &renderer.seaWave.detailFade, 0.0001f, 0.0f, 0.02f, "%.4f");
+        ImGui::SetItemTooltip(u8"å¤§ãã„ã»ã©æ‰‹å‰ã§æ³¢ãŒæ¶ˆãˆã‚‹ã€‚å°ã•ã™ãã‚‹ã¨é æ™¯ãŒã–ã‚‰ã¤ã");
+        ImGui::DragFloat(u8"ã‚®ãƒ©ã¤ãã®çµã‚Š", &renderer.seaWave.specularPower, 1.0f, 1.0f, 400.0f);
+        ImGui::DragFloat(u8"ã‚®ãƒ©ã¤ãã®å¼·ã•", &renderer.seaWave.specularIntensity, 0.01f, 0.0f, 4.0f);
+        ImGui::DragFloat3(u8"å¤ªé™½ã®å‘ã", &renderer.seaWave.sunDirection.x, 0.01f, -1.0f, 1.0f);
+        ImGui::ColorEdit3(u8"æ³¢ã®è°·ã®è‰²", &renderer.seaWave.deepColor.x);
+        ImGui::ColorEdit3(u8"æ³¢ã®å³°ã®è‰²", &renderer.seaWave.shallowColor.x);
+        if (ImGui::Button(u8"æ³¢ã‚’åˆæœŸå€¤ã«æˆ»ã™")) renderer.seaWave = Renderer::SeaWaveSettings{};
     }
 
-    ImGui::SeparatorText(u8"‚»‚ë‚¦‚é");
-    if (ImGui::Button(u8"’n•½ü‚ÌF‚ğ‹ó‚É‡‚í‚¹‚é"))
+    ImGui::SeparatorText(u8"ãã‚ãˆã‚‹");
+    if (ImGui::Button(u8"åœ°å¹³ç·šã®è‰²ã‚’ç©ºã«åˆã‚ã›ã‚‹"))
     {
         renderer.seaSettings.horizonColor = renderer.skySettings.horizonColor;
     }
-    ImGui::SetItemTooltip(u8"‹ó‚ÆŠC‚Å“¯‚¶F‚É‚·‚é‚ÆŒp‚¬–Ú‚ªÁ‚¦‚Ä’n•½ü‚ª1–{‚É‚È‚é");
+    ImGui::SetItemTooltip(u8"ç©ºã¨æµ·ã§åŒã˜è‰²ã«ã™ã‚‹ã¨ç¶™ãç›®ãŒæ¶ˆãˆã¦åœ°å¹³ç·šãŒ1æœ¬ã«ãªã‚‹");
 
-    if (ImGui::Button(u8"‰Šú’l‚É–ß‚·"))
+    if (ImGui::Button(u8"åˆæœŸå€¤ã«æˆ»ã™"))
     {
         renderer.skySettings = Renderer::BackgroundSettings{ true, 800.0f, 0.27f, 0.35f, 8.0f, 0.50f, { 0.55f, 0.68f, 0.80f }, { 0.35f, 0.58f, 0.85f } };
         renderer.seaSettings = Renderer::BackgroundSettings{ true,  60.0f, 0.31f, 0.40f, 13.0f, 0.85f, { 0.55f, 0.68f, 0.80f }, { 0.10f, 0.28f, 0.45f } };
@@ -697,14 +701,14 @@ void GameScene::UpdateWaveSim(float dt)
 {
     waveAccum += dt;
 
-    // ƒtƒŒ[ƒ€‚ª‹l‚Ü‚Á‚½‚Æ‚«‚É‰½\‰ñ‚à‰ñ‚³‚È‚¢‚æ‚¤ãŒÀ‚ğİ‚¯‚é
+    // ãƒ•ãƒ¬ãƒ¼ãƒ ãŒè©°ã¾ã£ãŸã¨ãã«ä½•åå›ã‚‚å›ã•ãªã„ã‚ˆã†ä¸Šé™ã‚’è¨­ã‘ã‚‹
     int steps = 0;
     while (waveAccum >= waveStepDt && steps < 4)
     {
         waveAccum -= waveStepDt;
         ++steps;
 
-        // ’á‹ó‚ğ”ò‚Ô‚ÆqÕ‚ªc‚éBŠC–Ê‚É‹ß‚¢‚Ù‚Ç‹­‚¢
+        // ä½ç©ºã‚’é£›ã¶ã¨èˆªè·¡ãŒæ®‹ã‚‹ã€‚æµ·é¢ã«è¿‘ã„ã»ã©å¼·ã„
         XMFLOAT3 pp = plane.GetPosition();
         float altAboveSea = pp.y - seaLevel;
         if (altAboveSea < wakeHeight && !plane.IsDead())
@@ -713,7 +717,7 @@ void GameScene::UpdateWaveSim(float dt)
             waveSim.AddImpulse(pp.x, pp.z, wakeRadius, wakeStrength * k);
         }
 
-        // “®ìŠm”F—p‚Ì‰J—±BƒJƒƒ‰‚ÌüˆÍ‚É—‚Æ‚·
+        // å‹•ä½œç¢ºèªç”¨ã®é›¨ç²’ã€‚ã‚«ãƒ¡ãƒ©ã®å‘¨å›²ã«è½ã¨ã™
         if (waveRainTest)
         {
             waveRainAccum += waveRainPerSec * waveStepDt;
@@ -729,7 +733,7 @@ void GameScene::UpdateWaveSim(float dt)
         waveSim.Step();
     }
 
-    // i‚ß‚½‚Ô‚ñ‚¾‚¯GPU‚Ö‘—‚é
+    // é€²ã‚ãŸã¶ã‚“ã ã‘GPUã¸é€ã‚‹
     if (steps > 0)
     {
         renderer.UploadWaveHeights(waveSim.Current().data(), waveSim.GridSize(), waveSim.tileSize);
@@ -738,95 +742,95 @@ void GameScene::UpdateWaveSim(float dt)
 
 void GameScene::DrawWaveSimDebugUI()
 {
-    ImGui::Checkbox(u8"ŠC–Ê‚É‘«‚·", &renderer.seaWave.simEnabled);
-    ImGui::DragFloat(u8"‹­‚³", &renderer.seaWave.simStrength, 0.02f, 0.0f, 5.0f);
+    ImGui::Checkbox(u8"æµ·é¢ã«è¶³ã™", &renderer.seaWave.simEnabled);
+    ImGui::DragFloat(u8"å¼·ã•", &renderer.seaWave.simStrength, 0.02f, 0.0f, 5.0f);
 
-    ImGui::SeparatorText(u8"•û’ö®");
-    ImGui::DragFloat(u8"“`‚í‚é‘¬‚³ c", &waveSim.c, 0.005f, 0.01f, 0.5f, "%.3f");
-    ImGui::SetItemTooltip(u8"0.5‚ğ’´‚¦‚é‚Æ”­U‚·‚é(CFLğŒ)BãŒÀ‚Å~‚ß‚Ä‚ ‚é");
-    ImGui::DragFloat(u8"Œ¸Š", &waveSim.damping, 0.0005f, 0.90f, 1.0f, "%.4f");
-    ImGui::SetItemTooltip(u8"1.0‚É‚·‚é‚Æ”g‚ª‰i‹v‚ÉÁ‚¦‚¸AŒë·‚ª—­‚Ü‚Á‚Ä‚¢‚¸‚ê”­U‚·‚é");
-    ImGui::DragFloat(u8"ƒ^ƒCƒ‹‚Ì‘å‚«‚³", &waveSim.tileSize, 5.0f, 100.0f, 4000.0f);
-    ImGui::SetItemTooltip(u8"ƒOƒŠƒbƒh1–‡‚Ìƒ[ƒ‹ƒh’·B¬‚³‚¢‚Ù‚Ç”g–ä‚ª×‚©‚­A”½‘Î‘¤‚©‚ço‚Ä‚­‚é‚Ì‚à‘‚¢");
-    if (ImGui::Button(u8"”g‚ğ‘S•”Á‚·")) waveSim.Clear();
+    ImGui::SeparatorText(u8"æ–¹ç¨‹å¼");
+    ImGui::DragFloat(u8"ä¼ã‚ã‚‹é€Ÿã• c", &waveSim.c, 0.005f, 0.01f, 0.5f, "%.3f");
+    ImGui::SetItemTooltip(u8"0.5ã‚’è¶…ãˆã‚‹ã¨ç™ºæ•£ã™ã‚‹(CFLæ¡ä»¶)ã€‚ä¸Šé™ã§æ­¢ã‚ã¦ã‚ã‚‹");
+    ImGui::DragFloat(u8"æ¸›è¡°", &waveSim.damping, 0.0005f, 0.90f, 1.0f, "%.4f");
+    ImGui::SetItemTooltip(u8"1.0ã«ã™ã‚‹ã¨æ³¢ãŒæ°¸ä¹…ã«æ¶ˆãˆãšã€èª¤å·®ãŒæºœã¾ã£ã¦ã„ãšã‚Œç™ºæ•£ã™ã‚‹");
+    ImGui::DragFloat(u8"ã‚¿ã‚¤ãƒ«ã®å¤§ãã•", &waveSim.tileSize, 5.0f, 100.0f, 4000.0f);
+    ImGui::SetItemTooltip(u8"ã‚°ãƒªãƒƒãƒ‰1æšã®ãƒ¯ãƒ¼ãƒ«ãƒ‰é•·ã€‚å°ã•ã„ã»ã©æ³¢ç´‹ãŒç´°ã‹ãã€åå¯¾å´ã‹ã‚‰å‡ºã¦ãã‚‹ã®ã‚‚æ—©ã„");
+    if (ImGui::Button(u8"æ³¢ã‚’å…¨éƒ¨æ¶ˆã™")) waveSim.Clear();
 
-    ImGui::SeparatorText(u8"”­¶Œ¹");
-    ImGui::Checkbox(u8"ƒeƒXƒg—p‚Ì‰J—±", &waveRainTest);
-    ImGui::SetItemTooltip(u8"ƒJƒƒ‰ü•Ó‚Ìƒ‰ƒ“ƒ_ƒ€‚ÈˆÊ’u‚É”g–ä‚ğ—‚Æ‚·B“®ìŠm”F—p");
-    ImGui::DragFloat(u8"‰J—± /•b", &waveRainPerSec, 0.1f, 0.0f, 30.0f);
-    ImGui::DragFloat(u8"”g–ä‚Ì”¼Œa", &waveRippleRadius, 0.5f, 1.0f, 60.0f);
-    ImGui::SetItemTooltip(u8"ƒeƒXƒg—p‚Ì‰J—±‚Ì”g–äB©‹@‚Ì’Ä—‚Å‚Í‚±‚ê‚æ‚è‘å‚«‚­‘Å‚Â");
-    ImGui::DragFloat(u8"”g–ä‚Ì[‚³", &waveRippleStrength, 0.02f, -5.0f, 5.0f);
-    ImGui::DragFloat(u8"qÕ‚ªo‚é‚“x", &wakeHeight, 0.5f, 0.0f, 100.0f);
-    ImGui::DragFloat(u8"qÕ‚Ì‹­‚³", &wakeStrength, 0.005f, -1.0f, 1.0f, "%.3f");
-    ImGui::DragFloat(u8"qÕ‚Ì”¼Œa", &wakeRadius, 0.5f, 1.0f, 40.0f);
+    ImGui::SeparatorText(u8"ç™ºç”Ÿæº");
+    ImGui::Checkbox(u8"ãƒ†ã‚¹ãƒˆç”¨ã®é›¨ç²’", &waveRainTest);
+    ImGui::SetItemTooltip(u8"ã‚«ãƒ¡ãƒ©å‘¨è¾ºã®ãƒ©ãƒ³ãƒ€ãƒ ãªä½ç½®ã«æ³¢ç´‹ã‚’è½ã¨ã™ã€‚å‹•ä½œç¢ºèªç”¨");
+    ImGui::DragFloat(u8"é›¨ç²’ /ç§’", &waveRainPerSec, 0.1f, 0.0f, 30.0f);
+    ImGui::DragFloat(u8"æ³¢ç´‹ã®åŠå¾„", &waveRippleRadius, 0.5f, 1.0f, 60.0f);
+    ImGui::SetItemTooltip(u8"ãƒ†ã‚¹ãƒˆç”¨ã®é›¨ç²’ã®æ³¢ç´‹ã€‚è‡ªæ©Ÿã®å¢œè½ã§ã¯ã“ã‚Œã‚ˆã‚Šå¤§ããæ‰“ã¤");
+    ImGui::DragFloat(u8"æ³¢ç´‹ã®æ·±ã•", &waveRippleStrength, 0.02f, -5.0f, 5.0f);
+    ImGui::DragFloat(u8"èˆªè·¡ãŒå‡ºã‚‹é«˜åº¦", &wakeHeight, 0.5f, 0.0f, 100.0f);
+    ImGui::DragFloat(u8"èˆªè·¡ã®å¼·ã•", &wakeStrength, 0.005f, -1.0f, 1.0f, "%.3f");
+    ImGui::DragFloat(u8"èˆªè·¡ã®åŠå¾„", &wakeRadius, 0.5f, 1.0f, 40.0f);
 }
 
 void GameScene::DrawSplashDebugUI()
 {
-    ImGui::Text(u8"—±‚Ì”: %d / %d", (int)splashParticles.size(), (int)splashParticleLimit);
+    ImGui::Text(u8"ç²’ã®æ•°: %d / %d", (int)splashParticles.size(), (int)splashParticleLimit);
 
-    ImGui::DragFloat(u8"d—Í", &splashGravity, 0.5f, 0.0f, 100.0f);
+    ImGui::DragFloat(u8"é‡åŠ›", &splashGravity, 0.5f, 0.0f, 100.0f);
 
-    ImGui::SeparatorText(u8"…’Œ");
-    ImGui::DragInt(u8"”##column", &splashColumnCount, 0.1f, 0, 20);
-    ImGui::DragFloat(u8"‰‘¬##column", &splashColumnSpeed, 0.1f, 0.0f, 50.0f);
-    ImGui::DragFloat(u8"‘å‚«‚³##column", &splashColumnSize, 0.02f, 0.0f, 10.0f);
+    ImGui::SeparatorText(u8"æ°´æŸ±");
+    ImGui::DragInt(u8"æ•°##column", &splashColumnCount, 0.1f, 0, 20);
+    ImGui::DragFloat(u8"åˆé€Ÿ##column", &splashColumnSpeed, 0.1f, 0.0f, 50.0f);
+    ImGui::DragFloat(u8"å¤§ãã•##column", &splashColumnSize, 0.02f, 0.0f, 10.0f);
 
-    ImGui::SeparatorText(u8"”ò–—");
-    ImGui::DragInt(u8"”##droplet", &splashDropletCount, 0.2f, 0, 100);
-    ImGui::DragFloat(u8"ãŒü‚«‚Ì‰‘¬", &splashDropletSpeed, 0.1f, 0.0f, 50.0f);
-    ImGui::DragFloat(u8"‰¡Œü‚«‚Ì‰‘¬", &splashDropletSpread, 0.1f, 0.0f, 50.0f);
-    ImGui::DragFloat(u8"‘å‚«‚³##droplet", &splashDropletSize, 0.005f, 0.0f, 2.0f);
-    ImGui::DragFloat(u8"ˆø‚«L‚Î‚µ", &splashDropletStretch, 0.002f, 0.0f, 1.0f, "%.3f");
-    ImGui::SetItemTooltip(u8"‘¬‚³1‚ ‚½‚è‚Éc‚ÖL‚Î‚·Š„‡B0‚ÅŠÛ‚¢—±‚Ì‚Ü‚Ü");
+    ImGui::SeparatorText(u8"é£›æ²«");
+    ImGui::DragInt(u8"æ•°##droplet", &splashDropletCount, 0.2f, 0, 100);
+    ImGui::DragFloat(u8"ä¸Šå‘ãã®åˆé€Ÿ", &splashDropletSpeed, 0.1f, 0.0f, 50.0f);
+    ImGui::DragFloat(u8"æ¨ªå‘ãã®åˆé€Ÿ", &splashDropletSpread, 0.1f, 0.0f, 50.0f);
+    ImGui::DragFloat(u8"å¤§ãã•##droplet", &splashDropletSize, 0.005f, 0.0f, 2.0f);
+    ImGui::DragFloat(u8"å¼•ãä¼¸ã°ã—", &splashDropletStretch, 0.002f, 0.0f, 1.0f, "%.3f");
+    ImGui::SetItemTooltip(u8"é€Ÿã•1ã‚ãŸã‚Šã«ç¸¦ã¸ä¼¸ã°ã™å‰²åˆã€‚0ã§ä¸¸ã„ç²’ã®ã¾ã¾");
 
-    ImGui::SeparatorText(u8"–¶");
-    ImGui::DragInt(u8"”##mist", &splashMistCount, 0.1f, 0, 20);
-    ImGui::DragFloat(u8"‘å‚«‚³##mist", &splashMistSize, 0.05f, 0.0f, 20.0f);
+    ImGui::SeparatorText(u8"éœ§");
+    ImGui::DragInt(u8"æ•°##mist", &splashMistCount, 0.1f, 0, 20);
+    ImGui::DragFloat(u8"å¤§ãã•##mist", &splashMistSize, 0.05f, 0.0f, 20.0f);
 
-    ImGui::SeparatorText(u8"”­¶Œ¹‚²‚Æ‚Ì”{—¦");
-    ImGui::DragFloat(u8"’Ä—", &splashCrashScale, 0.05f, 0.1f, 10.0f);
-    ImGui::DragFloat(u8"ƒ~ƒTƒCƒ‹", &splashMissileScale, 0.05f, 0.1f, 10.0f);
+    ImGui::SeparatorText(u8"ç™ºç”Ÿæºã”ã¨ã®å€ç‡");
+    ImGui::DragFloat(u8"å¢œè½", &splashCrashScale, 0.05f, 0.1f, 10.0f);
+    ImGui::DragFloat(u8"ãƒŸã‚µã‚¤ãƒ«", &splashMissileScale, 0.05f, 0.1f, 10.0f);
 
-    // ©‹@‚Ì‘O•û‚ÌŠC–Ê‚Éo‚·B’…’e‚³‚¹‚È‚­‚Ä‚àŒ©‚½–Ú‚ğŠm‚©‚ß‚ç‚ê‚é‚æ‚¤‚É‚·‚é
+    // è‡ªæ©Ÿã®å‰æ–¹ã®æµ·é¢ã«å‡ºã™ã€‚ç€å¼¾ã•ã›ãªãã¦ã‚‚è¦‹ãŸç›®ã‚’ç¢ºã‹ã‚ã‚‰ã‚Œã‚‹ã‚ˆã†ã«ã™ã‚‹
     XMFLOAT3 pp = plane.GetPosition();
     XMFLOAT3 fwd;
     XMStoreFloat3(&fwd, XMVector3Rotate(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), plane.GetRotation()));
     const XMFLOAT3 testPos = { pp.x + fwd.x * 40.0f, seaLevel, pp.z + fwd.z * 40.0f };
 
-    ImGui::SeparatorText(u8"ƒeƒXƒg");
-    if (ImGui::Button(u8"’e"))       SpawnSplash(testPos, 1.0f);
+    ImGui::SeparatorText(u8"ãƒ†ã‚¹ãƒˆ");
+    if (ImGui::Button(u8"å¼¾"))       SpawnSplash(testPos, 1.0f);
     ImGui::SameLine();
-    if (ImGui::Button(u8"’Ä—"))     SpawnSplash(testPos, splashCrashScale);
+    if (ImGui::Button(u8"å¢œè½"))     SpawnSplash(testPos, splashCrashScale);
     ImGui::SameLine();
-    if (ImGui::Button(u8"ƒ~ƒTƒCƒ‹")) SpawnSplash(testPos, splashMissileScale);
-    ImGui::SetItemTooltip(u8"©‹@‚Ì‘O•û40‚ÌŠC–Ê‚É‚µ‚Ô‚«‚ğo‚·");
+    if (ImGui::Button(u8"ãƒŸã‚µã‚¤ãƒ«")) SpawnSplash(testPos, splashMissileScale);
+    ImGui::SetItemTooltip(u8"è‡ªæ©Ÿã®å‰æ–¹40ã®æµ·é¢ã«ã—ã¶ãã‚’å‡ºã™");
 }
 
 void GameScene::DrawRadarDebugUI()
 {
-    ImGui::SeparatorText(u8"Œ©‚½–Ú");
-    ImGui::DragFloat(u8"”¼Œa(px)", &radar.radius, 1.0f, 30.0f, 300.0f);
-    ImGui::DragFloat(u8"‰æ–Ê’[‚©‚ç‚Ì—]”’", &radar.margin, 1.0f, 0.0f, 200.0f);
-    ImGui::DragFloat(u8"“_‚Ì‘å‚«‚³", &radar.blipSize, 0.1f, 1.0f, 12.0f);
-    ImGui::DragFloat(u8"–îˆó‚Ì‘å‚«‚³", &radar.arrowSize, 0.1f, 1.0f, 20.0f);
+    ImGui::SeparatorText(u8"è¦‹ãŸç›®");
+    ImGui::DragFloat(u8"åŠå¾„(px)", &radar.radius, 1.0f, 30.0f, 300.0f);
+    ImGui::DragFloat(u8"ç”»é¢ç«¯ã‹ã‚‰ã®ä½™ç™½", &radar.margin, 1.0f, 0.0f, 200.0f);
+    ImGui::DragFloat(u8"ç‚¹ã®å¤§ãã•", &radar.blipSize, 0.1f, 1.0f, 12.0f);
+    ImGui::DragFloat(u8"çŸ¢å°ã®å¤§ãã•", &radar.arrowSize, 0.1f, 1.0f, 20.0f);
 
-    ImGui::SeparatorText(u8"’T’m");
-    ImGui::DragFloat(u8"’T’m‹——£", &radar.range, 1.0f, 10.0f, 2000.0f);
-    ImGui::SetItemTooltip(u8"‚±‚ê‚ğ’´‚¦‚½“G‚Í‰~ü‚Ì–îˆó‚Å•ûŒü‚¾‚¯‚ğ¦‚·");
-    ImGui::DragFloat(u8"‚“x·‚Ì‚µ‚«‚¢’l", &radar.altThreshold, 0.5f, 0.0f, 100.0f);
-    ImGui::SetItemTooltip(u8"‚±‚Ì·‚ğ’´‚¦‚½‚çF‚Æ–Úˆó‚ğã‰º‚ÉU‚è•ª‚¯‚é");
+    ImGui::SeparatorText(u8"æ¢çŸ¥");
+    ImGui::DragFloat(u8"æ¢çŸ¥è·é›¢", &radar.range, 1.0f, 10.0f, 2000.0f);
+    ImGui::SetItemTooltip(u8"ã“ã‚Œã‚’è¶…ãˆãŸæ•µã¯å††å‘¨ã®çŸ¢å°ã§æ–¹å‘ã ã‘ã‚’ç¤ºã™");
+    ImGui::DragFloat(u8"é«˜åº¦å·®ã®ã—ãã„å€¤", &radar.altThreshold, 0.5f, 0.0f, 100.0f);
+    ImGui::SetItemTooltip(u8"ã“ã®å·®ã‚’è¶…ãˆãŸã‚‰è‰²ã¨ç›®å°ã‚’ä¸Šä¸‹ã«æŒ¯ã‚Šåˆ†ã‘ã‚‹");
 
-    ImGui::SeparatorText(u8"Œ»İ‚Ìó‹µ");
-    ImGui::Text(u8"•\¦’†‚Ì“G : %d", (int)radarBlips.size());
+    ImGui::SeparatorText(u8"ç¾åœ¨ã®çŠ¶æ³");
+    ImGui::Text(u8"è¡¨ç¤ºä¸­ã®æ•µ : %d", (int)radarBlips.size());
 
-    if (ImGui::Button(u8"Šù’è’l‚É–ß‚·"))
+    if (ImGui::Button(u8"æ—¢å®šå€¤ã«æˆ»ã™"))
         radar = Radar{};
 }
 
-// ƒ~ƒTƒCƒ‹ƒ‚ƒfƒ‹‚ÍŒ´“_‚àŒü‚«‚à‘å‚«‚³‚àƒQ[ƒ€‚Ì—¬‹V‚É‡‚Á‚Ä‚¢‚È‚¢‚Ì‚ÅA
-// ‚»‚Ì•â³‚¾‚¯‚ğ‚Ü‚Æ‚ß‚éB“‹Ú’†(©‹@‚ÉŒÅ’è)‚Æ”òãÄ’†‚Å‹¤’Ê‚Ég‚¤B
+// ãƒŸã‚µã‚¤ãƒ«ãƒ¢ãƒ‡ãƒ«ã¯åŸç‚¹ã‚‚å‘ãã‚‚å¤§ãã•ã‚‚ã‚²ãƒ¼ãƒ ã®æµå„€ã«åˆã£ã¦ã„ãªã„ã®ã§ã€
+// ãã®è£œæ­£ã ã‘ã‚’ã¾ã¨ã‚ã‚‹ã€‚æ­è¼‰ä¸­(è‡ªæ©Ÿã«å›ºå®š)ã¨é£›ç¿”ä¸­ã§å…±é€šã«ä½¿ã†ã€‚
 XMMATRIX GameScene::MissileModelFix() const
 {
     const float s = missileLength / missileModelLength;
@@ -835,8 +839,8 @@ XMMATRIX GameScene::MissileModelFix() const
            XMMatrixRotationY(XMConvertToRadians(missileModelYaw));
 }
 
-// ƒƒbƒN’†‚Ì“G‚ğ˜g‚ÅˆÍ‚¤Bis“x‚É‰‚¶‚ÄŠO‚©‚ç’÷‚Ü‚Á‚Ä‚­‚éB
-// ƒŒ[ƒ_[(Radar.cpp)‚Æ“¯‚¶‚­A“ü—Í‚ğæ‚ç‚È‚¢“§–¾ƒEƒBƒ“ƒhƒE‚ÌDrawList‚ÉÚ‚¹‚éB
+// ãƒ­ãƒƒã‚¯ä¸­ã®æ•µã‚’æ ã§å›²ã†ã€‚é€²è¡Œåº¦ã«å¿œã˜ã¦å¤–ã‹ã‚‰ç· ã¾ã£ã¦ãã‚‹ã€‚
+// ãƒ¬ãƒ¼ãƒ€ãƒ¼(Radar.cpp)ã¨åŒã˜ãã€å…¥åŠ›ã‚’å–ã‚‰ãªã„é€æ˜ã‚¦ã‚£ãƒ³ãƒ‰ã‚¦ã®DrawListã«è¼‰ã›ã‚‹ã€‚
 void GameScene::DrawLockOnHud(const XMMATRIX& view, const XMMATRIX& proj)
 {
     LockState lock = missiles.GetLockState();
@@ -848,7 +852,7 @@ void GameScene::DrawLockOnHud(const XMMATRIX& view, const XMMATRIX& proj)
 
     XMVECTOR targetPos = XMLoadFloat3(&enemies[index].position);
 
-    // ƒJƒƒ‰‚ÌŒã‚ë‚É‚¢‚é‚Æ“Š‰e‚ª— •Ô‚Á‚Ä‰æ–Ê‚Ì•Ï‚ÈˆÊ’u‚Éo‚é‚Ì‚Å•`‚©‚È‚¢
+    // ã‚«ãƒ¡ãƒ©ã®å¾Œã‚ã«ã„ã‚‹ã¨æŠ•å½±ãŒè£è¿”ã£ã¦ç”»é¢ã®å¤‰ãªä½ç½®ã«å‡ºã‚‹ã®ã§æã‹ãªã„
     XMVECTOR viewPos = XMVector3TransformCoord(targetPos, view);
     if (XMVectorGetZ(viewPos) <= 0.1f) return;
 
@@ -873,21 +877,21 @@ void GameScene::DrawLockOnHud(const XMMATRIX& view, const XMMATRIX& proj)
 
     ImDrawList* dl = ImGui::GetWindowDrawList();
 
-    // is“x0‚Å‘å‚«‚­A1‚Å’÷‚Ü‚è‚«‚éB•Â‚¶‚½uŠÔ‚ª”­Ë‚Å‚«‚é‡}‚É‚È‚é
+    // é€²è¡Œåº¦0ã§å¤§ããã€1ã§ç· ã¾ã‚Šãã‚‹ã€‚é–‰ã˜ãŸç¬é–“ãŒç™ºå°„ã§ãã‚‹åˆå›³ã«ãªã‚‹
     const float t = (std::min)(1.0f, missiles.GetLockProgress());
     const float half = 70.0f - 40.0f * t;
     const bool blink = fmodf(sceneTime, 0.6f) < 0.35f;
 
     if (lock == LockState::Locked)
     {
-        // Š®—¹‚ÍÔ‚Å–¾–Å‚³‚¹‚éB‹@e‚ÌÆ€‚Æ¬‚´‚ç‚È‚¢‚æ‚¤F‚ğ•Ï‚¦‚Ä‚¢‚é
+        // å®Œäº†ã¯èµ¤ã§æ˜æ»…ã•ã›ã‚‹ã€‚æ©ŸéŠƒã®ç…§æº–ã¨æ··ã–ã‚‰ãªã„ã‚ˆã†è‰²ã‚’å¤‰ãˆã¦ã„ã‚‹
         ImU32 col = IM_COL32(255, 70, 60, blink ? 255 : 120);
         dl->AddRect(ImVec2(sx - half, sy - half), ImVec2(sx + half, sy + half), col, 0.0f, 0, 2.5f);
         dl->AddText(ImVec2(sx - half, sy - half - 18.0f), col, u8"LOCK ON");
     }
     else
     {
-        // is’†‚Íl‹÷‚¾‚¯‚ğ•`‚¢‚ÄA’÷‚Ü‚Á‚Ä‚¢‚­“®‚«‚ğŒ©‚¹‚é
+        // é€²è¡Œä¸­ã¯å››éš…ã ã‘ã‚’æã„ã¦ã€ç· ã¾ã£ã¦ã„ãå‹•ãã‚’è¦‹ã›ã‚‹
         const ImU32 col = IM_COL32(255, 230, 120, 200);
         const float len = half * 0.4f;
         const ImVec2 corner[4] = {
@@ -903,17 +907,17 @@ void GameScene::DrawLockOnHud(const XMMATRIX& view, const XMMATRIX& proj)
         }
     }
 
-    // “à‘¤‚Å‰ñ‚élŠpBƒƒbƒN‚µ‚Ä‚¢‚éÅ’†‚¾‚Æ“®‚«‚Å•ª‚©‚é‚æ‚¤‚É‚·‚éB
-    // 45“x‚ÅŠp‚ª’†S‚©‚çã2”{‚Ü‚ÅL‚Ñ‚é‚Ì‚ÅAŠO˜g‚Ì1/ã2–¢–‚Éû‚ß‚Ä‚Í‚İo‚³‚È‚¢‚æ‚¤‚É‚·‚é
+    // å†…å´ã§å›ã‚‹å››è§’ã€‚ãƒ­ãƒƒã‚¯ã—ã¦ã„ã‚‹æœ€ä¸­ã ã¨å‹•ãã§åˆ†ã‹ã‚‹ã‚ˆã†ã«ã™ã‚‹ã€‚
+    // 45åº¦ã§è§’ãŒä¸­å¿ƒã‹ã‚‰âˆš2å€ã¾ã§ä¼¸ã³ã‚‹ã®ã§ã€å¤–æ ã®1/âˆš2æœªæº€ã«åã‚ã¦ã¯ã¿å‡ºã•ãªã„ã‚ˆã†ã«ã™ã‚‹
     {
         const float innerHalf = half * 0.6f;
-        const float period = 1.5f;  // 1ü‚Ì•b”
-        // æ‚ÉüŠú‚ÅŠÛ‚ß‚Ä‚¨‚­BsceneTime‚ªL‚Ñ‘±‚¯‚é‚Æsin/cos‚Ì¸“x‚ª—‚¿‚é‚½‚ß
+        const float period = 1.5f;  // 1å‘¨ã®ç§’æ•°
+        // å…ˆã«å‘¨æœŸã§ä¸¸ã‚ã¦ãŠãã€‚sceneTimeãŒä¼¸ã³ç¶šã‘ã‚‹ã¨sin/cosã®ç²¾åº¦ãŒè½ã¡ã‚‹ãŸã‚
         const float angle = fmodf(sceneTime, period) / period * XM_2PI;
         float s, c;
         XMScalarSinCos(&s, &c, angle);
 
-        // ŠO˜g‚Æ“¯‚¶FB‹æ•Ê‚µ‚â‚·‚¢‚æ‚¤­‚µ”–‚­Aü‚à×‚­‚·‚é
+        // å¤–æ ã¨åŒã˜è‰²ã€‚åŒºåˆ¥ã—ã‚„ã™ã„ã‚ˆã†å°‘ã—è–„ãã€ç·šã‚‚ç´°ãã™ã‚‹
         const ImU32 innerCol = (lock == LockState::Locked)
             ? IM_COL32(255, 70, 60, blink ? 200 : 90)
             : IM_COL32(255, 230, 120, 150);
@@ -933,7 +937,7 @@ void GameScene::DrawLockOnHud(const XMMATRIX& view, const XMMATRIX& proj)
     ImGui::PopStyleColor();
 }
 
-// Œ»İ‚Ì•Ší‚ğ‰æ–Ê¶‰º‚Éo‚·BƒŒ[ƒ_[‚Æ“¯‚¶‚­“§–¾ƒEƒBƒ“ƒhƒE‚ÌDrawList‚ÉÚ‚¹‚é
+// ç¾åœ¨ã®æ­¦å™¨ã‚’ç”»é¢å·¦ä¸‹ã«å‡ºã™ã€‚ãƒ¬ãƒ¼ãƒ€ãƒ¼ã¨åŒã˜ãé€æ˜ã‚¦ã‚£ãƒ³ãƒ‰ã‚¦ã®DrawListã«è¼‰ã›ã‚‹
 void GameScene::DrawWeaponHud()
 {
     ImGuiIO& io = ImGui::GetIO();
@@ -956,20 +960,20 @@ void GameScene::DrawWeaponHud()
 
     struct Entry { WeaponType type; const char* label; };
     const Entry entries[] = {
-        { WeaponType::Gun,     u8"[1] ‹@e" },
-        { WeaponType::Missile, u8"[2] ƒ~ƒTƒCƒ‹" },
+        { WeaponType::Gun,     u8"[1] æ©ŸéŠƒ" },
+        { WeaponType::Missile, u8"[2] ãƒŸã‚µã‚¤ãƒ«" },
     };
 
     float y = io.DisplaySize.y - hudMargin - lineHeight * 2.0f;
     for (const auto& e : entries)
     {
-        // ‘I‘ğ’†‚ÍƒŒ[ƒ_[‚Æ“¯‚¶—ÎB”ñ‘I‘ğ‚Í’¾‚ß‚é
+        // é¸æŠä¸­ã¯ãƒ¬ãƒ¼ãƒ€ãƒ¼ã¨åŒã˜ç·‘ã€‚éé¸æŠã¯æ²ˆã‚ã‚‹
         ImU32 col = (e.type == currentWeapon)
             ? IM_COL32(90, 255, 170, 255)
             : IM_COL32(150, 150, 150, 120);
         dl->AddText(ImVec2(hudMargin, y), col, e.label);
 
-        // c’eBƒpƒCƒƒ“‚Í2–{‚È‚Ì‚Å3’Ê‚è‚µ‚©‚È‚¢
+        // æ®‹å¼¾ã€‚ãƒ‘ã‚¤ãƒ­ãƒ³ã¯2æœ¬ãªã®ã§3é€šã‚Šã—ã‹ãªã„
         if (e.type == WeaponType::Missile)
         {
             const int remaining = missiles.GetRemaining();
@@ -981,14 +985,14 @@ void GameScene::DrawWeaponHud()
         y += lineHeight;
     }
 
-    // ƒƒbƒN‚Ìó‘Ô‚Í˜g‚Å‚ào‚µ‚Ä‚¢‚é‚ªAŒ‚‚Ä‚é‚©‚Ç‚¤‚©‚Í•¶š‚Å‚à“Y‚¦‚éB
-    // uƒƒbƒN‚µ‚«‚ç‚¸‚ÉŒ‚‚Â‚Æ’¼i‚·‚évd—l‚È‚Ì‚ÅAŒ©‚¦‚È‚¢‚Æ—•ss‚É‚È‚é
+    // ãƒ­ãƒƒã‚¯ã®çŠ¶æ…‹ã¯æ ã§ã‚‚å‡ºã—ã¦ã„ã‚‹ãŒã€æ’ƒã¦ã‚‹ã‹ã©ã†ã‹ã¯æ–‡å­—ã§ã‚‚æ·»ãˆã‚‹ã€‚
+    // ã€Œãƒ­ãƒƒã‚¯ã—ãã‚‰ãšã«æ’ƒã¤ã¨ç›´é€²ã™ã‚‹ã€ä»•æ§˜ãªã®ã§ã€è¦‹ãˆãªã„ã¨ç†ä¸å°½ã«ãªã‚‹
     if (currentWeapon == WeaponType::Missile)
     {
         LockState lock = missiles.GetLockState();
         const char* text =
             (lock == LockState::Locked)    ? u8"LOCK ON" :
-            (lock == LockState::Acquiring) ? u8"ƒƒbƒN’†..." : u8"–Ú•W‚È‚µ";
+            (lock == LockState::Acquiring) ? u8"ãƒ­ãƒƒã‚¯ä¸­..." : u8"ç›®æ¨™ãªã—";
         ImU32 lockCol =
             (lock == LockState::Locked)    ? IM_COL32(255, 70, 60, 255) :
             (lock == LockState::Acquiring) ? IM_COL32(255, 230, 120, 220) :
@@ -1006,7 +1010,7 @@ void GameScene::DrawOverlayText(const char* mainText, const char* subText,
 {
     if (alpha <= 0.001f) return;
 
-    // 3D•`‰æ‚Ìã‚Éd‚Ë‚é‚¾‚¯‚ÌA“ü—Í‚ğæ‚ç‚È‚¢“§–¾ƒEƒBƒ“ƒhƒE
+    // 3Dæç”»ã®ä¸Šã«é‡ã­ã‚‹ã ã‘ã®ã€å…¥åŠ›ã‚’å–ã‚‰ãªã„é€æ˜ã‚¦ã‚£ãƒ³ãƒ‰ã‚¦
     ImGuiIO& io = ImGui::GetIO();
     ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
     ImGui::SetNextWindowSize(io.DisplaySize);
@@ -1022,7 +1026,7 @@ void GameScene::DrawOverlayText(const char* mainText, const char* subText,
     ImDrawList* drawList = ImGui::GetWindowDrawList();
     ImFont* font = io.Fonts->Fonts[0];
 
-    // --- å•¶šiSTAR SPARROW / CLEAR / GAME OVERj---
+    // --- ä¸»æ–‡å­—ï¼ˆSTAR SPARROW / CLEAR / GAME OVERï¼‰---
     const float mainSize = 72.0f;
     ImVec2 mainExtent = font->CalcTextSizeA(mainSize, FLT_MAX, 0.0f, mainText);
     ImVec2 mainPos((io.DisplaySize.x - mainExtent.x) * 0.5f, io.DisplaySize.y * 0.28f);
@@ -1032,8 +1036,8 @@ void GameScene::DrawOverlayText(const char* mainText, const char* subText,
     drawList->AddText(font, mainSize, ImVec2(mainPos.x + 3.0f, mainPos.y + 3.0f), mainShadow, mainText);
     drawList->AddText(font, mainSize, mainPos, mainColor, mainText);
 
-    // --- •›•¶šiPRESS ENTERj---
-    // “ü—Í‘Ò‚¿‚Ì‚Æ‚«‚¾‚¯–¾–Å‚³‚¹‚éBƒJƒƒ‰ˆÚ“®’†‚Í~‚ß‚Ä‚»‚Ì‚Ü‚ÜÁ‚·
+    // --- å‰¯æ–‡å­—ï¼ˆPRESS ENTERï¼‰---
+    // å…¥åŠ›å¾…ã¡ã®ã¨ãã ã‘æ˜æ»…ã•ã›ã‚‹ã€‚ã‚«ãƒ¡ãƒ©ç§»å‹•ä¸­ã¯æ­¢ã‚ã¦ãã®ã¾ã¾æ¶ˆã™
     bool waitingInput = (phase == Phase::Title || phase == Phase::Result);
     float blink = waitingInput
         ? (0.55f + 0.45f * sinf(titleElapsed * 3.2f))
@@ -1074,12 +1078,12 @@ void GameScene::UpdateSmokeParticles(float dt)
 void GameScene::SpawnSmokeParticles(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
                                     const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir)
 {
-    // ‰Š‚æ‚è­‚È‚¢”E’x‚¢‘¬“xE’·‚¢õ–½‚Å‚Ó‚í‚Á‚ÆL‚ª‚é‰Œ‚É‚·‚é
+    // ç‚ã‚ˆã‚Šå°‘ãªã„æ•°ãƒ»é…ã„é€Ÿåº¦ãƒ»é•·ã„å¯¿å‘½ã§ãµã‚ã£ã¨åºƒãŒã‚‹ç…™ã«ã™ã‚‹
     for (int i = 0; i < smokeSpawnCount; i++)
     {
         SmokeParticle p;
 
-        // ‰Š‚Æ“¯‚¶‚­A‘OƒtƒŒ[ƒ€ˆÊ’u‚Æ‚ÌŠÔ‚ÉU‚ç‚·
+        // ç‚ã¨åŒã˜ãã€å‰ãƒ•ãƒ¬ãƒ¼ãƒ ä½ç½®ã¨ã®é–“ã«æ•£ã‚‰ã™
         float u = (smokeSpawnCount > 1) ? (float)i / (float)(smokeSpawnCount - 1) : 1.0f;
         p.pos = {
             fromPos.x + (toPos.x - fromPos.x) * u,
@@ -1087,14 +1091,14 @@ void GameScene::SpawnSmokeParticles(const XMFLOAT3& fromPos, const XMFLOAT3& toP
             fromPos.z + (toPos.z - fromPos.z) * u
         };
 
-        const float exhaustSpeed = 0.8f; // ‰Š‚æ‚è’x‚ß
+        const float exhaustSpeed = 0.8f; // ç‚ã‚ˆã‚Šé…ã‚
         p.vel = {
             planeVelocity.x * 0.3f + backwardDir.x * exhaustSpeed + (rand() % 100 - 50) * 0.01f,
-            planeVelocity.y * 0.3f + backwardDir.y * exhaustSpeed + (rand() % 100 - 50) * 0.01f + 0.3f, // ‚í‚¸‚©‚Éã¸
+            planeVelocity.y * 0.3f + backwardDir.y * exhaustSpeed + (rand() % 100 - 50) * 0.01f + 0.3f, // ã‚ãšã‹ã«ä¸Šæ˜‡
             planeVelocity.z * 0.3f + backwardDir.z * exhaustSpeed
         };
 
-        p.life = p.maxLife = 0.8f; // ‰Š(0.3f)‚æ‚è’·‚­c‚·
+        p.life = p.maxLife = 0.8f; // ç‚(0.3f)ã‚ˆã‚Šé•·ãæ®‹ã™
         p.size = 0.35f;
         smokeParticles.push_back(p);
     }
@@ -1102,12 +1106,12 @@ void GameScene::SpawnSmokeParticles(const XMFLOAT3& fromPos, const XMFLOAT3& toP
 void GameScene::SpawnWingVapor(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
                                const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir)
 {
-    // ƒGƒ“ƒWƒ“‰Œ‚æ‚è×‚­E”–‚­E­‚È‚ß‚ÉBŒã•û‚Ö^‚Á’¼‚®—¬‚ê‚éüó‚Ìö‹C‚É‚·‚é
+    // ã‚¨ãƒ³ã‚¸ãƒ³ç…™ã‚ˆã‚Šç´°ããƒ»è–„ããƒ»å°‘ãªã‚ã«ã€‚å¾Œæ–¹ã¸çœŸã£ç›´ãæµã‚Œã‚‹ç·šçŠ¶ã®è’¸æ°—ã«ã™ã‚‹
     for (int i = 0; i < vaporSpawnCount; i++)
     {
         SmokeParticle p;
 
-        // üó‚ÉŒ©‚¹‚½‚¢‚Ì‚ÅA‹æŠÔ‚Ö‚Ì•ªU‚ª“Á‚ÉŒø‚­
+        // ç·šçŠ¶ã«è¦‹ã›ãŸã„ã®ã§ã€åŒºé–“ã¸ã®åˆ†æ•£ãŒç‰¹ã«åŠ¹ã
         float u = (vaporSpawnCount > 1) ? (float)i / (float)(vaporSpawnCount - 1) : 1.0f;
         p.pos = {
             fromPos.x + (toPos.x - fromPos.x) * u,
@@ -1115,15 +1119,15 @@ void GameScene::SpawnWingVapor(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
             fromPos.z + (toPos.z - fromPos.z) * u
         };
 
-        const float exhaustSpeed = 2.0f; // ƒGƒ“ƒWƒ“‰Œ‚æ‚è‘¬‚­Œã•û‚Ö—¬‚·(üó‚ÉŒ©‚¹‚é‚½‚ß)
+        const float exhaustSpeed = 2.0f; // ã‚¨ãƒ³ã‚¸ãƒ³ç…™ã‚ˆã‚Šé€Ÿãå¾Œæ–¹ã¸æµã™(ç·šçŠ¶ã«è¦‹ã›ã‚‹ãŸã‚)
         p.vel = {
             planeVelocity.x * 0.5f + backwardDir.x * exhaustSpeed + (rand() % 100 - 50) * 0.003f,
             planeVelocity.y * 0.5f + backwardDir.y * exhaustSpeed + (rand() % 100 - 50) * 0.003f,
             planeVelocity.z * 0.5f + backwardDir.z * exhaustSpeed
         };
 
-        p.life = p.maxLife = 0.4f; // ’Z–½(’·‚­”ö‚ğˆø‚«‚·‚¬‚È‚¢‚æ‚¤‚É)
-        p.size = 0.06f;            // ”ñí‚É¬‚³‚¢
+        p.life = p.maxLife = 0.4f; // çŸ­å‘½(é•·ãå°¾ã‚’å¼•ãã™ããªã„ã‚ˆã†ã«)
+        p.size = 0.06f;            // éå¸¸ã«å°ã•ã„
         smokeParticles.push_back(p);
     }
 }
@@ -1132,10 +1136,10 @@ void GameScene::SpawnSplash(const XMFLOAT3& pos, float scale)
 {
     auto rnd = [](float lo, float hi) { return lo + (hi - lo) * (rand() / (float)RAND_MAX); };
 
-    // ’e‚ÍŠC–Ê‚ğ­‚µ‰z‚¦‚Ä‚©‚çŒŸo‚³‚ê‚é‚Ì‚ÅA”­¶ˆÊ’u‚ğŠC–Ê‚É‘µ‚¦‚é
+    // å¼¾ã¯æµ·é¢ã‚’å°‘ã—è¶Šãˆã¦ã‹ã‚‰æ¤œå‡ºã•ã‚Œã‚‹ã®ã§ã€ç™ºç”Ÿä½ç½®ã‚’æµ·é¢ã«æƒãˆã‚‹
     const XMFLOAT3 base = { pos.x, seaLevel, pos.z };
 
-    // ‘å‚«‚¢”­¶Œ¹‚Ù‚Ç‚‚­ã‚ª‚é‚ªA”ä—á‚³‚¹‚é‚Æ’Ä—‚Ì…’Œ‚ª‚‚·‚¬‚é‚Ì‚Å•½•ûª‚Å—}‚¦‚é
+    // å¤§ãã„ç™ºç”Ÿæºã»ã©é«˜ãä¸ŠãŒã‚‹ãŒã€æ¯”ä¾‹ã•ã›ã‚‹ã¨å¢œè½ã®æ°´æŸ±ãŒé«˜ã™ãã‚‹ã®ã§å¹³æ–¹æ ¹ã§æŠ‘ãˆã‚‹
     const float speedScale = sqrtf(scale);
 
     auto push = [&](SplashParticle::Kind kind, const XMFLOAT3& vel,
@@ -1151,7 +1155,7 @@ void GameScene::SpawnSplash(const XMFLOAT3& pos, float scale)
         splashParticles.push_back(p);
     };
 
-    // …’ŒB‚Ù‚Ú^ã‚ÖA‚í‚¸‚©‚É‰¡‚Ö‚Ô‚ê‚é
+    // æ°´æŸ±ã€‚ã»ã¼çœŸä¸Šã¸ã€ã‚ãšã‹ã«æ¨ªã¸ã¶ã‚Œã‚‹
     for (int i = 0; i < splashColumnCount; i++)
     {
         push(SplashParticle::Kind::Column,
@@ -1159,7 +1163,7 @@ void GameScene::SpawnSplash(const XMFLOAT3& pos, float scale)
              splashColumnSize * scale * rnd(0.8f, 1.2f), rnd(0.5f, 0.8f), 1.5f);
     }
 
-    // ”ò–—B‘S•ûˆÊ‚ÖU‚èA•ú•¨ü‚ğ•`‚¢‚Ä—‚¿‚é
+    // é£›æ²«ã€‚å…¨æ–¹ä½ã¸æ•£ã‚Šã€æ”¾ç‰©ç·šã‚’æã„ã¦è½ã¡ã‚‹
     for (int i = 0; i < splashDropletCount; i++)
     {
         const float a = rnd(0.0f, XM_2PI);
@@ -1169,7 +1173,7 @@ void GameScene::SpawnSplash(const XMFLOAT3& pos, float scale)
              splashDropletSize * scale * rnd(0.7f, 1.3f), rnd(0.8f, 1.4f), 0.3f);
     }
 
-    // –¶BªŒ³‚Å‚ä‚Á‚­‚èL‚ª‚Á‚ÄÁ‚¦‚é
+    // éœ§ã€‚æ ¹å…ƒã§ã‚†ã£ãã‚ŠåºƒãŒã£ã¦æ¶ˆãˆã‚‹
     for (int i = 0; i < splashMistCount; i++)
     {
         const float a = rnd(0.0f, XM_2PI);
@@ -1178,7 +1182,7 @@ void GameScene::SpawnSplash(const XMFLOAT3& pos, float scale)
              splashMistSize * scale * rnd(0.8f, 1.2f), rnd(1.0f, 1.6f), 3.0f);
     }
 
-    // ãŒÀ‚ğ’´‚¦‚½‚Ô‚ñ‚ÍŒÃ‚¢—±(æ“ª)‚©‚çÌ‚Ä‚é
+    // ä¸Šé™ã‚’è¶…ãˆãŸã¶ã‚“ã¯å¤ã„ç²’(å…ˆé ­)ã‹ã‚‰æ¨ã¦ã‚‹
     if (splashParticles.size() > splashParticleLimit)
     {
         const size_t over = splashParticles.size() - splashParticleLimit;
@@ -1190,11 +1194,11 @@ void GameScene::UpdateSplashParticles(float dt)
 {
     for (auto& p : splashParticles)
     {
-        // –¶‚Í‹ó‹C‚É•‚‚­‚Ì‚Åd—Í‚ğ‚Ù‚Æ‚ñ‚Çó‚¯‚È‚¢
+        // éœ§ã¯ç©ºæ°—ã«æµ®ãã®ã§é‡åŠ›ã‚’ã»ã¨ã‚“ã©å—ã‘ãªã„
         const float g = (p.kind == SplashParticle::Kind::Mist) ? splashGravity * 0.05f : splashGravity;
         p.vel.y -= g * dt;
 
-        // w”Œ¸Š‚Ì‹ß—Bdt‚ª‘å‚«‚­‚Ä‚à•„†‚ª”½“]‚µ‚È‚¢Œ`‚É‚µ‚Ä‚ ‚é
+        // æŒ‡æ•°æ¸›è¡°ã®è¿‘ä¼¼ã€‚dtãŒå¤§ããã¦ã‚‚ç¬¦å·ãŒåè»¢ã—ãªã„å½¢ã«ã—ã¦ã‚ã‚‹
         const float k = 1.0f / (1.0f + p.drag * dt);
         p.vel.x *= k;
         p.vel.y *= k;
@@ -1207,7 +1211,7 @@ void GameScene::UpdateSplashParticles(float dt)
         p.life -= dt;
     }
 
-    // õ–½Ø‚ê‚©A—‚¿‚Ä‚«‚ÄŠC‚É–ß‚Á‚½—±‚ğÁ‚·
+    // å¯¿å‘½åˆ‡ã‚Œã‹ã€è½ã¡ã¦ãã¦æµ·ã«æˆ»ã£ãŸç²’ã‚’æ¶ˆã™
     splashParticles.erase(
         std::remove_if(splashParticles.begin(), splashParticles.end(),
             [](const SplashParticle& p) {
@@ -1227,20 +1231,26 @@ bool GameScene::CheckClearCondition() const
 
 void GameScene::Update(float dt)
 {
-    sceneTime += dt;
-    UpdateWaveSim(dt);
-    // ’……‚ÍPlaying‚Å‚àResult‚Å‚à‹N‚«‚é‚Ì‚ÅAƒtƒF[ƒY‚ÌŠO‚Å‰ñ‚·
-    UpdateSplashParticles(dt);
-    // Œ‚’Ä‚Ì’¼Œã‚ÉResult‚Ö“ü‚Á‚Ä‚à”š”­‚ª~‚Ü‚ç‚È‚¢‚æ‚¤AƒGƒtƒFƒNƒg‚àƒtƒF[ƒY‚ÌŠO‚Å‰ñ‚·B
-    // ¶¬‚æ‚èæ‚Éi‚ß‚Ä‚¨‚­‚ÆA‚±‚ÌƒtƒŒ[ƒ€‚É¶‚Ü‚ê‚½—±‚Í¶‚Ü‚ê‚½ˆÊ’u‚Ì‚Ü‚Ü•`‚©‚ê‚é
-    effects.Update(dt);
+    // ã‚­ãƒ«ã‚«ãƒ¡ãƒ©ä¸­ã ã‘ä¸–ç•Œã‚’é…ãã™ã‚‹ã€‚ã‚«ãƒ¡ãƒ©ãƒ»ã‚·ã‚§ã‚¤ã‚¯ã¯å®Ÿæ™‚é–“ã®dtã®ã¾ã¾
+    worldTimeScale = (phase == Phase::KillCam) ? KillCamTimeScale(killCamParams, killCam.timer) : 1.0f;
+    const float wdt = dt * worldTimeScale;
 
-    // ƒtƒF[ƒY‚ÉŠÖ‚í‚ç‚¸–ˆƒtƒŒ[ƒ€Œ©‚éBƒvƒŒƒC’†‚¾‚¯Œ©‚Ä‚¢‚é‚ÆA
-    // ‰Ÿ‚µ‚Á‚Ï‚È‚µ‚Ì‚Ü‚ÜƒQ[ƒ€‚É“ü‚Á‚½‚Æ‚«‚Éu‰Ÿ‚µ‚½uŠÔv‚ÆŒë”F‚·‚é
+    sceneTime += wdt;
+    UpdateWaveSim(wdt);
+    // ç€æ°´ã¯Playingã§ã‚‚Resultã§ã‚‚èµ·ãã‚‹ã®ã§ã€ãƒ•ã‚§ãƒ¼ã‚ºã®å¤–ã§å›ã™
+    UpdateSplashParticles(wdt);
+    // æ’ƒå¢œã®ç›´å¾Œã«Resultã¸å…¥ã£ã¦ã‚‚çˆ†ç™ºãŒæ­¢ã¾ã‚‰ãªã„ã‚ˆã†ã€ã‚¨ãƒ•ã‚§ã‚¯ãƒˆã‚‚ãƒ•ã‚§ãƒ¼ã‚ºã®å¤–ã§å›ã™ã€‚
+    // ç”Ÿæˆã‚ˆã‚Šå…ˆã«é€²ã‚ã¦ãŠãã¨ã€ã“ã®ãƒ•ãƒ¬ãƒ¼ãƒ ã«ç”Ÿã¾ã‚ŒãŸç²’ã¯ç”Ÿã¾ã‚ŒãŸä½ç½®ã®ã¾ã¾æã‹ã‚Œã‚‹
+    effects.Update(wdt);
+
+    // ãƒ•ã‚§ãƒ¼ã‚ºã«é–¢ã‚ã‚‰ãšæ¯ãƒ•ãƒ¬ãƒ¼ãƒ è¦‹ã‚‹ã€‚ãƒ—ãƒ¬ã‚¤ä¸­ã ã‘è¦‹ã¦ã„ã‚‹ã¨ã€
+    // æŠ¼ã—ã£ã±ãªã—ã®ã¾ã¾ã‚²ãƒ¼ãƒ ã«å…¥ã£ãŸã¨ãã«ã€ŒæŠ¼ã—ãŸç¬é–“ã€ã¨èª¤èªã™ã‚‹
     UpdateWeaponInput();
 
-    // ƒvƒŒƒCŠO‚Å‚Í‰æŠp‚ğ•½í‚É–ß‚·Bƒu[ƒXƒg’†‚ÉŒ‚’Ä‚³‚ê‚Ä‚àLŠp‚Ì‚Ü‚Üc‚ç‚È‚¢‚æ‚¤‚É
-    if (phase != Phase::Playing) camera.UpdateFov(0.0f, dt);
+    // ãƒ—ãƒ¬ã‚¤å¤–ã§ã¯ç”»è§’ã‚’å¹³å¸¸ã«æˆ»ã™ã€‚ãƒ–ãƒ¼ã‚¹ãƒˆä¸­ã«æ’ƒå¢œã•ã‚Œã¦ã‚‚åºƒè§’ã®ã¾ã¾æ®‹ã‚‰ãªã„ã‚ˆã†ã«
+    // ã‚­ãƒ«ã‚«ãƒ¡ãƒ©ä¸­ã¯é€†ã«ç‹­ã‚ã¦æœ›é å¯„ã‚Šã«ã—ã€çˆ†ç™ºã‚’å¤§ããè¦‹ã›ã‚‹
+    if (phase == Phase::KillCam)      camera.UpdateFovTo(killCamParams.fov, dt);
+    else if (phase != Phase::Playing) camera.UpdateFov(0.0f, dt);
 
     switch (phase)
     {
@@ -1248,14 +1258,15 @@ void GameScene::Update(float dt)
     case Phase::Transition: UpdateTransition(dt); break;
     case Phase::Playing:    UpdatePlaying(dt);    break;
     case Phase::Falling:    UpdateFalling(dt);    break;
+    case Phase::KillCam:    UpdateKillCam(dt);    break;
     case Phase::Result:     UpdateResult(dt);     break;
     }
 
-    // ”í’e‚ÍƒtƒF[ƒYXV‚Ì’†(HandleHitEvents)‚ÅÏ‚Ü‚ê‚é‚Ì‚ÅA‚»‚ÌŒã‚Éi‚ß‚Ä“¯‚¶ƒtƒŒ[ƒ€‚Å—h‚ç‚·B
-    // ƒtƒF[ƒY‚ÌŠO‚É’u‚­‚Ì‚ÍA—‰º‚©‚çResult‚ÖˆÚ‚Á‚Ä‚à—h‚ê‚ª“rØ‚ê‚¸©‘R‚Éû‚Ü‚é‚æ‚¤‚É‚·‚é‚½‚ß
+    // è¢«å¼¾ã¯ãƒ•ã‚§ãƒ¼ã‚ºæ›´æ–°ã®ä¸­(HandleHitEvents)ã§ç©ã¾ã‚Œã‚‹ã®ã§ã€ãã®å¾Œã«é€²ã‚ã¦åŒã˜ãƒ•ãƒ¬ãƒ¼ãƒ ã§æºã‚‰ã™ã€‚
+    // ãƒ•ã‚§ãƒ¼ã‚ºã®å¤–ã«ç½®ãã®ã¯ã€è½ä¸‹ã‹ã‚‰Resultã¸ç§»ã£ã¦ã‚‚æºã‚ŒãŒé€”åˆ‡ã‚Œãšè‡ªç„¶ã«åã¾ã‚‹ã‚ˆã†ã«ã™ã‚‹ãŸã‚
     camera.UpdateShake(dt);
 
-    // ©‹@‚ªˆÚ“®‚µ‚½Œã‚Å‹L˜^‚·‚é
+    // è‡ªæ©ŸãŒç§»å‹•ã—ãŸå¾Œã§è¨˜éŒ²ã™ã‚‹
     UpdateCloudTrail();
 }
 
@@ -1263,14 +1274,14 @@ void GameScene::UpdateCloudTrail()
 {
     const auto& vc = renderer.volumeCloud;
 
-    // ‰_‚ª–ß‚è‚«‚Á‚½“_‚ÍÌ‚Ä‚é
+    // é›²ãŒæˆ»ã‚Šãã£ãŸç‚¹ã¯æ¨ã¦ã‚‹
     while (!cloudTrail.empty() && sceneTime - cloudTrail.front().w > vc.recoverTime)
         cloudTrail.erase(cloudTrail.begin());
 
-    // ’……‚µ‚½Œã‚ÍŒ@‚ç‚È‚¢
+    // ç€æ°´ã—ãŸå¾Œã¯æ˜ã‚‰ãªã„
     if (!IsPlaneVisible()) return;
 
-    // ŠÔ‚Å‚Í‚È‚­‹——£‚Å‚ŞBƒu[ƒXƒg’†‚Å‚àƒgƒ“ƒlƒ‹‚ÌŠÔŠu‚ª•Ï‚í‚ç‚È‚¢
+    // æ™‚é–“ã§ã¯ãªãè·é›¢ã§åˆ»ã‚€ã€‚ãƒ–ãƒ¼ã‚¹ãƒˆä¸­ã§ã‚‚ãƒˆãƒ³ãƒãƒ«ã®é–“éš”ãŒå¤‰ã‚ã‚‰ãªã„
     const XMFLOAT3 p = plane.GetPosition();
     if (!cloudTrail.empty())
     {
@@ -1280,7 +1291,7 @@ void GameScene::UpdateCloudTrail()
         if (dx * dx + dy * dy + dz * dz < spacing * spacing) return;
     }
 
-    // ÅŒã‚Ì1˜g‚ÍA•`‰æ‚É¡‚Ì©‹@‚ÌˆÊ’u‚ğ‘«‚µ‚Äƒgƒ“ƒlƒ‹‚Ìæ’[‚ğ‹@‘Ì‚Ü‚Å‚Â‚È‚®‚½‚ß‚É‹ó‚¯‚Ä‚¨‚­
+    // æœ€å¾Œã®1æ ã¯ã€æç”»æ™‚ã«ä»Šã®è‡ªæ©Ÿã®ä½ç½®ã‚’è¶³ã—ã¦ãƒˆãƒ³ãƒãƒ«ã®å…ˆç«¯ã‚’æ©Ÿä½“ã¾ã§ã¤ãªããŸã‚ã«ç©ºã‘ã¦ãŠã
     if ((int)cloudTrail.size() >= Renderer::cloudTrailCapacity - 1)
         cloudTrail.erase(cloudTrail.begin());
     cloudTrail.push_back({ p.x, p.y, p.z, sceneTime });
@@ -1294,11 +1305,12 @@ float GameScene::GetCloudSightStrength() const
     {
     case Phase::Playing:
     case Phase::Falling:
+    case Phase::KillCam:
         return 1.0f;
     case Phase::Transition:
     {
-        // ƒJƒƒ‰‚ª‹@‘Ì‚ÌŒã‚ë‚ÖŠñ‚Á‚Ä‚¢‚­‚Ì‚É‡‚í‚¹‚ÄŒø‚©‚¹‚éB
-        // ƒ^ƒCƒgƒ‹‚Ì—£‚ê‚½ƒJƒƒ‰‚©‚çŒ@‚é‚ÆA‰_‚É’·‚¢a‚ªŒ©‚¦‚Ä‚µ‚Ü‚¤
+        // ã‚«ãƒ¡ãƒ©ãŒæ©Ÿä½“ã®å¾Œã‚ã¸å¯„ã£ã¦ã„ãã®ã«åˆã‚ã›ã¦åŠ¹ã‹ã›ã‚‹ã€‚
+        // ã‚¿ã‚¤ãƒˆãƒ«ã®é›¢ã‚ŒãŸã‚«ãƒ¡ãƒ©ã‹ã‚‰æ˜ã‚‹ã¨ã€é›²ã«é•·ã„æºãŒè¦‹ãˆã¦ã—ã¾ã†
         const float t = (std::min)(transitionTimer / transitionDuration, 1.0f);
         return t * t * (3.0f - 2.0f * t);
     }
@@ -1325,8 +1337,67 @@ void GameScene::EnterFalling()
     phase = Phase::Falling;
     fallTimer = 0.0f;
 
-    // —‰º’†‚Í’e‚ğXV‚µ‚È‚¢‚Ì‚ÅAc‚·‚Æ‹ó’†‚ÅÃ~‚µ‚½‚Ü‚Ü•`‚©‚ê‘±‚¯‚é
+    // è½ä¸‹ä¸­ã¯å¼¾ã‚’æ›´æ–°ã—ãªã„ã®ã§ã€æ®‹ã™ã¨ç©ºä¸­ã§é™æ­¢ã—ãŸã¾ã¾æã‹ã‚Œç¶šã‘ã‚‹
     ClearProjectiles();
+}
+
+// æœ€å¾Œã®1æ©Ÿã‚’è½ã¨ã—ãŸç›´å¾Œã€‚Fallingã¨åŒã˜ãç‹¬ç«‹ã—ãŸãƒ•ã‚§ãƒ¼ã‚ºã§ã€çµ‚ã‚ã‚‹ã¨Resultã¸é€²ã‚€ã€‚
+// æ•µã®isDestroyedã¯å‹•ã‹ãšæã‹ã‚Œã‚‚ã—ãªã„ã®ã§ã€è½ã¡ãŸæ©Ÿä½“ã¯æ®‹éª¸ã¨ã—ã¦ã“ã“ã§æŒã¤
+void GameScene::EnterKillCam()
+{
+    phase = Phase::KillCam;
+    killCam.timer = 0.0f;
+    killCam.spin = 0.0f;
+
+    // KillCamä¸­ã¯å¼¾ã‚’æ›´æ–°ã—ãªã„ã®ã§ã€æ®‹ã™ã¨ç©ºä¸­ã§é™æ­¢ã—ãŸã¾ã¾æã‹ã‚Œç¶šã‘ã‚‹
+    ClearProjectiles();
+
+    // ä»Šã®ã‚«ãƒ¡ãƒ©ã®è§’åº¦ãƒ»è·é›¢ã‹ã‚‰å›ã‚Šè¾¼ã¿ã‚’å§‹ã‚ã‚‹ã€‚å…¥ã£ãŸç¬é–“ã«è¦–ç‚¹ãŒé£›ã°ãªã„
+    const float dx = camera.position.x - killCam.pos.x;
+    const float dz = camera.position.z - killCam.pos.z;
+    killCam.angle0 = atan2f(dx, dz);
+    killCam.startRadius = sqrtf(dx * dx + dz * dz);
+    killCam.startHeight = camera.position.y - killCam.pos.y;
+}
+
+// dtã¯å®Ÿæ™‚é–“ã€‚ä¸–ç•Œå´(æ®‹éª¸ãƒ»ç…™)ã¯worldTimeScaleã‚’æ›ã‘ã¦é…ãã—ã€ã‚«ãƒ¡ãƒ©ã¯å®Ÿæ™‚é–“ã§å›ã™
+void GameScene::UpdateKillCam(float dt)
+{
+    const KillCamParams& p = killCamParams;
+    killCam.timer += dt;
+    const float wdt = dt * worldTimeScale;
+
+    // æ®‹éª¸ã¯æ…£æ€§ã§æµã‚ŒãªãŒã‚‰æ²ˆã‚€ã€‚æµ·é¢ã§æ­¢ã‚ã‚‹
+    killCam.prevPos = killCam.pos;
+    killCam.vel.y -= p.gravity * wdt;
+    killCam.pos.x += killCam.vel.x * wdt;
+    killCam.pos.y = (std::max)(seaLevel, killCam.pos.y + killCam.vel.y * wdt);
+    killCam.pos.z += killCam.vel.z * wdt;
+    killCam.spin += 2.5f * wdt;
+    effects.EmitBurningTrail(killCam.prevPos, killCam.pos, killCam.vel);
+
+    UpdateSmokeParticles(wdt);
+    exhaust.Update(wdt, 0.0f);
+
+    // ã‚«ãƒ¡ãƒ©ï¼šæ®‹éª¸ã®å‘¨ã‚Šã‚’å›ã‚Šè¾¼ã¿ãªãŒã‚‰å¯„ã‚‹ã€‚çµ‚ç›¤ã»ã©ã‚†ã£ãã‚Šã«ãªã‚‹ease-out
+    const float u = (std::min)(1.0f, killCam.timer / p.duration);
+    const float ease = 1.0f - (1.0f - u) * (1.0f - u);
+    const float angle = killCam.angle0 + XMConvertToRadians(p.sweepDeg) * ease;
+    const float radius = killCam.startRadius + (p.radius - killCam.startRadius) * ease;
+    const float height = killCam.startHeight + (p.height - killCam.startHeight) * ease;
+
+    XMFLOAT3 eye = { killCam.pos.x + sinf(angle) * radius,
+                     killCam.pos.y + height,
+                     killCam.pos.z + cosf(angle) * radius };
+    eye.y = (std::max)(eye.y, seaLevel + 3.0f);   // æµ·ã«æ½œã‚‰ãªã„
+    camera.SetPose(eye, killCam.pos);
+
+    if (killCam.timer >= p.duration)
+    {
+        EnterResult(ResultKind::Clear);
+        // ã“ã“ã¾ã§ã®ã‚«ãƒ¡ãƒ©ã®upã¯ä¸–ç•Œã®upãªã®ã§ã€Resultã®å‘¨å›ã¸ã®è£œé–“ã‚‚ãã“ã‹ã‚‰å§‹ã‚ã‚‹
+        resultStartUp = { 0.0f, 1.0f, 0.0f };
+    }
 }
 
 void GameScene::EnterResult(ResultKind kind)
@@ -1336,13 +1407,13 @@ void GameScene::EnterResult(ResultKind kind)
     resultTimer = 0.0f;
     resultTextAlpha = 0.0f;
 
-    // šŒˆ’…‚ÌuŠÔ‚É”ò‚ñ‚Å‚¢‚½’e‚ğÁ‚·B
-    //   Result’†‚Í’e‚ğXV‚µ‚È‚¢‚Ì‚ÅAc‚·‚Æ‹ó’†‚ÅÃ~‚µ‚½‚Ü‚Ü•`‚©‚ê‘±‚¯‚éB
-    //   FallingŒo—R‚È‚çŠù‚ÉÁ‚¦‚Ä‚¢‚é‚ªA2‰ñŒÄ‚ñ‚Å‚àŠQ‚Í‚È‚¢
+    // â˜…æ±ºç€ã®ç¬é–“ã«é£›ã‚“ã§ã„ãŸå¼¾ã‚’æ¶ˆã™ã€‚
+    //   Resultä¸­ã¯å¼¾ã‚’æ›´æ–°ã—ãªã„ã®ã§ã€æ®‹ã™ã¨ç©ºä¸­ã§é™æ­¢ã—ãŸã¾ã¾æã‹ã‚Œç¶šã‘ã‚‹ã€‚
+    //   FallingçµŒç”±ãªã‚‰æ—¢ã«æ¶ˆãˆã¦ã„ã‚‹ãŒã€2å›å‘¼ã‚“ã§ã‚‚å®³ã¯ãªã„
     ClearProjectiles();
 
-    // š¡ƒJƒƒ‰‚ª‚¢‚éŠp“xE‹——£E‚‚³‚ğ‹N“_‚É‚·‚éB
-    //   ‚±‚±‚©‚çü‰ñ‚ğn‚ß‚é‚Ì‚ÅAResult‚É“ü‚Á‚½uŠÔ‚É‹“_‚ª”ò‚Î‚È‚¢B
+    // â˜…ä»Šã‚«ãƒ¡ãƒ©ãŒã„ã‚‹è§’åº¦ãƒ»è·é›¢ãƒ»é«˜ã•ã‚’èµ·ç‚¹ã«ã™ã‚‹ã€‚
+    //   ã“ã“ã‹ã‚‰å‘¨å›ã‚’å§‹ã‚ã‚‹ã®ã§ã€Resultã«å…¥ã£ãŸç¬é–“ã«è¦–ç‚¹ãŒé£›ã°ãªã„ã€‚
     XMFLOAT3 eye = camera.position;
     XMFLOAT3 center = plane.GetPosition();
 
@@ -1353,19 +1424,19 @@ void GameScene::EnterResult(ResultKind kind)
     resultStartRadius = sqrtf(dx * dx + dz * dz);
     resultStartHeight = eye.y - center.y;
 
-    // ’Ç]ƒJƒƒ‰‚Ìup‚ğŠo‚¦‚Ä‚¨‚«Aü‰ñƒJƒƒ‰‚Ì(0,1,0)‚Ö•âŠÔ‚·‚é
+    // è¿½å¾“ã‚«ãƒ¡ãƒ©ã®upã‚’è¦šãˆã¦ãŠãã€å‘¨å›ã‚«ãƒ¡ãƒ©ã®(0,1,0)ã¸è£œé–“ã™ã‚‹
     XMVECTOR upV = XMVector3Rotate(XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f),
                                    plane.GetCameraRotation());
     XMStoreFloat3(&resultStartUp, upV);
 
-    // Enter‚ğ‰Ÿ‚µ‚Á‚Ï‚È‚µ‚Å‚à‘¦ƒ^ƒCƒgƒ‹‚Ö–ß‚ç‚È‚¢‚æ‚¤‚É‚·‚é
+    // Enterã‚’æŠ¼ã—ã£ã±ãªã—ã§ã‚‚å³ã‚¿ã‚¤ãƒˆãƒ«ã¸æˆ»ã‚‰ãªã„ã‚ˆã†ã«ã™ã‚‹
     prevEnterState = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
 }
 
 void GameScene::GetResultCameraPose(float radius, float height,
                                     XMFLOAT3& outEye, XMFLOAT3& outLookAt) const
 {
-    // ’‹“_‚Íí‚É©‹@BŠJn‚à’Ç]ƒJƒƒ‰‚ª©‹@‚ğŒ©‚Ä‚¢‚é‚Ì‚ÅA•âŠÔ‚ª—v‚ç‚È‚¢B
+    // æ³¨è¦–ç‚¹ã¯å¸¸ã«è‡ªæ©Ÿã€‚é–‹å§‹æ™‚ã‚‚è¿½å¾“ã‚«ãƒ¡ãƒ©ãŒè‡ªæ©Ÿã‚’è¦‹ã¦ã„ã‚‹ã®ã§ã€è£œé–“ãŒè¦ã‚‰ãªã„ã€‚
     XMFLOAT3 center = plane.GetPosition();
     outEye.x = center.x + sinf(resultOrbitAngle) * radius;
     outEye.y = center.y + height;
@@ -1375,22 +1446,22 @@ void GameScene::GetResultCameraPose(float radius, float height,
 
 void GameScene::UpdateResult(float dt)
 {
-    titleElapsed += dt;   // PRESS ENTER‚Ì–¾–Å‚Ég‚¤
+    titleElapsed += dt;   // PRESS ENTERã®æ˜æ»…ã«ä½¿ã†
     resultTimer += dt;
     resultOrbitAngle += resultOrbitSpeed * dt;
 
-    // “G‚Í„‰ñ‚¾‚¯‘±‚¯‚³‚¹‚éiUpdateAI‚Å‚Í‚È‚¢‚Ì‚ÅŒ‚‚Á‚Ä‚±‚È‚¢j
+    // æ•µã¯å·¡å›ã ã‘ç¶šã‘ã•ã›ã‚‹ï¼ˆUpdateAIã§ã¯ãªã„ã®ã§æ’ƒã£ã¦ã“ãªã„ï¼‰
     for (auto& e : enemies)
         e.Update(dt);
 
-    // šc‚Á‚½‰Œ‚ÍXV‚ğ‰ñ‚µ‚Ä©‘R‚ÉÁ‚¦‚é‚æ‚¤‚É‚·‚éB
-    //   ~‚ß‚é‚Æ‹ó’†‚ÅŒÅ‚Ü‚Á‚½‚Ü‚Üc‚è‘±‚¯‚éB
+    // â˜…æ®‹ã£ãŸç…™ã¯æ›´æ–°ã‚’å›ã—ã¦è‡ªç„¶ã«æ¶ˆãˆã‚‹ã‚ˆã†ã«ã™ã‚‹ã€‚
+    //   æ­¢ã‚ã‚‹ã¨ç©ºä¸­ã§å›ºã¾ã£ãŸã¾ã¾æ®‹ã‚Šç¶šã‘ã‚‹ã€‚
     UpdateSmokeParticles(dt);
 
-    // Œˆ’…Œã‚ÍƒXƒƒbƒgƒ‹‚ğ–ß‚µA‰Š‚ğ’ÊíƒTƒCƒY‚Ök‚ß‚é
+    // æ±ºç€å¾Œã¯ã‚¹ãƒ­ãƒƒãƒˆãƒ«ã‚’æˆ»ã—ã€ç‚ã‚’é€šå¸¸ã‚µã‚¤ã‚ºã¸ç¸®ã‚ã‚‹
     exhaust.Update(dt, 0.0f);
 
-    // Œˆ’…‚Ì”¼ŒaE‚‚³‚©‚çA’èí‚Ìü‰ñ‹O“¹‚Ö—†ù‚ğ•`‚¢‚ÄŠñ‚¹‚é
+    // æ±ºç€æ™‚ã®åŠå¾„ãƒ»é«˜ã•ã‹ã‚‰ã€å®šå¸¸ã®å‘¨å›è»Œé“ã¸èºæ—‹ã‚’æã„ã¦å¯„ã›ã‚‹
     float t = resultTimer / resultBlendDuration;
     if (t > 1.0f) t = 1.0f;
     float ease = t * t * (3.0f - 2.0f * t);
@@ -1409,25 +1480,25 @@ void GameScene::UpdateResult(float dt)
 
     camera.SetPose(eye, lookAt, up);
 
-    // •¶š‚ÍƒJƒƒ‰‚ªŠñ‚èn‚ß‚Ä‚©‚ç•‚‚©‚Ñã‚ª‚ç‚¹‚é
+    // æ–‡å­—ã¯ã‚«ãƒ¡ãƒ©ãŒå¯„ã‚Šå§‹ã‚ã¦ã‹ã‚‰æµ®ã‹ã³ä¸ŠãŒã‚‰ã›ã‚‹
     resultTextAlpha = (std::min)(1.0f, resultTimer / resultTextFadeIn);
 
     bool enterHeld = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
     if (enterHeld && !prevEnterState)
     {
-        RequestSceneChange(SceneID::Title); // V‚µ‚¢GameScene‚ªì‚ç‚êAƒ^ƒCƒgƒ‹‚©‚çn‚Ü‚é
+        RequestSceneChange(SceneID::Title); // æ–°ã—ã„GameSceneãŒä½œã‚‰ã‚Œã€ã‚¿ã‚¤ãƒˆãƒ«ã‹ã‚‰å§‹ã¾ã‚‹
     }
     prevEnterState = enterHeld;
 }
 
-// ©‹@‚Æ¶‘¶’†‚Ì“G‚ğ‚Ü‚Æ‚ß‚Ä‰æ–Ê‚Éû‚ß‚é‚½‚ß‚ÌA’‹“_‚Æ‹——£‚ğ‹‚ß‚éB
-// “G‚Í„‰ñ‚Å“®‚«‘±‚¯‚é‚Ì‚ÅA’l‚ª’µ‚Ë‚È‚¢‚æ‚¤–ˆƒtƒŒ[ƒ€•âŠÔ‚·‚éB
+// è‡ªæ©Ÿã¨ç”Ÿå­˜ä¸­ã®æ•µã‚’ã¾ã¨ã‚ã¦ç”»é¢ã«åã‚ã‚‹ãŸã‚ã®ã€æ³¨è¦–ç‚¹ã¨è·é›¢ã‚’æ±‚ã‚ã‚‹ã€‚
+// æ•µã¯å·¡å›ã§å‹•ãç¶šã‘ã‚‹ã®ã§ã€å€¤ãŒè·³ã­ãªã„ã‚ˆã†æ¯ãƒ•ãƒ¬ãƒ¼ãƒ è£œé–“ã™ã‚‹ã€‚
 void GameScene::UpdateTitleFraming(float dt)
 {
     XMFLOAT3 planePos = plane.GetPosition();
     XMVECTOR planePosV = XMLoadFloat3(&planePos);
 
-    // --- ©‹@‚Æ“G‚ÌdS ---
+    // --- è‡ªæ©Ÿã¨æ•µã®é‡å¿ƒ ---
     XMVECTOR sum = planePosV;
     int count = 1;
     for (const auto& e : enemies)
@@ -1442,7 +1513,7 @@ void GameScene::UpdateTitleFraming(float dt)
     XMFLOAT3 center;
     XMStoreFloat3(&center, centerV);
 
-    // --- dS‚©‚çÅ‚à‰“‚¢‹@‘Ì‚Ü‚Å‚Ì‹——£û‚ß‚é‚×‚«L‚ª‚è ---
+    // --- é‡å¿ƒã‹ã‚‰æœ€ã‚‚é ã„æ©Ÿä½“ã¾ã§ã®è·é›¢ï¼åã‚ã‚‹ã¹ãåºƒãŒã‚Š ---
     float spread = XMVectorGetX(XMVector3Length(planePosV - centerV));
     for (const auto& e : enemies)
     {
@@ -1452,7 +1523,7 @@ void GameScene::UpdateTitleFraming(float dt)
         if (d > spread) spread = d;
     }
 
-    // ‰æŠp45“x‚É‘S‹@‚ªû‚Ü‚é‚æ‚¤—]—T‚ğ‚½‚¹‚½‹——£
+    // ç”»è§’45åº¦ã«å…¨æ©ŸãŒåã¾ã‚‹ã‚ˆã†ä½™è£•ã‚’æŒãŸã›ãŸè·é›¢
     float desiredRadius = spread * 2.4f + 6.0f;
     desiredRadius = (std::max)(titleMinRadius, (std::min)(titleMaxRadius, desiredRadius));
 
@@ -1473,7 +1544,7 @@ void GameScene::UpdateTitleFraming(float dt)
 
 void GameScene::GetTitleCameraPose(XMFLOAT3& outEye, XMFLOAT3& outLookAt) const
 {
-    // dS‚ÌÎ‚ßã‚É’u‚¢‚ÄŒ©‰º‚ë‚·BtitleHeightRatio‚ğã‚°‚é‚Ù‚Ç^ã‚©‚ç‚ÌŠG‚É‚È‚é
+    // é‡å¿ƒã®æ–œã‚ä¸Šã«ç½®ã„ã¦è¦‹ä¸‹ã‚ã™ã€‚titleHeightRatioã‚’ä¸Šã’ã‚‹ã»ã©çœŸä¸Šã‹ã‚‰ã®çµµã«ãªã‚‹
     float angle = titleBaseAngle + titleOrbitAngle;
     outEye.x = titleCenter.x + sinf(angle) * titleRadius;
     outEye.y = titleCenter.y + titleRadius * titleHeightRatio;
@@ -1486,17 +1557,17 @@ void GameScene::UpdateTitle(float dt)
     titleElapsed += dt;
     titleOrbitAngle += titleOrbitSpeed * dt;
 
-    // “G‚ÍUpdateAI‚Å‚Í‚È‚­Update‚ğŒÄ‚ÔB„‰ñ‚¾‚¯‚³‚¹Aõ“G‚àËŒ‚‚à‚³‚¹‚È‚¢
+    // æ•µã¯UpdateAIã§ã¯ãªãUpdateã‚’å‘¼ã¶ã€‚å·¡å›ã ã‘ã•ã›ã€ç´¢æ•µã‚‚å°„æ’ƒã‚‚ã•ã›ãªã„
     for (auto& e : enemies)
         e.Update(dt);
 
-    // ©‹@‚àù‰ñ‚µ‚È‚ª‚ç”ò‚Î‚·BUpdate‚Å‚Í‚È‚­ê—p‚Ì©“®‘€c‚ğg‚¤‚±‚Æ‚ÅA
-    // ƒ^ƒCƒgƒ‹’†‚ÉƒL[“ü—Í‚ªŒø‚¢‚Ä‚µ‚Ü‚¤‚Ì‚ğ–h‚¢‚Å‚¢‚éB
+    // è‡ªæ©Ÿã‚‚æ—‹å›ã—ãªãŒã‚‰é£›ã°ã™ã€‚Updateã§ã¯ãªãå°‚ç”¨ã®è‡ªå‹•æ“ç¸¦ã‚’ä½¿ã†ã“ã¨ã§ã€
+    // ã‚¿ã‚¤ãƒˆãƒ«ä¸­ã«ã‚­ãƒ¼å…¥åŠ›ãŒåŠ¹ã„ã¦ã—ã¾ã†ã®ã‚’é˜²ã„ã§ã„ã‚‹ã€‚
     plane.UpdateAutoPilot(dt);
 
     exhaust.Update(dt, 0.0f);
 
-    // ƒtƒŒ[ƒ~ƒ“ƒO‚ÍˆÚ“®Œã‚ÌˆÊ’u‚ÅŒvZ‚·‚é
+    // ãƒ•ãƒ¬ãƒ¼ãƒŸãƒ³ã‚°ã¯ç§»å‹•å¾Œã®ä½ç½®ã§è¨ˆç®—ã™ã‚‹
     UpdateTitleFraming(dt);
 
     XMFLOAT3 eye, lookAt;
@@ -1506,7 +1577,7 @@ void GameScene::UpdateTitle(float dt)
     bool enterHeld = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
     if (enterHeld && !prevEnterState)
     {
-        // ¡‚ÌƒJƒƒ‰p¨‚ğ‹N“_‚Æ‚µ‚ÄAƒQ[ƒ€‚Ì’Ç]ˆÊ’u‚Ö“®‚©‚µn‚ß‚é
+        // ä»Šã®ã‚«ãƒ¡ãƒ©å§¿å‹¢ã‚’èµ·ç‚¹ã¨ã—ã¦ã€ã‚²ãƒ¼ãƒ æ™‚ã®è¿½å¾“ä½ç½®ã¸å‹•ã‹ã—å§‹ã‚ã‚‹
         transitionStartEye = eye;
         transitionStartLookAt = lookAt;
         transitionTimer = 0.0f;
@@ -1525,16 +1596,16 @@ void GameScene::UpdateTransition(float dt)
 
     float t = transitionTimer / transitionDuration;
     if (t > 1.0f) t = 1.0f;
-    float ease = t * t * (3.0f - 2.0f * t); // smoothstepF“®‚«o‚µ‚Æ~‚Ü‚è‚ğ_‚ç‚©‚­‚·‚é
+    float ease = t * t * (3.0f - 2.0f * t); // smoothstepï¼šå‹•ãå‡ºã—ã¨æ­¢ã¾ã‚Šã‚’æŸ”ã‚‰ã‹ãã™ã‚‹
 
-    // ƒJƒƒ‰‚ª’èˆÊ’u‚É’…‚­‚Ì‚É‡‚í‚¹‚Ä©‹@‚ğŒ¸‘¬‚³‚¹‚éB
-    // ‚±‚ê‚ğ‚µ‚È‚¢‚ÆAƒQ[ƒ€ŠJn‚ÌuŠÔ‚É”òs’†‚Ì‹@‘Ì‚ª‹}’â~‚µ‚ÄŒ©‚¦‚éB
+    // ã‚«ãƒ¡ãƒ©ãŒå®šä½ç½®ã«ç€ãã®ã«åˆã‚ã›ã¦è‡ªæ©Ÿã‚’æ¸›é€Ÿã•ã›ã‚‹ã€‚
+    // ã“ã‚Œã‚’ã—ãªã„ã¨ã€ã‚²ãƒ¼ãƒ é–‹å§‹ã®ç¬é–“ã«é£›è¡Œä¸­ã®æ©Ÿä½“ãŒæ€¥åœæ­¢ã—ã¦è¦‹ãˆã‚‹ã€‚
     plane.UpdateAutoPilot(dt, 1.0f - ease);
 
     exhaust.Update(dt, 0.0f);
 
-    // ˆÚ“®æ‚ÍƒQ[ƒ€ŠJn‚Ì’Ç]ƒJƒƒ‰ˆÊ’u‚»‚Ì‚à‚ÌB
-    // ‚±‚±‚Ö“’B‚µ‚Ä‚©‚çPlaying‚Ö“n‚·‚Ì‚ÅAØ‚è‘Ö‚í‚Á‚Ä‚àƒJƒƒ‰‚ª”ò‚Î‚È‚¢B
+    // ç§»å‹•å…ˆã¯ã‚²ãƒ¼ãƒ é–‹å§‹æ™‚ã®è¿½å¾“ã‚«ãƒ¡ãƒ©ä½ç½®ãã®ã‚‚ã®ã€‚
+    // ã“ã“ã¸åˆ°é”ã—ã¦ã‹ã‚‰Playingã¸æ¸¡ã™ã®ã§ã€åˆ‡ã‚Šæ›¿ã‚ã£ã¦ã‚‚ã‚«ãƒ¡ãƒ©ãŒé£›ã°ãªã„ã€‚
     XMFLOAT3 planePos = plane.GetPosition();
     XMFLOAT3 gameEye = camera.ComputeFollowEye(planePos, plane.GetCameraRotation());
 
@@ -1543,8 +1614,8 @@ void GameScene::UpdateTransition(float dt)
     eye.y = transitionStartEye.y + (gameEye.y - transitionStartEye.y) * ease;
     eye.z = transitionStartEye.z + (gameEye.z - transitionStartEye.z) * ease;
 
-    // ’‹“_‚àƒQ[ƒ€’†‚Ì’Ç]ƒJƒƒ‰‚Æ“¯‚¶“_‚ÖB‹@‘Ì‚»‚Ì‚à‚Ì‚ÖŒü‚¯‚é‚ÆA
-    // ŠJn‚ÌuŠÔ‚ÉframingAngle‚Ô‚ñ‰æ–Ê‚ª’µ‚Ë‚é
+    // æ³¨è¦–ç‚¹ã‚‚ã‚²ãƒ¼ãƒ ä¸­ã®è¿½å¾“ã‚«ãƒ¡ãƒ©ã¨åŒã˜ç‚¹ã¸ã€‚æ©Ÿä½“ãã®ã‚‚ã®ã¸å‘ã‘ã‚‹ã¨ã€
+    // é–‹å§‹ã®ç¬é–“ã«framingAngleã¶ã‚“ç”»é¢ãŒè·³ã­ã‚‹
     XMFLOAT3 gameLookAt = camera.ComputeFollowLookAt(planePos, plane.GetCameraRotation());
 
     XMFLOAT3 lookAt;
@@ -1552,8 +1623,8 @@ void GameScene::UpdateTransition(float dt)
     lookAt.y = transitionStartLookAt.y + (gameLookAt.y - transitionStartLookAt.y) * ease;
     lookAt.z = transitionStartLookAt.z + (gameLookAt.z - transitionStartLookAt.z) * ease;
 
-    // up‚àFollowTarget‚Æ“¯‚¶ŒvZ‚ÖŠñ‚¹‚éB
-    // ƒ^ƒCƒgƒ‹‘¤‚Ìup‚Í(0,1,0)‚È‚Ì‚ÅA‚»‚±‚©‚çƒQ[ƒ€‘¤‚Ìup‚Ö•âŠÔ‚·‚éB
+    // upã‚‚FollowTargetã¨åŒã˜è¨ˆç®—ã¸å¯„ã›ã‚‹ã€‚
+    // ã‚¿ã‚¤ãƒˆãƒ«å´ã®upã¯(0,1,0)ãªã®ã§ã€ãã“ã‹ã‚‰ã‚²ãƒ¼ãƒ å´ã®upã¸è£œé–“ã™ã‚‹ã€‚
     XMVECTOR gameUpV = XMVector3Rotate(XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f),
                                        plane.GetCameraRotation());
     XMFLOAT3 gameUp;
@@ -1566,21 +1637,21 @@ void GameScene::UpdateTransition(float dt)
 
     camera.SetPose(eye, lookAt, up);
 
-    // •¶š‚ÍƒJƒƒ‰ˆÚ“®‚Ì‘O”¼‚ÅÁ‚·
+    // æ–‡å­—ã¯ã‚«ãƒ¡ãƒ©ç§»å‹•ã®å‰åŠã§æ¶ˆã™
     titleTextAlpha = 1.0f - (std::min)(1.0f, t / 0.4f);
 
     if (t >= 1.0f)
     {
         titleTextAlpha = 0.0f;
-        // Enter‚ğ‰Ÿ‚µ‚Á‚Ï‚È‚µ‚Å‚àƒQ[ƒ€‘¤‚ªŒë”½‰‚µ‚È‚¢‚æ‚¤Aó‘Ô‚ğˆø‚«Œp‚®
+        // Enterã‚’æŠ¼ã—ã£ã±ãªã—ã§ã‚‚ã‚²ãƒ¼ãƒ å´ãŒèª¤åå¿œã—ãªã„ã‚ˆã†ã€çŠ¶æ…‹ã‚’å¼•ãç¶™ã
         prevEnterState = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
         phase = Phase::Playing;
     }
 }
 
-// GetAsyncKeyState‚Í‰Ÿ‚µ‚Ä‚¢‚éŠÔ‚¸‚Á‚Æ^‚ğ•Ô‚·‚½‚ßA‚»‚Ì‚Ü‚Üg‚¤‚Æ
-// 1ƒtƒŒ[ƒ€‚²‚Æ‚É•Ší‚ªØ‚è‘Ö‚í‚Á‚Ä‚µ‚Ü‚¤B‰Ÿ‚µ‚½uŠÔ‚¾‚¯‚ğæ‚èo‚·B
-// ŒÄ‚Î‚ê‚½‚Æ‚«‚É‚µ‚©‹L˜^‚ğXV‚µ‚È‚¢‚Ì‚ÅA–ˆƒtƒŒ[ƒ€•K‚¸’Ê‚·‚±‚ÆB
+// GetAsyncKeyStateã¯æŠ¼ã—ã¦ã„ã‚‹é–“ãšã£ã¨çœŸã‚’è¿”ã™ãŸã‚ã€ãã®ã¾ã¾ä½¿ã†ã¨
+// 1ãƒ•ãƒ¬ãƒ¼ãƒ ã”ã¨ã«æ­¦å™¨ãŒåˆ‡ã‚Šæ›¿ã‚ã£ã¦ã—ã¾ã†ã€‚æŠ¼ã—ãŸç¬é–“ã ã‘ã‚’å–ã‚Šå‡ºã™ã€‚
+// å‘¼ã°ã‚ŒãŸã¨ãã«ã—ã‹è¨˜éŒ²ã‚’æ›´æ–°ã—ãªã„ã®ã§ã€æ¯ãƒ•ãƒ¬ãƒ¼ãƒ å¿…ãšé€šã™ã“ã¨ã€‚
 bool GameScene::KeyPressed(int vk)
 {
     bool now = (GetAsyncKeyState(vk) & 0x8000) != 0;
@@ -1589,24 +1660,24 @@ bool GameScene::KeyPressed(int vk)
     return pressed;
 }
 
-// ”šƒL[‚Å•Ší‚ğ‘I‚ÔB“¯‚¶•Ší‚ğ‘I‚Ñ’¼‚µ‚Ä‚à‰½‚à‹N‚«‚È‚¢B
-// ¶ƒNƒŠƒbƒN‚ÌƒGƒbƒW‚à‚±‚±‚Åæ‚éB–ˆƒtƒŒ[ƒ€•K‚¸’Ê‚éêŠ‚É’u‚©‚È‚¢‚ÆA
-// ‰Ÿ‚µ‚Á‚Ï‚È‚µ‚Ì‚Ü‚ÜƒQ[ƒ€‚É“ü‚Á‚½‚Æ‚«‚Éu‰Ÿ‚µ‚½uŠÔv‚ÆŒë”F‚·‚éB
+// æ•°å­—ã‚­ãƒ¼ã§æ­¦å™¨ã‚’é¸ã¶ã€‚åŒã˜æ­¦å™¨ã‚’é¸ã³ç›´ã—ã¦ã‚‚ä½•ã‚‚èµ·ããªã„ã€‚
+// å·¦ã‚¯ãƒªãƒƒã‚¯ã®ã‚¨ãƒƒã‚¸ã‚‚ã“ã“ã§å–ã‚‹ã€‚æ¯ãƒ•ãƒ¬ãƒ¼ãƒ å¿…ãšé€šã‚‹å ´æ‰€ã«ç½®ã‹ãªã„ã¨ã€
+// æŠ¼ã—ã£ã±ãªã—ã®ã¾ã¾ã‚²ãƒ¼ãƒ ã«å…¥ã£ãŸã¨ãã«ã€ŒæŠ¼ã—ãŸç¬é–“ã€ã¨èª¤èªã™ã‚‹ã€‚
 void GameScene::UpdateWeaponInput()
 {
     if (KeyPressed('1'))
     {
         currentWeapon = WeaponType::Gun;
 
-        // Šm’èÏ‚İƒƒbƒN‚ÍˆÛ‚µA—­‚Ü‚è‚©‚¯‚Ì‚à‚Ì‚¾‚¯Ì‚Ä‚éB
-        // ‹@e‚Åí‚Á‚Ä‚©‚çƒ~ƒTƒCƒ‹‚Ö–ß‚·A‚Æ‚¢‚¤—¬‚ê‚ğ‰ó‚³‚È‚¢‚½‚ß
+        // ç¢ºå®šæ¸ˆã¿ãƒ­ãƒƒã‚¯ã¯ç¶­æŒã—ã€æºœã¾ã‚Šã‹ã‘ã®ã‚‚ã®ã ã‘æ¨ã¦ã‚‹ã€‚
+        // æ©ŸéŠƒã§å‰Šã£ã¦ã‹ã‚‰ãƒŸã‚µã‚¤ãƒ«ã¸æˆ»ã™ã€ã¨ã„ã†æµã‚Œã‚’å£Šã•ãªã„ãŸã‚
         missiles.AbortAcquiring();
     }
     if (KeyPressed('2')) currentWeapon = WeaponType::Missile;
 
     triggerPressed = KeyPressed(VK_LBUTTON);
 
-    // ’²®ƒ‚[ƒh‚ÌØ‚è‘Ö‚¦Bƒ^ƒCƒgƒ‹EƒŠƒUƒ‹ƒg‚Å‚ÍEnter‚ª•Ê‚ÌˆÓ–¡‚ğ‚Â‚Ì‚ÅƒvƒŒƒC’†‚¾‚¯
+    // èª¿æ•´ãƒ¢ãƒ¼ãƒ‰ã®åˆ‡ã‚Šæ›¿ãˆã€‚ã‚¿ã‚¤ãƒˆãƒ«ãƒ»ãƒªã‚¶ãƒ«ãƒˆã§ã¯EnterãŒåˆ¥ã®æ„å‘³ã‚’æŒã¤ã®ã§ãƒ—ãƒ¬ã‚¤ä¸­ã ã‘
     if (KeyPressed(VK_RETURN) && phase == Phase::Playing)
     {
         adjustMode = !adjustMode;
@@ -1616,7 +1687,7 @@ void GameScene::UpdateWeaponInput()
 
 namespace
 {
-    // ‘¬“x‚ÌŒü‚«B~‚Ü‚Á‚Ä‚¢‚é•¨‚Í‘O(+Z)‚ğŒü‚¢‚Ä‚¢‚é‚±‚Æ‚É‚·‚é
+    // é€Ÿåº¦ã®å‘ãã€‚æ­¢ã¾ã£ã¦ã„ã‚‹ç‰©ã¯å‰(+Z)ã‚’å‘ã„ã¦ã„ã‚‹ã“ã¨ã«ã™ã‚‹
     XMFLOAT3 DirectionOf(const XMFLOAT3& velocity)
     {
         XMVECTOR v = XMLoadFloat3(&velocity);
@@ -1626,8 +1697,8 @@ namespace
         return dir;
     }
 
-    // ü•ªp0¨p1‚ªŠC–Ê‚ğ‰º‚Ö‰¡Ø‚Á‚½‚©B‰¡Ø‚Á‚½‚çŠC–Êã‚ÌŠ„‡‚ğoutT‚É“ü‚ê‚éB
-    // p0‚Ì“_‚ÅŠù‚ÉŠC–Ê‰º‚È‚çAn“_‚Å’……‚µ‚½‚à‚Ì‚Æ‚µ‚Äˆµ‚¤
+    // ç·šåˆ†p0â†’p1ãŒæµ·é¢ã‚’ä¸‹ã¸æ¨ªåˆ‡ã£ãŸã‹ã€‚æ¨ªåˆ‡ã£ãŸã‚‰æµ·é¢ä¸Šã®å‰²åˆã‚’outTã«å…¥ã‚Œã‚‹ã€‚
+    // p0ã®æ™‚ç‚¹ã§æ—¢ã«æµ·é¢ä¸‹ãªã‚‰ã€å§‹ç‚¹ã§ç€æ°´ã—ãŸã‚‚ã®ã¨ã—ã¦æ‰±ã†
     bool CrossesSea(const XMFLOAT3& p0, const XMFLOAT3& p1, float seaY, float& outT)
     {
         if (p1.y > seaY) return false;
@@ -1636,8 +1707,8 @@ namespace
     }
 }
 
-// 1–{‚Ìü•ª(’e‚âƒ~ƒTƒCƒ‹‚Ì1ƒtƒŒ[ƒ€‚ÌˆÚ“®)‚É‚Â‚¢‚ÄAÅ‰‚É’Ê‚Á‚½“G‚ğ’T‚·B
-// vector‚Ì‡”Ô‚Å‚Í‚È‚­ü•ªã‚Åè‘O‚Ì“G‚É“–‚Ä‚é‚Ì‚ÅA2‹@‚ªd‚È‚Á‚ÄŒ©‚¦‚Ä‚à‰œ‚Ì“G‚É‚Í“–‚½‚ç‚È‚¢
+// 1æœ¬ã®ç·šåˆ†(å¼¾ã‚„ãƒŸã‚µã‚¤ãƒ«ã®1ãƒ•ãƒ¬ãƒ¼ãƒ ã®ç§»å‹•)ã«ã¤ã„ã¦ã€æœ€åˆã«é€šã£ãŸæ•µã‚’æ¢ã™ã€‚
+// vectorã®é †ç•ªã§ã¯ãªãç·šåˆ†ä¸Šã§æ‰‹å‰ã®æ•µã«å½“ã¦ã‚‹ã®ã§ã€2æ©ŸãŒé‡ãªã£ã¦è¦‹ãˆã¦ã‚‚å¥¥ã®æ•µã«ã¯å½“ãŸã‚‰ãªã„
 int GameScene::FindFirstEnemyHit(const XMFLOAT3& p0, const XMFLOAT3& p1, float radius, float& outT) const
 {
     int hitIndex = -1;
@@ -1660,8 +1731,8 @@ void GameScene::ResolveCollisions()
     const float bulletRadius = 0.1f;
     const auto& bullets = weapon.GetBullets();
 
-    // ---- ©‹@’eFŠC–Ê ¨ “G ‚Ì‡‚É’²‚×‚é ----
-    // “–‚½‚Á‚½’e‚Í‚»‚Ìê‚ÅÁ‚·‚Ì‚ÅAÁ‚µ‚½‚Æ‚«‚Í“Yš‚ği‚ß‚È‚¢
+    // ---- è‡ªæ©Ÿå¼¾ï¼šæµ·é¢ â†’ æ•µ ã®é †ã«èª¿ã¹ã‚‹ ----
+    // å½“ãŸã£ãŸå¼¾ã¯ãã®å ´ã§æ¶ˆã™ã®ã§ã€æ¶ˆã—ãŸã¨ãã¯æ·»å­—ã‚’é€²ã‚ãªã„
     for (size_t bi = 0; bi < bullets.size(); )
     {
         const Bullet& b = bullets[bi];
@@ -1695,10 +1766,10 @@ void GameScene::ResolveCollisions()
         ++bi;
     }
 
-    // ---- ƒ~ƒTƒCƒ‹FŠC–Ê ¨ “G ----
-    // ŠO‚ê‚½ƒ~ƒTƒCƒ‹‚Íõ–½‚Ü‚Å’¼i‚µ‚ÄŠC‚Ì‰º‚Öö‚Á‚Ä‚µ‚Ü‚¤B
-    // ŠC‚Í[“x‚ğ‘‚©‚È‚¢‚Ì‚Åö‚Á‚½‚Ü‚Ü“§‚¯‚ÄŒ©‚¦‚é‚½‚ßAŠC–Ê‚ÅÁ‚·B
-    // “G‚Æ‚Ì”»’è‚Í‹ßÚMŠÇ‚Ô‚ñ” ‚ğ–c‚ç‚Ü‚¹‚é
+    // ---- ãƒŸã‚µã‚¤ãƒ«ï¼šæµ·é¢ â†’ æ•µ ----
+    // å¤–ã‚ŒãŸãƒŸã‚µã‚¤ãƒ«ã¯å¯¿å‘½ã¾ã§ç›´é€²ã—ã¦æµ·ã®ä¸‹ã¸æ½œã£ã¦ã—ã¾ã†ã€‚
+    // æµ·ã¯æ·±åº¦ã‚’æ›¸ã‹ãªã„ã®ã§æ½œã£ãŸã¾ã¾é€ã‘ã¦è¦‹ãˆã‚‹ãŸã‚ã€æµ·é¢ã§æ¶ˆã™ã€‚
+    // æ•µã¨ã®åˆ¤å®šã¯è¿‘æ¥ä¿¡ç®¡ã¶ã‚“ç®±ã‚’è†¨ã‚‰ã¾ã›ã‚‹
     for (size_t mi = 0; mi < missiles.GetMissiles().size(); )
     {
         const Missile& m = missiles.GetMissiles()[mi];
@@ -1732,7 +1803,7 @@ void GameScene::ResolveCollisions()
         ++mi;
     }
 
-    // ---- “G’e vs ©‹@(‹…) ----
+    // ---- æ•µå¼¾ vs è‡ªæ©Ÿ(çƒ) ----
     const XMFLOAT3 planePos = plane.GetPosition();
     for (int ei = 0; ei < (int)enemies.size(); ei++)
     {
@@ -1747,7 +1818,7 @@ void GameScene::ResolveCollisions()
                 ev.pos = LerpPoint(b.prevPosition, b.position, t);
                 ev.dir = DirectionOf(b.velocity);
                 ev.vel = plane.GetVelocity();
-                ev.enemyIndex = ei;   // Œ‚‚Á‚Ä‚«‚½“G
+                ev.enemyIndex = ei;   // æ’ƒã£ã¦ããŸæ•µ
                 hitEvents.push_back(ev);
 
                 plane.TakeDamage(b.damage);
@@ -1759,8 +1830,8 @@ void GameScene::ResolveCollisions()
     }
 }
 
-// Œ‚’Ä‚³‚ê‚½uŠÔ‚ğE‚¤BTakeDamage‚Ì–ß‚è’l‚Å‚Í‚È‚­ó‘Ô‚Ì•Ï‰»‚ÅŒ©‚é‚Ì‚ÅA
-// ’eEƒ~ƒTƒCƒ‹EƒfƒoƒbƒOUI‚Ìƒ`ƒFƒbƒNƒ{ƒbƒNƒX‚Ì‚Ç‚ê‚ÅŒ‚’Ä‚³‚ê‚Ä‚à1‰ñ‚¾‚¯‹L˜^‚³‚ê‚é
+// æ’ƒå¢œã•ã‚ŒãŸç¬é–“ã‚’æ‹¾ã†ã€‚TakeDamageã®æˆ»ã‚Šå€¤ã§ã¯ãªãçŠ¶æ…‹ã®å¤‰åŒ–ã§è¦‹ã‚‹ã®ã§ã€
+// å¼¾ãƒ»ãƒŸã‚µã‚¤ãƒ«ãƒ»ãƒ‡ãƒãƒƒã‚°UIã®ãƒã‚§ãƒƒã‚¯ãƒœãƒƒã‚¯ã‚¹ã®ã©ã‚Œã§æ’ƒå¢œã•ã‚Œã¦ã‚‚1å›ã ã‘è¨˜éŒ²ã•ã‚Œã‚‹
 void GameScene::DetectEnemyKills()
 {
     for (int i = 0; i < (int)enemies.size(); i++)
@@ -1768,7 +1839,7 @@ void GameScene::DetectEnemyKills()
         Enemy& e = enemies[i];
         if (!e.isDestroyed)
         {
-            // ƒfƒoƒbƒOUI‚Å•œŠˆ‚³‚¹‚½‚Æ‚«‚ÉAŸ‚ÌŒ‚’Ä‚Å‚Ü‚½”š”­‚³‚¹‚é‚½‚ß
+            // ãƒ‡ãƒãƒƒã‚°UIã§å¾©æ´»ã•ã›ãŸã¨ãã«ã€æ¬¡ã®æ’ƒå¢œã§ã¾ãŸçˆ†ç™ºã•ã›ã‚‹ãŸã‚
             e.explosionSpawned = false;
             continue;
         }
@@ -1785,8 +1856,8 @@ void GameScene::DetectEnemyKills()
     }
 }
 
-// ©‹@‚ÌHP‚ª0‚É‚È‚Á‚½uŠÔ‚ğE‚¤BPlaying’†‚É‚µ‚©ŒÄ‚Î‚¸AHP‚ª0‚É‚È‚Á‚½ƒtƒŒ[ƒ€‚Å
-// Falling‚©Result‚ÖˆÚ‚é‚Ì‚ÅA“G‚Æˆá‚Á‚Äƒtƒ‰ƒO‚ğ‚½‚È‚­‚Ä‚à1‰ñ‚¾‚¯‹L˜^‚³‚ê‚é
+// è‡ªæ©Ÿã®HPãŒ0ã«ãªã£ãŸç¬é–“ã‚’æ‹¾ã†ã€‚Playingä¸­ã«ã—ã‹å‘¼ã°ãšã€HPãŒ0ã«ãªã£ãŸãƒ•ãƒ¬ãƒ¼ãƒ ã§
+// Fallingã‹Resultã¸ç§»ã‚‹ã®ã§ã€æ•µã¨é•ã£ã¦ãƒ•ãƒ©ã‚°ã‚’æŒãŸãªãã¦ã‚‚1å›ã ã‘è¨˜éŒ²ã•ã‚Œã‚‹
 void GameScene::DetectPlayerKill()
 {
     if (!plane.IsDead()) return;
@@ -1796,7 +1867,7 @@ void GameScene::DetectPlayerKill()
     ev.vel = plane.GetVelocity();
     ev.dir = DirectionOf(ev.vel);
 
-    // ¶‚«‚½‚Ü‚ÜŠC‚É“Ë‚Á‚ñ‚¾ƒtƒŒ[ƒ€‚Å‚Í‹@‘Ì‚ªŠC–Ê‰º‚É‚¢‚é‚Ì‚ÅA”š”­‚ªö‚ç‚È‚¢‚æ‚¤‚¿ã‚°‚é
+    // ç”ŸããŸã¾ã¾æµ·ã«çªã£è¾¼ã‚“ã ãƒ•ãƒ¬ãƒ¼ãƒ ã§ã¯æ©Ÿä½“ãŒæµ·é¢ä¸‹ã«ã„ã‚‹ã®ã§ã€çˆ†ç™ºãŒæ½œã‚‰ãªã„ã‚ˆã†æŒã¡ä¸Šã’ã‚‹
     if (ev.pos.y < seaLevel + seaExplosionLift)
     {
         ev.pos.y = seaLevel + seaExplosionLift;
@@ -1805,9 +1876,9 @@ void GameScene::DetectPlayerKill()
     hitEvents.push_back(ev);
 }
 
-// ©‹@‚Ì‚±‚ÌƒtƒŒ[ƒ€‚ÌˆÚ“®(prevPlanePos¨Œ»İˆÊ’u)‚ªŠC–Ê‚É“Í‚¢‚½‚©B
-// ‹@‘Ì‚Ì’†S‚Å‚Í‚È‚­‰º–Ê‚ªG‚ê‚½“_‚É‚·‚é‚½‚ßAŠC–Ê‚ğ‹@‘Ì‚Ì”¼Œa‚Ô‚ñ‚¿ã‚°‚Ä”»’è‚·‚éB
-// ¶‚«‚½‚Ü‚Ü“Ë‚Á‚ñ‚¾ê‡‚à‚±‚±‚ÅHP‚ğ0‚É‚µAŒ‚’Ä‚Æ“¯‚¶€–SŒo˜H‚Éæ‚¹‚é
+// è‡ªæ©Ÿã®ã“ã®ãƒ•ãƒ¬ãƒ¼ãƒ ã®ç§»å‹•(prevPlanePosâ†’ç¾åœ¨ä½ç½®)ãŒæµ·é¢ã«å±Šã„ãŸã‹ã€‚
+// æ©Ÿä½“ã®ä¸­å¿ƒã§ã¯ãªãä¸‹é¢ãŒè§¦ã‚ŒãŸæ™‚ç‚¹ã«ã™ã‚‹ãŸã‚ã€æµ·é¢ã‚’æ©Ÿä½“ã®åŠå¾„ã¶ã‚“æŒã¡ä¸Šã’ã¦åˆ¤å®šã™ã‚‹ã€‚
+// ç”ŸããŸã¾ã¾çªã£è¾¼ã‚“ã å ´åˆã‚‚ã“ã“ã§HPã‚’0ã«ã—ã€æ’ƒå¢œã¨åŒã˜æ­»äº¡çµŒè·¯ã«ä¹—ã›ã‚‹
 bool GameScene::CheckPlaneHitSea()
 {
     if (firstPlaneUpdate) return false;
@@ -1827,7 +1898,7 @@ bool GameScene::CheckPlaneHitSea()
     return true;
 }
 
-// ¡ƒtƒŒ[ƒ€‚Ìo—ˆ–‚ÉŒ©‚½–Ú‚ğ•t‚¯‚é
+// ä»Šãƒ•ãƒ¬ãƒ¼ãƒ ã®å‡ºæ¥äº‹ã«è¦‹ãŸç›®ã‚’ä»˜ã‘ã‚‹
 void GameScene::HandleHitEvents()
 {
     for (const HitEvent& ev : hitEvents)
@@ -1844,6 +1915,12 @@ void GameScene::HandleHitEvents()
             break;
         case HitEvent::Kind::EnemyKilled:
             effects.SpawnExplosion(ev.pos, ev.vel, 1.0f);
+            // æœ€å¾Œã®1æ©Ÿã«ãªã£ãŸã¨ãã®ã‚­ãƒ«ã‚«ãƒ¡ãƒ©ç”¨ã«ã€è½ã¡ãŸæ©Ÿä½“ã‚’è¦šãˆã¦ãŠãã€‚
+            // å…¨æ»…ã‹ã©ã†ã‹ã¯å¾Œã§è¦‹ã‚‹ã®ã§ã€æ’ƒå¢œã®ãŸã³ã«ä¸Šæ›¸ãã—ã¦ã‚ˆã„
+            killCam.pos = killCam.prevPos = ev.pos;
+            killCam.vel = ev.vel;
+            if (ev.enemyIndex >= 0 && ev.enemyIndex < (int)enemies.size())
+                XMStoreFloat4(&killCam.rot, enemies[ev.enemyIndex].rotation);
             break;
         case HitEvent::Kind::PlayerKilled:
             effects.SpawnExplosion(ev.pos, ev.vel, effects.playerExplosionScale);
@@ -1855,8 +1932,8 @@ void GameScene::HandleHitEvents()
             camera.AddShake(shakeOnPlayerHitSea);
             waveSim.AddImpulse(ev.pos.x, ev.pos.z, waveRippleRadius * 1.5f, waveRippleStrength * 2.0f);
 
-            // ”š”­‚ÍŠC–Ê‚æ‚è­‚µã‚Å‹N‚±‚µA—‰º‚Ì¨‚¢(‰ºŒü‚«‚Ì‘¬“x)‚Íˆø‚«Œp‚ª‚È‚¢B
-            // ‚»‚Ì‚Ü‚Ü‚¾‚Æ‰Î‚Ì‹Ê‚ªŠC‚Ì’†‚Ö”ò‚Ñ‚İA[“x‚ğ‘‚©‚È‚¢ŠC‰z‚µ‚É“§‚¯‚ÄŒ©‚¦‚é
+            // çˆ†ç™ºã¯æµ·é¢ã‚ˆã‚Šå°‘ã—ä¸Šã§èµ·ã“ã—ã€è½ä¸‹ã®å‹¢ã„(ä¸‹å‘ãã®é€Ÿåº¦)ã¯å¼•ãç¶™ãŒãªã„ã€‚
+            // ãã®ã¾ã¾ã ã¨ç«ã®ç‰ãŒæµ·ã®ä¸­ã¸é£›ã³è¾¼ã¿ã€æ·±åº¦ã‚’æ›¸ã‹ãªã„æµ·è¶Šã—ã«é€ã‘ã¦è¦‹ãˆã‚‹
             XMFLOAT3 pos = ev.pos;
             pos.y = seaLevel + seaExplosionLift;
             XMFLOAT3 vel = ev.vel;
@@ -1865,7 +1942,7 @@ void GameScene::HandleHitEvents()
             break;
         }
         case HitEvent::Kind::PlayerHit:
-            // 1ƒtƒŒ[ƒ€‚É•¡””­“–‚½‚Á‚Ä‚àAãŒÀ(shakeMax)‚ª‚ ‚é‚Ì‚Å—h‚ê‚·‚¬‚È‚¢
+            // 1ãƒ•ãƒ¬ãƒ¼ãƒ ã«è¤‡æ•°ç™ºå½“ãŸã£ã¦ã‚‚ã€ä¸Šé™(shakeMax)ãŒã‚ã‚‹ã®ã§æºã‚Œã™ããªã„
             camera.AddShake(shakeOnPlayerHit);
             break;
         default:
@@ -1874,10 +1951,10 @@ void GameScene::HandleHitEvents()
     }
 }
 
-// ƒ~ƒTƒCƒ‹‚Ì”ö•”(ƒmƒYƒ‹)‚ª‚±‚ÌƒtƒŒ[ƒ€‚É“®‚¢‚½ü•ª‚É‰ˆ‚Á‚Ä‰Œ‚ğo‚·
+// ãƒŸã‚µã‚¤ãƒ«ã®å°¾éƒ¨(ãƒã‚ºãƒ«)ãŒã“ã®ãƒ•ãƒ¬ãƒ¼ãƒ ã«å‹•ã„ãŸç·šåˆ†ã«æ²¿ã£ã¦ç…™ã‚’å‡ºã™
 void GameScene::EmitMissileTrails()
 {
-    const float tailOffset = missileLength * 0.5f;   // ˆÊ’u‚Íƒ‚ƒfƒ‹‚Ì’†S‚È‚Ì‚ÅA‘S’·‚Ì”¼•ª‚¾‚¯Œã‚ë‚Ö‚¸‚ç‚·
+    const float tailOffset = missileLength * 0.5f;   // ä½ç½®ã¯ãƒ¢ãƒ‡ãƒ«ã®ä¸­å¿ƒãªã®ã§ã€å…¨é•·ã®åŠåˆ†ã ã‘å¾Œã‚ã¸ãšã‚‰ã™
     for (const Missile& m : missiles.GetMissiles())
     {
         XMFLOAT3 dir;
@@ -1894,98 +1971,98 @@ void GameScene::EmitMissileTrails()
 
 void GameScene::DrawEffectDebugUI()
 {
-    ImGui::Text(u8"—±‚Ì”: %d / %d", effects.GetParticleCount(), effects.maxParticles);
+    ImGui::Text(u8"ç²’ã®æ•°: %d / %d", effects.GetParticleCount(), effects.maxParticles);
 
     auto& im = effects.impact;
-    ImGui::SeparatorText(u8"ƒqƒbƒg");
-    ImGui::DragInt(u8"‰Î‰Ô‚Ì”##impact", &im.sparkCount, 0.2f, 0, 100);
-    ImGui::DragFloat(u8"‰Î‰Ô‚Ì‘¬‚³##impact", &im.sparkSpeed, 0.2f, 0.0f, 100.0f);
-    ImGui::DragFloat(u8"‰Î‰Ô‚Ìõ–½##impact", &im.sparkLife, 0.01f, 0.01f, 3.0f);
-    ImGui::DragFloat(u8"‰Î‰Ô‚Ì‘¾‚³##impact", &im.sparkSize, 0.005f, 0.0f, 1.0f);
-    ImGui::DragFloat(u8"‰Î‰Ô‚Ìˆø‚«L‚Î‚µ##impact", &im.sparkStretch, 0.001f, 0.0f, 0.5f, "%.3f");
-    ImGui::DragFloat(u8"‘MŒõ‚Ì‘å‚«‚³##impact", &im.flashSize, 0.05f, 0.0f, 20.0f);
-    ImGui::DragFloat(u8"‘MŒõ‚Ìõ–½##impact", &im.flashLife, 0.005f, 0.01f, 1.0f);
-    ImGui::DragFloat(u8"‰Œ‚Ì‘å‚«‚³##impact", &im.smokeSize, 0.02f, 0.0f, 10.0f);
-    ImGui::DragFloat(u8"‰Œ‚Ìõ–½##impact", &im.smokeLife, 0.02f, 0.0f, 5.0f);
-    ImGui::DragFloat(u8"“G‚Ì‘¬“x‚Ìˆø‚«Œp‚¬##impact", &im.inherit, 0.01f, 0.0f, 1.0f);
-    ImGui::DragFloat(u8"ƒ~ƒTƒCƒ‹–½’†‚Ì”{—¦", &effects.missileImpactScale, 0.05f, 0.1f, 10.0f);
+    ImGui::SeparatorText(u8"ãƒ’ãƒƒãƒˆ");
+    ImGui::DragInt(u8"ç«èŠ±ã®æ•°##impact", &im.sparkCount, 0.2f, 0, 100);
+    ImGui::DragFloat(u8"ç«èŠ±ã®é€Ÿã•##impact", &im.sparkSpeed, 0.2f, 0.0f, 100.0f);
+    ImGui::DragFloat(u8"ç«èŠ±ã®å¯¿å‘½##impact", &im.sparkLife, 0.01f, 0.01f, 3.0f);
+    ImGui::DragFloat(u8"ç«èŠ±ã®å¤ªã•##impact", &im.sparkSize, 0.005f, 0.0f, 1.0f);
+    ImGui::DragFloat(u8"ç«èŠ±ã®å¼•ãä¼¸ã°ã—##impact", &im.sparkStretch, 0.001f, 0.0f, 0.5f, "%.3f");
+    ImGui::DragFloat(u8"é–ƒå…‰ã®å¤§ãã•##impact", &im.flashSize, 0.05f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"é–ƒå…‰ã®å¯¿å‘½##impact", &im.flashLife, 0.005f, 0.01f, 1.0f);
+    ImGui::DragFloat(u8"ç…™ã®å¤§ãã•##impact", &im.smokeSize, 0.02f, 0.0f, 10.0f);
+    ImGui::DragFloat(u8"ç…™ã®å¯¿å‘½##impact", &im.smokeLife, 0.02f, 0.0f, 5.0f);
+    ImGui::DragFloat(u8"æ•µã®é€Ÿåº¦ã®å¼•ãç¶™ã##impact", &im.inherit, 0.01f, 0.0f, 1.0f);
+    ImGui::DragFloat(u8"ãƒŸã‚µã‚¤ãƒ«å‘½ä¸­ã®å€ç‡", &effects.missileImpactScale, 0.05f, 0.1f, 10.0f);
 
     auto& ex = effects.explosion;
-    ImGui::SeparatorText(u8"Œ‚’Ä‚Ì”š”­");
-    ImGui::DragFloat(u8"‘MŒõ‚Ì‘å‚«‚³##ex", &ex.flashSize, 0.1f, 0.0f, 50.0f);
-    ImGui::DragFloat(u8"‘MŒõ‚Ìõ–½##ex", &ex.flashLife, 0.005f, 0.01f, 1.0f);
-    ImGui::DragInt(u8"‰Î‚Ì‹Ê‚Ì”", &ex.fireCount, 0.2f, 0, 100);
-    ImGui::DragFloat(u8"‰Î‚Ì‹Ê‚Ì‘å‚«‚³", &ex.fireSize, 0.05f, 0.0f, 20.0f);
-    ImGui::DragFloat(u8"‰Î‚Ì‹Ê‚Ì–c‚ç‚İ", &ex.fireGrow, 0.05f, 0.1f, 10.0f);
-    ImGui::DragFloat(u8"‰Î‚Ì‹Ê‚Ìõ–½", &ex.fireLife, 0.01f, 0.05f, 5.0f);
-    ImGui::DragFloat(u8"‰Î‚Ì‹Ê‚Ì‘¬‚³", &ex.fireSpeed, 0.1f, 0.0f, 50.0f);
-    ImGui::DragInt(u8"•‰Œ‚Ì”", &ex.smokeCount, 0.2f, 0, 100);
-    ImGui::DragFloat(u8"•‰Œ‚Ì‘å‚«‚³", &ex.smokeSize, 0.05f, 0.0f, 20.0f);
-    ImGui::DragFloat(u8"•‰Œ‚Ì–c‚ç‚İ", &ex.smokeGrow, 0.05f, 0.1f, 10.0f);
-    ImGui::DragFloat(u8"•‰Œ‚Ìõ–½", &ex.smokeLife, 0.02f, 0.1f, 10.0f);
-    ImGui::DragFloat(u8"•‰Œ‚Ì‘¬‚³", &ex.smokeSpeed, 0.1f, 0.0f, 50.0f);
-    ImGui::DragFloat(u8"•‰Œ‚Ì’x‚ê", &ex.smokeDelay, 0.01f, 0.0f, 2.0f);
-    ImGui::DragInt(u8"‰Î‰Ô‚Ì”##ex", &ex.sparkCount, 0.2f, 0, 200);
-    ImGui::DragFloat(u8"‰Î‰Ô‚Ì‘¬‚³##ex", &ex.sparkSpeed, 0.2f, 0.0f, 100.0f);
-    ImGui::DragFloat(u8"‰Î‰Ô‚Ìõ–½##ex", &ex.sparkLife, 0.01f, 0.05f, 5.0f);
-    ImGui::DragFloat(u8"“G‚Ì‘¬“x‚Ìˆø‚«Œp‚¬##ex", &ex.inherit, 0.01f, 0.0f, 1.0f);
+    ImGui::SeparatorText(u8"æ’ƒå¢œã®çˆ†ç™º");
+    ImGui::DragFloat(u8"é–ƒå…‰ã®å¤§ãã•##ex", &ex.flashSize, 0.1f, 0.0f, 50.0f);
+    ImGui::DragFloat(u8"é–ƒå…‰ã®å¯¿å‘½##ex", &ex.flashLife, 0.005f, 0.01f, 1.0f);
+    ImGui::DragInt(u8"ç«ã®ç‰ã®æ•°", &ex.fireCount, 0.2f, 0, 100);
+    ImGui::DragFloat(u8"ç«ã®ç‰ã®å¤§ãã•", &ex.fireSize, 0.05f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"ç«ã®ç‰ã®è†¨ã‚‰ã¿", &ex.fireGrow, 0.05f, 0.1f, 10.0f);
+    ImGui::DragFloat(u8"ç«ã®ç‰ã®å¯¿å‘½", &ex.fireLife, 0.01f, 0.05f, 5.0f);
+    ImGui::DragFloat(u8"ç«ã®ç‰ã®é€Ÿã•", &ex.fireSpeed, 0.1f, 0.0f, 50.0f);
+    ImGui::DragInt(u8"é»’ç…™ã®æ•°", &ex.smokeCount, 0.2f, 0, 100);
+    ImGui::DragFloat(u8"é»’ç…™ã®å¤§ãã•", &ex.smokeSize, 0.05f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"é»’ç…™ã®è†¨ã‚‰ã¿", &ex.smokeGrow, 0.05f, 0.1f, 10.0f);
+    ImGui::DragFloat(u8"é»’ç…™ã®å¯¿å‘½", &ex.smokeLife, 0.02f, 0.1f, 10.0f);
+    ImGui::DragFloat(u8"é»’ç…™ã®é€Ÿã•", &ex.smokeSpeed, 0.1f, 0.0f, 50.0f);
+    ImGui::DragFloat(u8"é»’ç…™ã®é…ã‚Œ", &ex.smokeDelay, 0.01f, 0.0f, 2.0f);
+    ImGui::DragInt(u8"ç«èŠ±ã®æ•°##ex", &ex.sparkCount, 0.2f, 0, 200);
+    ImGui::DragFloat(u8"ç«èŠ±ã®é€Ÿã•##ex", &ex.sparkSpeed, 0.2f, 0.0f, 100.0f);
+    ImGui::DragFloat(u8"ç«èŠ±ã®å¯¿å‘½##ex", &ex.sparkLife, 0.01f, 0.05f, 5.0f);
+    ImGui::DragFloat(u8"æ•µã®é€Ÿåº¦ã®å¼•ãç¶™ã##ex", &ex.inherit, 0.01f, 0.0f, 1.0f);
 
     auto& tr = effects.trail;
-    ImGui::SeparatorText(u8"ƒ~ƒTƒCƒ‹‚Ì‰Œ");
-    ImGui::DragFloat(u8"ŠÔŠu", &tr.spacing, 0.01f, 0.05f, 5.0f);
-    ImGui::SetItemTooltip(u8"‰Œ‚ğ’u‚­ŠÔŠu(ƒ[ƒ‹ƒh’·)B¬‚³‚¢‚Ù‚Ç”Z‚­A—±‚ª‘‚¦‚é");
-    ImGui::DragFloat(u8"‘å‚«‚³##trail", &tr.size, 0.01f, 0.0f, 5.0f);
-    ImGui::DragFloat(u8"–c‚ç‚İ##trail", &tr.grow, 0.05f, 0.1f, 20.0f);
-    ImGui::DragFloat(u8"õ–½##trail", &tr.life, 0.02f, 0.05f, 10.0f);
-    ImGui::DragFloat(u8"”Z‚³##trail", &tr.alpha, 0.01f, 0.0f, 1.0f);
-    ImGui::DragFloat(u8"L‚ª‚è##trail", &tr.spread, 0.02f, 0.0f, 10.0f);
-    ImGui::DragFloat(u8"•¬ËŒõ‚Ì‘å‚«‚³", &tr.glowSize, 0.01f, 0.0f, 5.0f);
-    ImGui::ColorEdit3(u8"F##trail", &tr.color.x);
+    ImGui::SeparatorText(u8"ãƒŸã‚µã‚¤ãƒ«ã®ç…™");
+    ImGui::DragFloat(u8"é–“éš”", &tr.spacing, 0.01f, 0.05f, 5.0f);
+    ImGui::SetItemTooltip(u8"ç…™ã‚’ç½®ãé–“éš”(ãƒ¯ãƒ¼ãƒ«ãƒ‰é•·)ã€‚å°ã•ã„ã»ã©æ¿ƒãã€ç²’ãŒå¢—ãˆã‚‹");
+    ImGui::DragFloat(u8"å¤§ãã•##trail", &tr.size, 0.01f, 0.0f, 5.0f);
+    ImGui::DragFloat(u8"è†¨ã‚‰ã¿##trail", &tr.grow, 0.05f, 0.1f, 20.0f);
+    ImGui::DragFloat(u8"å¯¿å‘½##trail", &tr.life, 0.02f, 0.05f, 10.0f);
+    ImGui::DragFloat(u8"æ¿ƒã•##trail", &tr.alpha, 0.01f, 0.0f, 1.0f);
+    ImGui::DragFloat(u8"åºƒãŒã‚Š##trail", &tr.spread, 0.02f, 0.0f, 10.0f);
+    ImGui::DragFloat(u8"å™´å°„å…‰ã®å¤§ãã•", &tr.glowSize, 0.01f, 0.0f, 5.0f);
+    ImGui::ColorEdit3(u8"è‰²##trail", &tr.color.x);
 
     auto& bn = effects.burn;
-    ImGui::SeparatorText(u8"©‹@‚ÌŒ‚’ÄE’Ä—");
-    ImGui::DragFloat(u8"Œ‚’Ä‚Ì”š”­‚Ì”{—¦", &effects.playerExplosionScale, 0.05f, 0.1f, 10.0f);
-    ImGui::SetItemTooltip(u8"‹ó’†‚ÅHP‚ª0‚É‚È‚Á‚½uŠÔ‚Ì”š”­B‚±‚Ì‚ ‚Æ—‰º‚ª‘±‚­‚Ì‚Å¬‚³‚ß");
-    ImGui::DragFloat(u8"’Ä—‚Ì”š”­‚Ì”{—¦", &effects.crashExplosionScale, 0.05f, 0.1f, 10.0f);
-    ImGui::DragFloat(u8"ŠÔŠu##burn", &bn.spacing, 0.01f, 0.05f, 5.0f);
-    ImGui::DragFloat(u8"•‰Œ‚Ì‘å‚«‚³##burn", &bn.smokeSize, 0.01f, 0.0f, 5.0f);
-    ImGui::DragFloat(u8"•‰Œ‚Ì–c‚ç‚İ##burn", &bn.smokeGrow, 0.05f, 0.1f, 20.0f);
-    ImGui::DragFloat(u8"•‰Œ‚Ìõ–½##burn", &bn.smokeLife, 0.02f, 0.05f, 10.0f);
-    ImGui::DragFloat(u8"•‰Œ‚Ì”Z‚³##burn", &bn.smokeAlpha, 0.01f, 0.0f, 1.0f);
-    ImGui::DragFloat(u8"‰Š‚Ì‘å‚«‚³##burn", &bn.fireSize, 0.01f, 0.0f, 5.0f);
-    ImGui::DragFloat(u8"‰Š‚Ìõ–½##burn", &bn.fireLife, 0.01f, 0.01f, 3.0f);
+    ImGui::SeparatorText(u8"è‡ªæ©Ÿã®æ’ƒå¢œãƒ»å¢œè½");
+    ImGui::DragFloat(u8"æ’ƒå¢œã®çˆ†ç™ºã®å€ç‡", &effects.playerExplosionScale, 0.05f, 0.1f, 10.0f);
+    ImGui::SetItemTooltip(u8"ç©ºä¸­ã§HPãŒ0ã«ãªã£ãŸç¬é–“ã®çˆ†ç™ºã€‚ã“ã®ã‚ã¨è½ä¸‹ãŒç¶šãã®ã§å°ã•ã‚");
+    ImGui::DragFloat(u8"å¢œè½ã®çˆ†ç™ºã®å€ç‡", &effects.crashExplosionScale, 0.05f, 0.1f, 10.0f);
+    ImGui::DragFloat(u8"é–“éš”##burn", &bn.spacing, 0.01f, 0.05f, 5.0f);
+    ImGui::DragFloat(u8"é»’ç…™ã®å¤§ãã•##burn", &bn.smokeSize, 0.01f, 0.0f, 5.0f);
+    ImGui::DragFloat(u8"é»’ç…™ã®è†¨ã‚‰ã¿##burn", &bn.smokeGrow, 0.05f, 0.1f, 20.0f);
+    ImGui::DragFloat(u8"é»’ç…™ã®å¯¿å‘½##burn", &bn.smokeLife, 0.02f, 0.05f, 10.0f);
+    ImGui::DragFloat(u8"é»’ç…™ã®æ¿ƒã•##burn", &bn.smokeAlpha, 0.01f, 0.0f, 1.0f);
+    ImGui::DragFloat(u8"ç‚ã®å¤§ãã•##burn", &bn.fireSize, 0.01f, 0.0f, 5.0f);
+    ImGui::DragFloat(u8"ç‚ã®å¯¿å‘½##burn", &bn.fireLife, 0.01f, 0.01f, 3.0f);
 
-    // ©‹@‚Ì‘O•û40‚Éo‚·B“–‚Ä‚È‚­‚Ä‚àŒ©‚½–Ú‚ğŠm‚©‚ß‚ç‚ê‚é‚æ‚¤‚É‚·‚é
+    // è‡ªæ©Ÿã®å‰æ–¹40ã«å‡ºã™ã€‚å½“ã¦ãªãã¦ã‚‚è¦‹ãŸç›®ã‚’ç¢ºã‹ã‚ã‚‰ã‚Œã‚‹ã‚ˆã†ã«ã™ã‚‹
     XMFLOAT3 pp = plane.GetPosition();
     XMFLOAT3 fwd;
     XMStoreFloat3(&fwd, XMVector3Rotate(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), plane.GetRotation()));
     const XMFLOAT3 testPos = { pp.x + fwd.x * 40.0f, pp.y + fwd.y * 40.0f, pp.z + fwd.z * 40.0f };
     const XMFLOAT3 still = { 0.0f, 0.0f, 0.0f };
 
-    ImGui::SeparatorText(u8"ƒeƒXƒg");
-    if (ImGui::Button(u8"ƒqƒbƒg"))     effects.SpawnImpact(testPos, fwd, still, 1.0f, false);
+    ImGui::SeparatorText(u8"ãƒ†ã‚¹ãƒˆ");
+    if (ImGui::Button(u8"ãƒ’ãƒƒãƒˆ"))     effects.SpawnImpact(testPos, fwd, still, 1.0f, false);
     ImGui::SameLine();
-    if (ImGui::Button(u8"ƒ~ƒTƒCƒ‹–½’†")) effects.SpawnImpact(testPos, fwd, still, effects.missileImpactScale, true);
+    if (ImGui::Button(u8"ãƒŸã‚µã‚¤ãƒ«å‘½ä¸­")) effects.SpawnImpact(testPos, fwd, still, effects.missileImpactScale, true);
     ImGui::SameLine();
-    if (ImGui::Button(u8"”š”­"))       effects.SpawnExplosion(testPos, still, 1.0f);
-    ImGui::SetItemTooltip(u8"©‹@‚Ì‘O•û40‚Éo‚·");
+    if (ImGui::Button(u8"çˆ†ç™º"))       effects.SpawnExplosion(testPos, still, 1.0f);
+    ImGui::SetItemTooltip(u8"è‡ªæ©Ÿã®å‰æ–¹40ã«å‡ºã™");
 }
 
 void GameScene::UpdatePlaying(float dt)
 {
-    PROFILE_BEGIN(u8"©‹@EƒJƒƒ‰");
+    PROFILE_BEGIN(u8"è‡ªæ©Ÿãƒ»ã‚«ãƒ¡ãƒ©");
     plane.Update(dt);
-    // ‰EƒNƒŠƒbƒN‚ğ‰Ÿ‚µ‚Ä‚¢‚éŠÔ‚¾‚¯Œã•ûŠm”FB’²®ƒ‚[ƒh’†‚Íƒ}ƒEƒX‚ğUI‚Ég‚¤‚Ì‚Å–³Œø
+    // å³ã‚¯ãƒªãƒƒã‚¯ã‚’æŠ¼ã—ã¦ã„ã‚‹é–“ã ã‘å¾Œæ–¹ç¢ºèªã€‚èª¿æ•´ãƒ¢ãƒ¼ãƒ‰ä¸­ã¯ãƒã‚¦ã‚¹ã‚’UIã«ä½¿ã†ã®ã§ç„¡åŠ¹
     const bool lookBack = !adjustMode && (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
     camera.FollowTarget(plane.GetPosition(), plane.GetCameraRotation(), dt, plane.IsBoosting(), lookBack);
-    // „q‘¬“x‚ğ0Aƒu[ƒXƒg‘¬“x‚ğ1‚Æ‚µ‚Ä‰æŠp‚ğŒˆ‚ß‚éBImGui‚Å”{—¦1‚É‚µ‚Ä‚à0œZ‚µ‚È‚¢‚æ‚¤ƒK[ƒh
+    // å·¡èˆªé€Ÿåº¦ã‚’0ã€ãƒ–ãƒ¼ã‚¹ãƒˆé€Ÿåº¦ã‚’1ã¨ã—ã¦ç”»è§’ã‚’æ±ºã‚ã‚‹ã€‚ImGuiã§å€ç‡1ã«ã—ã¦ã‚‚0é™¤ç®—ã—ãªã„ã‚ˆã†ã‚¬ãƒ¼ãƒ‰
     const float boostSpeed = plane.baseSpeed * plane.boostMultiplier;
     const float speedRange = (std::max)(boostSpeed - plane.baseSpeed, 0.001f);
     camera.UpdateFov((plane.GetCurrentSpeed() - plane.baseSpeed) / speedRange, dt);
     PROFILE_END();
 
-    // ƒ~ƒTƒCƒ‹‚Í–¢À‘•‚È‚Ì‚ÅA‘I‘ğ’†‚ÍŒ‚‚½‚È‚¢B
-    // weapon.Update()©‘Ì‚Í–ˆƒtƒŒ[ƒ€ŒÄ‚Ô‚Ì‚ÅAØ‚è‘Ö‚¦‚Ä‚à”ò‚ñ‚Å‚¢‚é’e‚Íi‚İ‘±‚¯‚é
+    // ãƒŸã‚µã‚¤ãƒ«ã¯æœªå®Ÿè£…ãªã®ã§ã€é¸æŠä¸­ã¯æ’ƒãŸãªã„ã€‚
+    // weapon.Update()è‡ªä½“ã¯æ¯ãƒ•ãƒ¬ãƒ¼ãƒ å‘¼ã¶ã®ã§ã€åˆ‡ã‚Šæ›¿ãˆã¦ã‚‚é£›ã‚“ã§ã„ã‚‹å¼¾ã¯é€²ã¿ç¶šã‘ã‚‹
     bool triggerHeld = !adjustMode && (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
     bool firing = triggerHeld && (currentWeapon == WeaponType::Gun);
     XMVECTOR forwardV = plane.GetAimDirection();
@@ -2006,8 +2083,8 @@ void GameScene::UpdatePlaying(float dt)
         gunWorldPositions.push_back(gunPos);
     }
 
-    // —ƒ‰º‚ÌƒpƒCƒƒ“‚Ìƒ[ƒ‹ƒhÀ•WB
-    // ”­ËˆÊ’u‚Æ“‹Ú•\¦‚Å“¯‚¶’l‚ğg‚í‚È‚¢‚ÆAŒ‚‚Á‚½uŠÔ‚ÉuŠÔˆÚ“®‚µ‚ÄŒ©‚¦‚é
+    // ç¿¼ä¸‹ã®ãƒ‘ã‚¤ãƒ­ãƒ³ã®ãƒ¯ãƒ¼ãƒ«ãƒ‰åº§æ¨™ã€‚
+    // ç™ºå°„ä½ç½®ã¨æ­è¼‰è¡¨ç¤ºã§åŒã˜å€¤ã‚’ä½¿ã‚ãªã„ã¨ã€æ’ƒã£ãŸç¬é–“ã«ç¬é–“ç§»å‹•ã—ã¦è¦‹ãˆã‚‹
     std::vector<XMFLOAT3> missileWorldPositions;
     for (int i = 0; i < 2; i++)
     {
@@ -2020,14 +2097,14 @@ void GameScene::UpdatePlaying(float dt)
         missileWorldPositions.push_back(pylonPos);
     }
 
-    PROFILE_BEGIN(u8"•Ší");
+    PROFILE_BEGIN(u8"æ­¦å™¨");
     weapon.Update(dt, firing, gunWorldPositions, forwardV, enemies);
 
-    // ”òãÄ’†‚Ìƒ~ƒTƒCƒ‹‚ÍA‘I‘ğ’†‚©‚Ç‚¤‚©‚ÉŠÖ‚í‚ç‚¸i‚ß‚éB
-    // ‚±‚±‚ğ•ªŠò‚Ì’†‚É“ü‚ê‚é‚ÆA•Ší‚ğØ‚è‘Ö‚¦‚½uŠÔ‚É‹ó’†‚ÅÃ~‚·‚é
+    // é£›ç¿”ä¸­ã®ãƒŸã‚µã‚¤ãƒ«ã¯ã€é¸æŠä¸­ã‹ã©ã†ã‹ã«é–¢ã‚ã‚‰ãšé€²ã‚ã‚‹ã€‚
+    // ã“ã“ã‚’åˆ†å²ã®ä¸­ã«å…¥ã‚Œã‚‹ã¨ã€æ­¦å™¨ã‚’åˆ‡ã‚Šæ›¿ãˆãŸç¬é–“ã«ç©ºä¸­ã§é™æ­¢ã™ã‚‹
     missiles.UpdateMissiles(dt, enemies);
 
-    // ƒƒbƒN‚ªi‚Ş‚Ì‚Íƒ~ƒTƒCƒ‹‚ğ‘I‚ñ‚Å‚¢‚éŠÔ‚¾‚¯
+    // ãƒ­ãƒƒã‚¯ãŒé€²ã‚€ã®ã¯ãƒŸã‚µã‚¤ãƒ«ã‚’é¸ã‚“ã§ã„ã‚‹é–“ã ã‘
     if (currentWeapon == WeaponType::Missile)
     {
         missiles.UpdateLockOn(dt, planePos, forwardV, enemies);
@@ -2055,8 +2132,8 @@ void GameScene::UpdatePlaying(float dt)
 
     if (plane.IsBoosting())
     {
-        // š”r‹C‚Íu‹@ñ‚Ì‹tv‚Å‚Í‚È‚­uÀÛ‚Éi‚ñ‚Å‚¢‚é•ûŒü‚Ì‹tv‚Öo‚·B
-        //   A/D‚Ì‰¡ˆÚ“®’†‚ÉA”r‹C‚ª‹@‘Ì‚Ì^‰¡‚Ö‚«o‚µ‚Ä‚µ‚Ü‚¤–â‘è‚Ö‚Ì‘ÎôB
+        // â˜…æ’æ°—ã¯ã€Œæ©Ÿé¦–ã®é€†ã€ã§ã¯ãªãã€Œå®Ÿéš›ã«é€²ã‚“ã§ã„ã‚‹æ–¹å‘ã®é€†ã€ã¸å‡ºã™ã€‚
+        //   A/Dã®æ¨ªç§»å‹•ä¸­ã«ã€æ’æ°—ãŒæ©Ÿä½“ã®çœŸæ¨ªã¸å¹ãå‡ºã—ã¦ã—ã¾ã†å•é¡Œã¸ã®å¯¾ç­–ã€‚
         XMVECTOR velV = XMLoadFloat3(&planeVel);
         float speed = XMVectorGetX(XMVector3Length(velV));
 
@@ -2067,7 +2144,7 @@ void GameScene::UpdatePlaying(float dt)
         }
         else
         {
-            // Ã~‚É‹ß‚¢‚Æ‘¬“x‚©‚çŒü‚«‚ğŒˆ‚ß‚ç‚ê‚È‚¢‚Ì‚ÅA‹@ñ‚Ì‹t‚ğg‚¤
+            // é™æ­¢ã«è¿‘ã„ã¨é€Ÿåº¦ã‹ã‚‰å‘ãã‚’æ±ºã‚ã‚‰ã‚Œãªã„ã®ã§ã€æ©Ÿé¦–ã®é€†ã‚’ä½¿ã†
             XMMATRIX rotMat = XMMatrixRotationQuaternion(plane.GetRotation());
             backwardVec = XMVectorNegate(
                 XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat));
@@ -2076,7 +2153,7 @@ void GameScene::UpdatePlaying(float dt)
         XMFLOAT3 backwardDir;
         XMStoreFloat3(&backwardDir, backwardVec);
 
-        // —¼—ƒ‚ÌˆÊ’u
+        // ä¸¡ç¿¼ã®ä½ç½®
         XMFLOAT3 currentWingPos[2];
         for (int i = 0; i < 2; i++)
         {
@@ -2086,7 +2163,7 @@ void GameScene::UpdatePlaying(float dt)
             XMStoreFloat3(&currentWingPos[i], planePosV + worldOffset);
         }
 
-        // ‰‰ñ‚Í‘OƒtƒŒ[ƒ€ˆÊ’u‚ª–³‚¢‚Ì‚ÅA¡‚ÌˆÊ’u‚Å–„‚ß‚Ä•âŠÔ‚ğ–³Œø‰»‚·‚é
+        // åˆå›ã¯å‰ãƒ•ãƒ¬ãƒ¼ãƒ ä½ç½®ãŒç„¡ã„ã®ã§ã€ä»Šã®ä½ç½®ã§åŸ‹ã‚ã¦è£œé–“ã‚’ç„¡åŠ¹åŒ–ã™ã‚‹
         if (firstEngineUpdate)
         {
             for (int i = 0; i < 3; i++) prevEnginePos[i] = currentEnginePos[i];
@@ -2108,23 +2185,23 @@ void GameScene::UpdatePlaying(float dt)
     }
     else
     {
-        // šƒu[ƒXƒg‚ğØ‚Á‚ÄˆÚ“®‚µ‚½‚ ‚ÆÄŠJ‚µ‚½‚Æ‚«‚ÉA
-        //   —£‚ê‚½2“_‚ğŒ‹‚ñ‚Å’·‚¢ü‚ªo‚Ä‚µ‚Ü‚í‚È‚¢‚æ‚¤ƒŠƒZƒbƒg‚·‚é
+        // â˜…ãƒ–ãƒ¼ã‚¹ãƒˆã‚’åˆ‡ã£ã¦ç§»å‹•ã—ãŸã‚ã¨å†é–‹ã—ãŸã¨ãã«ã€
+        //   é›¢ã‚ŒãŸ2ç‚¹ã‚’çµã‚“ã§é•·ã„ç·šãŒå‡ºã¦ã—ã¾ã‚ãªã„ã‚ˆã†ãƒªã‚»ãƒƒãƒˆã™ã‚‹
         firstEngineUpdate = true;
     }
 
-    PROFILE_BEGIN(u8"“GAI");
+    PROFILE_BEGIN(u8"æ•µAI");
     for (auto& e : enemies)
     {
         e.UpdateAI(dt, planePos, plane.GetVelocity());
     }
     PROFILE_END();
 
-    // ”»’è‚Íu‰½‚ª‹N‚«‚½‚©v‚ğhitEvents‚Ö‹L˜^‚·‚é‚¾‚¯‚É‚µAŒ©‚½–Ú‚ÍHandleHitEvents‚Åo‚·
-    // ‰Œ‚Í”»’è‚Ì‘O‚Éo‚·B–½’†‚â’……‚ÅÁ‚¦‚éƒ~ƒTƒCƒ‹‚àAÅŒã‚É”ò‚ñ‚¾‹æŠÔ‚Ü‚Å‰Œ‚ªc‚é
+    // åˆ¤å®šã¯ã€Œä½•ãŒèµ·ããŸã‹ã€ã‚’hitEventsã¸è¨˜éŒ²ã™ã‚‹ã ã‘ã«ã—ã€è¦‹ãŸç›®ã¯HandleHitEventsã§å‡ºã™
+    // ç…™ã¯åˆ¤å®šã®å‰ã«å‡ºã™ã€‚å‘½ä¸­ã‚„ç€æ°´ã§æ¶ˆãˆã‚‹ãƒŸã‚µã‚¤ãƒ«ã‚‚ã€æœ€å¾Œã«é£›ã‚“ã åŒºé–“ã¾ã§ç…™ãŒæ®‹ã‚‹
     EmitMissileTrails();
 
-    PROFILE_BEGIN(u8"“–‚½‚è”»’è");
+    PROFILE_BEGIN(u8"å½“ãŸã‚Šåˆ¤å®š");
     hitEvents.clear();
     ResolveCollisions();
     const bool crashedIntoSea = CheckPlaneHitSea();
@@ -2137,40 +2214,40 @@ void GameScene::UpdatePlaying(float dt)
     prevPlanePos = planePos;
     firstPlaneUpdate = false;
 
-    PROFILE_BEGIN(u8"‰Œƒp[ƒeƒBƒNƒ‹XV");
+    PROFILE_BEGIN(u8"ç…™ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«æ›´æ–°");
     UpdateSmokeParticles(dt);
     PROFILE_END();
 
-    // ‰Š‚Íƒp[ƒeƒBƒNƒ‹‚Å‚Í‚È‚­1‚Â‚Ì‰~ƒƒbƒVƒ…B’·‚³‚¾‚¯‚ğXV‚·‚é
+    // ç‚ã¯ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ã§ã¯ãªã1ã¤ã®å††éŒãƒ¡ãƒƒã‚·ãƒ¥ã€‚é•·ã•ã ã‘ã‚’æ›´æ–°ã™ã‚‹
     exhaust.Update(dt, plane.IsBoosting() ? 1.0f : 0.0f);
 
 
-    // ƒV[ƒ“‚ğØ‚è‘Ö‚¦‚¸A“¯‚¶¢ŠE‚Ì‚Ü‚ÜResultƒtƒF[ƒY‚Ö“ü‚éB
-    // ‚±‚ê‚ÅŒˆ’…‚Ì©‹@‚ÌˆÊ’u‚ğƒJƒƒ‰‚ª‚»‚Ì‚Ü‚Üü‰ñ‚Å‚«‚éB
+    // ã‚·ãƒ¼ãƒ³ã‚’åˆ‡ã‚Šæ›¿ãˆãšã€åŒã˜ä¸–ç•Œã®ã¾ã¾Resultãƒ•ã‚§ãƒ¼ã‚ºã¸å…¥ã‚‹ã€‚
+    // ã“ã‚Œã§æ±ºç€æ™‚ã®è‡ªæ©Ÿã®ä½ç½®ã‚’ã‚«ãƒ¡ãƒ©ãŒãã®ã¾ã¾å‘¨å›ã§ãã‚‹ã€‚
     if (plane.IsDead())
     {
-        // ©•ª‚ÅŠC‚É“Ë‚Á‚ñ‚¾‚Æ‚«‚Í—‚¿‚é‰ß’ö‚ª–³‚¢‚Ì‚ÅA‚»‚Ì‚Ü‚ÜŒˆ’…‚É‚·‚é
+        // è‡ªåˆ†ã§æµ·ã«çªã£è¾¼ã‚“ã ã¨ãã¯è½ã¡ã‚‹éç¨‹ãŒç„¡ã„ã®ã§ã€ãã®ã¾ã¾æ±ºç€ã«ã™ã‚‹
         if (crashedIntoSea) EnterResult(ResultKind::GameOver);
         else                EnterFalling();
         return;
     }
     if (CheckClearCondition())
     {
-        EnterResult(ResultKind::Clear);
+        EnterKillCam();
         return;
     }
 }
 
-// Œ‚’ÄŒãA‹@‘Ì‚ª”R‚¦‚È‚ª‚çŠC‚Ö—‚¿‚Ä‚¢‚­B‘€ì‚ÍŒø‚©‚¸AŠC–Ê‚É“Í‚¢‚½‚çResult‚Ö
+// æ’ƒå¢œå¾Œã€æ©Ÿä½“ãŒç‡ƒãˆãªãŒã‚‰æµ·ã¸è½ã¡ã¦ã„ãã€‚æ“ä½œã¯åŠ¹ã‹ãšã€æµ·é¢ã«å±Šã„ãŸã‚‰Resultã¸
 void GameScene::UpdateFalling(float dt)
 {
     fallTimer += dt;
 
     plane.UpdateFalling(dt);
-    // Œü‚«‚ÍPlane‚ªŒ‚’Ä‚Ì’l‚ÅŒÅ’è‚µ‚Ä‚¢‚é‚Ì‚ÅAƒJƒƒ‰‚ÍŒ‚’Ä‚ÌŒü‚«‚Ì‚Ü‚ÜŒã‚ë‚©‚ç’Ç‚¤
+    // å‘ãã¯PlaneãŒæ’ƒå¢œæ™‚ã®å€¤ã§å›ºå®šã—ã¦ã„ã‚‹ã®ã§ã€ã‚«ãƒ¡ãƒ©ã¯æ’ƒå¢œæ™‚ã®å‘ãã®ã¾ã¾å¾Œã‚ã‹ã‚‰è¿½ã†
     camera.FollowTarget(plane.GetPosition(), plane.GetCameraRotation(), dt, false);
 
-    // “G‚Í„‰ñ‚¾‚¯‘±‚¯‚³‚¹‚é(UpdateAI‚Å‚Í‚È‚¢‚Ì‚ÅŒ‚‚Á‚Ä‚±‚È‚¢)BResult‚Æ“¯‚¶
+    // æ•µã¯å·¡å›ã ã‘ç¶šã‘ã•ã›ã‚‹(UpdateAIã§ã¯ãªã„ã®ã§æ’ƒã£ã¦ã“ãªã„)ã€‚Resultã¨åŒã˜
     for (auto& e : enemies)
         e.Update(dt);
 
@@ -2183,7 +2260,7 @@ void GameScene::UpdateFalling(float dt)
     const bool hitSea = CheckPlaneHitSea();
     HandleHitEvents();
 
-    // ’……‚µ‚½ƒtƒŒ[ƒ€‚Íü•ª‚ªŠC–Ê‰º‚Ü‚ÅL‚Ñ‚Ä‚¢‚é‚Ì‚ÅA‰Œ‚ğo‚³‚È‚¢(ö‚Á‚½‰Œ‚ª“§‚¯‚ÄŒ©‚¦‚é)
+    // ç€æ°´ã—ãŸãƒ•ãƒ¬ãƒ¼ãƒ ã¯ç·šåˆ†ãŒæµ·é¢ä¸‹ã¾ã§ä¼¸ã³ã¦ã„ã‚‹ã®ã§ã€ç…™ã‚’å‡ºã•ãªã„(æ½œã£ãŸç…™ãŒé€ã‘ã¦è¦‹ãˆã‚‹)
     if (!hitSea)
         effects.EmitBurningTrail(prevPlanePos, planePos, plane.GetVelocity());
 
@@ -2195,37 +2272,37 @@ void GameScene::UpdateFalling(float dt)
 
 void GameScene::Render()
 {
-    // ImGuiƒtƒŒ[ƒ€ŠJn
+    // ImGuiãƒ•ãƒ¬ãƒ¼ãƒ é–‹å§‹
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
 
     renderer.Begin();
 
-    // GPUŠÔ‚ÌŒv‘ª‚Í‚±‚±‚©‚çBPresent‚Ì’¼‘O‚Å•Â‚¶‚é
+    // GPUæ™‚é–“ã®è¨ˆæ¸¬ã¯ã“ã“ã‹ã‚‰ã€‚Presentã®ç›´å‰ã§é–‰ã˜ã‚‹
     Profiler::Get().BeginGPU();
 
-    // Ë‰e‚Í9‰ÓŠ‚Å“¯‚¶‚à‚Ì‚ğì‚è’¼‚µ‚Ä‚¢‚½‚Ì‚ÅA‚±‚±‚Å1“x‚¾‚¯ì‚Á‚Äg‚¢‰ñ‚·B
-    // ƒAƒXƒyƒNƒg‚ÍƒŒƒ“ƒ_[ƒ^[ƒQƒbƒg‚ÌÀƒTƒCƒY‚©‚çæ‚é‚Ì‚ÅA
-    // ƒEƒBƒ“ƒhƒE‚ÌƒŠƒTƒCƒY‚âƒtƒ‹ƒXƒNƒŠ[ƒ“‚É‚»‚Ì‚Ü‚Ü’Ç]‚·‚éB
+    // å°„å½±ã¯9ç®‡æ‰€ã§åŒã˜ã‚‚ã®ã‚’ä½œã‚Šç›´ã—ã¦ã„ãŸã®ã§ã€ã“ã“ã§1åº¦ã ã‘ä½œã£ã¦ä½¿ã„å›ã™ã€‚
+    // ã‚¢ã‚¹ãƒšã‚¯ãƒˆã¯ãƒ¬ãƒ³ãƒ€ãƒ¼ã‚¿ãƒ¼ã‚²ãƒƒãƒˆã®å®Ÿã‚µã‚¤ã‚ºã‹ã‚‰å–ã‚‹ã®ã§ã€
+    // ã‚¦ã‚£ãƒ³ãƒ‰ã‚¦ã®ãƒªã‚µã‚¤ã‚ºã‚„ãƒ•ãƒ«ã‚¹ã‚¯ãƒªãƒ¼ãƒ³ã«ãã®ã¾ã¾è¿½å¾“ã™ã‚‹ã€‚
     const float aspect = renderer.GetAspect();
     const XMMATRIX proj = XMMatrixPerspectiveFovLH(camera.GetFovRadians(), aspect, 0.1f, 1000.0f);
 
     XMMATRIX rotMat = XMMatrixRotationQuaternion(plane.GetRotation());
     XMVECTOR shipForward = XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat);
 
-    // ‹ó‚ÆŠC‚Í”Â‚ğL‚°A‰“•û‚Ü‚Å“Í‚­proj‚Å•`‚­B
-    // ’Êí‚Ìfar(1000)‚Ì‚Ü‚Ü‚¾‚Æ”Â‚Ì’[‚ª‹ŠE‚Ì’†‚ÅØ‚êA‚»‚±‚©‚ç”wŒiF(ˆÃ‚¢®)‚ª
-    // ’n•½ü‚Ìã‚É‘Ñ‚É‚È‚Á‚Ä”`‚¢‚Ä‚µ‚Ü‚¤B
-    // [“x‚Í‘‚«‚Ü‚È‚¢İ’è(depthStateSky)‚È‚Ì‚ÅA”wŒi‚¾‚¯•Ê‚Ìproj‚ğg‚Á‚Ä‚à
-    // ‚±‚Ì‚ ‚Æ‚Ì‹@‘Ì‚âƒGƒtƒFƒNƒg‚Ì•`‰æ‚É‚Í‰e‹¿‚µ‚È‚¢B
-    // UV‚Íƒ[ƒ‹ƒhÀ•W‚©‚çì‚Á‚Ä‚¢‚é‚Ì‚ÅA”Â‚ğL‚°‚Ä‚àƒeƒNƒXƒ`ƒƒ‚Ì×‚©‚³‚Í•Ï‚í‚ç‚È‚¢B
+    // ç©ºã¨æµ·ã¯æ¿ã‚’åºƒã’ã€é æ–¹ã¾ã§å±Šãprojã§æãã€‚
+    // é€šå¸¸ã®far(1000)ã®ã¾ã¾ã ã¨æ¿ã®ç«¯ãŒè¦–ç•Œã®ä¸­ã§åˆ‡ã‚Œã€ãã“ã‹ã‚‰èƒŒæ™¯è‰²(æš—ã„ç´º)ãŒ
+    // åœ°å¹³ç·šã®ä¸Šã«å¸¯ã«ãªã£ã¦è¦—ã„ã¦ã—ã¾ã†ã€‚
+    // æ·±åº¦ã¯æ›¸ãè¾¼ã¾ãªã„è¨­å®š(depthStateSky)ãªã®ã§ã€èƒŒæ™¯ã ã‘åˆ¥ã®projã‚’ä½¿ã£ã¦ã‚‚
+    // ã“ã®ã‚ã¨ã®æ©Ÿä½“ã‚„ã‚¨ãƒ•ã‚§ã‚¯ãƒˆã®æç”»ã«ã¯å½±éŸ¿ã—ãªã„ã€‚
+    // UVã¯ãƒ¯ãƒ¼ãƒ«ãƒ‰åº§æ¨™ã‹ã‚‰ä½œã£ã¦ã„ã‚‹ã®ã§ã€æ¿ã‚’åºƒã’ã¦ã‚‚ãƒ†ã‚¯ã‚¹ãƒãƒ£ã®ç´°ã‹ã•ã¯å¤‰ã‚ã‚‰ãªã„ã€‚
     const float backgroundExtent = 20.0f;
     const XMMATRIX backgroundScale = XMMatrixScaling(backgroundExtent, 1.0f, backgroundExtent);
     const XMMATRIX backgroundProj =
         XMMatrixPerspectiveFovLH(camera.GetFovRadians(), aspect, 0.1f, 80000.0f);
 
-    PROFILE_BEGIN(u8"‹óEŠCE‰_");
+    PROFILE_BEGIN(u8"ç©ºãƒ»æµ·ãƒ»é›²");
     MatrixBuffer skyTop;
     skyTop.world = XMMatrixTranspose(
         backgroundScale * XMMatrixTranslation(camera.position.x, 100.0f, camera.position.z));
@@ -2241,11 +2318,11 @@ void GameScene::Render()
     skyBottom.proj = XMMatrixTranspose(backgroundProj);
     renderer.SetMatrix(skyBottom);
     renderer.DrawSkyBottom(camera.position, sceneTime);
-    // ‰_‚Í•s“§–¾•¨‚ÌŒã‚Éƒ{ƒŠƒ…[ƒ€‚Å•`‚­(‰º‚Ìu‰_(ƒ{ƒŠƒ…[ƒ€)v)
+    // é›²ã¯ä¸é€æ˜ç‰©ã®å¾Œã«ãƒœãƒªãƒ¥ãƒ¼ãƒ ã§æã(ä¸‹ã®ã€Œé›²(ãƒœãƒªãƒ¥ãƒ¼ãƒ )ã€)
 
     PROFILE_END();
 
-    PROFILE_BEGIN(u8"ƒ‚ƒfƒ‹(©‹@E“G)");
+    PROFILE_BEGIN(u8"ãƒ¢ãƒ‡ãƒ«(è‡ªæ©Ÿãƒ»æ•µ)");
     XMFLOAT3 planePos = plane.GetPosition();
     XMMATRIX rot = XMMatrixRotationQuaternion(plane.GetRotation());
     MatrixBuffer mb;
@@ -2254,7 +2331,7 @@ void GameScene::Render()
         XMMatrixTranslation(planePos.x, planePos.y, planePos.z));
     mb.view = XMMatrixTranspose(camera.GetViewMatrix());
     mb.proj = XMMatrixTranspose(proj);
-    // Œ‚’ÄŒã‚à—‰º’†‚Í‹@‘Ì‚ğ•`‚­BŠC‚É“Ë‚Á‚ñ‚¾‚çÁ‚·
+    // æ’ƒå¢œå¾Œã‚‚è½ä¸‹ä¸­ã¯æ©Ÿä½“ã‚’æãã€‚æµ·ã«çªã£è¾¼ã‚“ã ã‚‰æ¶ˆã™
     if (IsPlaneVisible())
         playerModel.Draw(renderer, mb);
 
@@ -2271,14 +2348,28 @@ void GameScene::Render()
         emb.proj = XMMatrixTranspose(proj);
         enemyModel.Draw(renderer, emb);
     }
+
+    // ã‚­ãƒ«ã‚«ãƒ¡ãƒ©ä¸­ã¯ã€æœ€å¾Œã«è½ã¡ãŸæ©Ÿä½“ã‚’æ®‹éª¸ã¨ã—ã¦æã
+    if (phase == Phase::KillCam)
+    {
+        const XMMATRIX wreckRot = XMMatrixRotationRollPitchYaw(0.0f, 0.0f, killCam.spin) *
+                                  XMMatrixRotationQuaternion(XMLoadFloat4(&killCam.rot));
+        MatrixBuffer wmb;
+        wmb.world = XMMatrixTranspose(
+            XMMatrixScaling(modelScale, modelScale, modelScale) * wreckRot *
+            XMMatrixTranslation(killCam.pos.x, killCam.pos.y, killCam.pos.z));
+        wmb.view = XMMatrixTranspose(camera.GetViewMatrix());
+        wmb.proj = XMMatrixTranspose(proj);
+        enemyModel.Draw(renderer, wmb);
+    }
     PROFILE_END();
 
-    // •¬Ë‰Š‚ÌƒmƒYƒ‹ˆÊ’uB‰Š‚Í”¼“§–¾‚È‚Ì‚Å•`‚­‚Ì‚Í•s“§–¾•¨‚ÌŒã(‰º‚Ìu”¼“§–¾v)‚ÅA
-    // ‚±‚±‚Å‚Íƒuƒ‰[‚Ì’†S‚¾‚¯æ‚É‹‚ß‚é
+    // å™´å°„ç‚ã®ãƒã‚ºãƒ«ä½ç½®ã€‚ç‚ã¯åŠé€æ˜ãªã®ã§æãã®ã¯ä¸é€æ˜ç‰©ã®å¾Œ(ä¸‹ã®ã€ŒåŠé€æ˜ã€)ã§ã€
+    // ã“ã“ã§ã¯ãƒ–ãƒ©ãƒ¼ã®ä¸­å¿ƒã ã‘å…ˆã«æ±‚ã‚ã‚‹
     XMFLOAT2 engineScreenUV = { 0.5f, 0.5f };
     bool engineOnScreen = false;
     XMFLOAT3 nozzles[3];
-    const bool drawExhaust = !plane.IsDead();   // Œ‚’ÄŒã‚Í‰Š‚ğo‚³‚È‚¢BengineOnScreen‚ªfalse‚Ì‚Ü‚Ü‚È‚Ì‚Åƒuƒ‰[‚àØ‚ê‚é
+    const bool drawExhaust = !plane.IsDead();   // æ’ƒå¢œå¾Œã¯ç‚ã‚’å‡ºã•ãªã„ã€‚engineOnScreenãŒfalseã®ã¾ã¾ãªã®ã§ãƒ–ãƒ©ãƒ¼ã‚‚åˆ‡ã‚Œã‚‹
     if (drawExhaust)
     {
         for (int i = 0; i < 3; i++)
@@ -2289,8 +2380,8 @@ void GameScene::Render()
             XMStoreFloat3(&nozzles[i], XMLoadFloat3(&planePos) + worldOffset);
         }
 
-        // ƒuƒ‰[‚Ì’†S‚Í3ƒmƒYƒ‹‚Ì•½‹Ï‚ğƒXƒNƒŠ[ƒ“‚Ö“Š‰e‚µ‚½‚à‚ÌB
-        // ƒJƒƒ‰‚ÌŒã‚ë(w<=0)‚É‰ñ‚Á‚½‚Æ‚«‚Í“Š‰e‚ª”½“]‚·‚é‚Ì‚Åƒuƒ‰[‚ğØ‚é
+        // ãƒ–ãƒ©ãƒ¼ã®ä¸­å¿ƒã¯3ãƒã‚ºãƒ«ã®å¹³å‡ã‚’ã‚¹ã‚¯ãƒªãƒ¼ãƒ³ã¸æŠ•å½±ã—ãŸã‚‚ã®ã€‚
+        // ã‚«ãƒ¡ãƒ©ã®å¾Œã‚(w<=0)ã«å›ã£ãŸã¨ãã¯æŠ•å½±ãŒåè»¢ã™ã‚‹ã®ã§ãƒ–ãƒ©ãƒ¼ã‚’åˆ‡ã‚‹
         XMVECTOR center = XMVectorZero();
         for (int i = 0; i < 3; i++) center += XMLoadFloat3(&nozzles[i]);
         center = XMVectorScale(center, 1.0f / 3.0f);
@@ -2305,7 +2396,7 @@ void GameScene::Render()
         }
     }
 
-    PROFILE_BEGIN(u8"’e");
+    PROFILE_BEGIN(u8"å¼¾");
     for (const auto& bullet : weapon.GetBullets())
     {
         MatrixBuffer bm;
@@ -2317,7 +2408,7 @@ void GameScene::Render()
         renderer.DrawBullet();
     }
 
-    // ƒ~ƒTƒCƒ‹
+    // ãƒŸã‚µã‚¤ãƒ«
     for (const auto& m : missiles.GetMissiles())
     {
         XMFLOAT3 dir;
@@ -2337,10 +2428,10 @@ void GameScene::Render()
         missileModel.Draw(renderer, bm);
     }
 
-    // —ƒ‰º‚É’İ‚Á‚Ä‚ ‚éƒ~ƒTƒCƒ‹B
-    // ˆÊ’u‚Íó‘Ô‚Æ‚µ‚Ä‚½‚¸A©‹@‚Ìp¨‚©‚ç‚±‚±‚Å‘g‚İ—§‚Ä‚éB
-    // À‹@“¯—l‚É•Ší‚Ì‘I‘ğ‚ÉŠÖ‚í‚ç‚¸í‚ÉŒ©‚¹‚éB
-    if (IsPlaneVisible())   // ‹@‘Ì‚ğ•`‚©‚È‚¢‚Æ‚«‚Í’İ‚è‰º‚°‚à•`‚©‚È‚¢
+    // ç¿¼ä¸‹ã«åŠã£ã¦ã‚ã‚‹ãƒŸã‚µã‚¤ãƒ«ã€‚
+    // ä½ç½®ã¯çŠ¶æ…‹ã¨ã—ã¦æŒãŸãšã€è‡ªæ©Ÿã®å§¿å‹¢ã‹ã‚‰ã“ã“ã§çµ„ã¿ç«‹ã¦ã‚‹ã€‚
+    // å®Ÿæ©ŸåŒæ§˜ã«æ­¦å™¨ã®é¸æŠã«é–¢ã‚ã‚‰ãšå¸¸ã«è¦‹ã›ã‚‹ã€‚
+    if (IsPlaneVisible())   // æ©Ÿä½“ã‚’æã‹ãªã„ã¨ãã¯åŠã‚Šä¸‹ã’ã‚‚æã‹ãªã„
     {
         XMFLOAT3 pylonBase = plane.GetPosition();
         XMVECTOR pylonBaseV = XMLoadFloat3(&pylonBase);
@@ -2359,7 +2450,7 @@ void GameScene::Render()
             MatrixBuffer bm;
             bm.world = XMMatrixTranspose(
                 MissileModelFix() *
-                XMMatrixRotationQuaternion(plane.GetRotation()) *   // ©‹@‚Æ“¯‚¶p¨
+                XMMatrixRotationQuaternion(plane.GetRotation()) *   // è‡ªæ©Ÿã¨åŒã˜å§¿å‹¢
                 XMMatrixTranslation(pylonPos.x, pylonPos.y, pylonPos.z));
             bm.view = XMMatrixTranspose(camera.GetViewMatrix());
             bm.proj = XMMatrixTranspose(proj);
@@ -2368,7 +2459,7 @@ void GameScene::Render()
         }
     }
 
-    // “G’e‚Ì•`‰æ
+    // æ•µå¼¾ã®æç”»
     for (auto& e : enemies)
     {
         for (const auto& bullet : e.bullets)
@@ -2383,11 +2474,11 @@ void GameScene::Render()
     }
     PROFILE_END();
 
-    // Œú‚İ‚Ì‚ ‚é‰_B[“x‚ğ“Ç‚ñ‚Å‹@‘Ì‚æ‚è‰œ‚Ì‰_‚¾‚¯‚ğ•`‚­‚Ì‚ÅA•s“§–¾•¨(‹@‘ÌE’eEƒ~ƒTƒCƒ‹)‚ğ
-    // ‚·‚×‚Ä•`‚¢‚½Œã‚É’u‚­B‰Œ‚â‰Š‚Í‰_‚Ìè‘O‚Éd‚Ë‚½‚¢‚Ì‚ÅA”¼“§–¾‚æ‚è‘O
-    PROFILE_BEGIN(u8"‰_(ƒ{ƒŠƒ…[ƒ€)");
+    // åšã¿ã®ã‚ã‚‹é›²ã€‚æ·±åº¦ã‚’èª­ã‚“ã§æ©Ÿä½“ã‚ˆã‚Šå¥¥ã®é›²ã ã‘ã‚’æãã®ã§ã€ä¸é€æ˜ç‰©(æ©Ÿä½“ãƒ»å¼¾ãƒ»ãƒŸã‚µã‚¤ãƒ«)ã‚’
+    // ã™ã¹ã¦æã„ãŸå¾Œã«ç½®ãã€‚ç…™ã‚„ç‚ã¯é›²ã®æ‰‹å‰ã«é‡ã­ãŸã„ã®ã§ã€åŠé€æ˜ã‚ˆã‚Šå‰
+    PROFILE_BEGIN(u8"é›²(ãƒœãƒªãƒ¥ãƒ¼ãƒ )");
     {
-        // qÕ‚Í‹L˜^‚µ‚½“_‚É¡‚Ì©‹@‚ÌˆÊ’u‚ğ‘«‚µAƒgƒ“ƒlƒ‹‚Ìæ’[‚ğ‹@‘Ì‚Ü‚Å‚Â‚È‚®
+        // èˆªè·¡ã¯è¨˜éŒ²ã—ãŸç‚¹ã«ä»Šã®è‡ªæ©Ÿã®ä½ç½®ã‚’è¶³ã—ã€ãƒˆãƒ³ãƒãƒ«ã®å…ˆç«¯ã‚’æ©Ÿä½“ã¾ã§ã¤ãªã
         XMFLOAT4 carvePoints[Renderer::cloudTrailCapacity];
         int carveCount = 0;
         for (const auto& t : cloudTrail)
@@ -2409,10 +2500,10 @@ void GameScene::Render()
     }
     PROFILE_END();
 
-    // ===== ”¼“§–¾ =====
-    // [“x‚ğ‘‚©‚È‚¢‚Ì‚ÅA•s“§–¾•¨‚ğ‚·‚×‚Ä•`‚¢‚½Œã‚É’u‚­B
-    // æ‚É•`‚­‚ÆA‰œ‚Ì’e‚âƒ~ƒTƒCƒ‹‚ªŒã‚©‚ç[“xƒeƒXƒg‚ğ’Ê‚Á‚Ä‰Œ‚â‰Š‚Ìè‘O‚É•`‚©‚ê‚Ä‚µ‚Ü‚¤
-    PROFILE_BEGIN(u8"•¬Ë‰Š");
+    // ===== åŠé€æ˜ =====
+    // æ·±åº¦ã‚’æ›¸ã‹ãªã„ã®ã§ã€ä¸é€æ˜ç‰©ã‚’ã™ã¹ã¦æã„ãŸå¾Œã«ç½®ãã€‚
+    // å…ˆã«æãã¨ã€å¥¥ã®å¼¾ã‚„ãƒŸã‚µã‚¤ãƒ«ãŒå¾Œã‹ã‚‰æ·±åº¦ãƒ†ã‚¹ãƒˆã‚’é€šã£ã¦ç…™ã‚„ç‚ã®æ‰‹å‰ã«æã‹ã‚Œã¦ã—ã¾ã†
+    PROFILE_BEGIN(u8"å™´å°„ç‚");
     if (drawExhaust)
     {
         exhaust.Draw(renderer, nozzles, 3, plane.GetRotation(),
@@ -2421,7 +2512,7 @@ void GameScene::Render()
     }
     PROFILE_END();
 
-    PROFILE_BEGIN(u8"‰Œƒp[ƒeƒBƒNƒ‹•`‰æ");
+    PROFILE_BEGIN(u8"ç…™ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«æç”»");
     renderer.DrawSmokeParticles(
         smokeParticles,
         camera.GetViewMatrix(),
@@ -2429,32 +2520,32 @@ void GameScene::Render()
     );
     PROFILE_END();
 
-    PROFILE_BEGIN(u8"…‚µ‚Ô‚«•`‰æ");
+    PROFILE_BEGIN(u8"æ°´ã—ã¶ãæç”»");
     renderer.DrawSplashParticles(splashParticles, seaLevel, splashDropletStretch,
                                  camera.GetViewMatrix(), proj);
     PROFILE_END();
 
-    PROFILE_BEGIN(u8"ƒGƒtƒFƒNƒg•`‰æ");
+    PROFILE_BEGIN(u8"ã‚¨ãƒ•ã‚§ã‚¯ãƒˆæç”»");
     effects.Draw(renderer, camera.GetViewMatrix(), proj);
     PROFILE_END();
 
-    // 3D‚Í‚±‚±‚Ü‚ÅBŠOü‚ğ•úËó‚É—¬‚µ‚È‚ª‚çƒoƒbƒNƒoƒbƒtƒ@‚ÖˆÚ‚µAˆÈ~‚ÌHUD‚Í—¬‚³‚È‚¢B
-    // ƒu[ƒXƒg’†‚ÉŒˆ’…‚·‚é‚Æintensity‚ªÅŒã‚Ì’l‚ÅŒÅ‚Ü‚é‚Ì‚ÅAƒvƒŒƒC’†‚¾‚¯Š|‚¯‚é
-    PROFILE_BEGIN(u8"¾‘–ƒuƒ‰[");
+    // 3Dã¯ã“ã“ã¾ã§ã€‚å¤–å‘¨ã‚’æ”¾å°„çŠ¶ã«æµã—ãªãŒã‚‰ãƒãƒƒã‚¯ãƒãƒƒãƒ•ã‚¡ã¸ç§»ã—ã€ä»¥é™ã®HUDã¯æµã•ãªã„ã€‚
+    // ãƒ–ãƒ¼ã‚¹ãƒˆä¸­ã«æ±ºç€ã™ã‚‹ã¨intensityãŒæœ€å¾Œã®å€¤ã§å›ºã¾ã‚‹ã®ã§ã€ãƒ—ãƒ¬ã‚¤ä¸­ã ã‘æ›ã‘ã‚‹
+    PROFILE_BEGIN(u8"ç–¾èµ°ãƒ–ãƒ©ãƒ¼");
     renderer.ResolveScene(engineScreenUV.x, engineScreenUV.y,
                           (phase == Phase::Playing && engineOnScreen)
                               ? plane.GetSpeedLineIntensity() : 0.0f,
                           speedBlurSettings);
     PROFILE_END();
 
-    // ImGui UI‚ğÏ‚Ş(ÀÛ‚Ì•`‰æ‚Í‚±‚±)
-    PROFILE_BEGIN(u8"ImGui\’z");
+    // ImGui UIã‚’ç©ã‚€(å®Ÿéš›ã®æç”»ã¯ã“ã“)
+    PROFILE_BEGIN(u8"ImGuiæ§‹ç¯‰");
     DrawDebugWindow();
     PROFILE_END();
 
-    // ƒŒ[ƒ_[Bƒ^ƒCƒgƒ‹‚ÆƒŠƒUƒ‹ƒg‚Å‚Í©‹@‚ğ‘€ì‚µ‚È‚¢‚Ì‚Åo‚³‚È‚¢B
-    // Enemy‚ğ‚»‚Ì‚Ü‚Ü“n‚³‚¸RadarBlip‚Öí‚®‚±‚Æ‚ÅAHUD‚ªAI‚Ì“à•”ó‘Ô‚ÉˆË‘¶‚µ‚È‚¢
-    PROFILE_BEGIN(u8"ƒŒ[ƒ_[");
+    // ãƒ¬ãƒ¼ãƒ€ãƒ¼ã€‚ã‚¿ã‚¤ãƒˆãƒ«ã¨ãƒªã‚¶ãƒ«ãƒˆã§ã¯è‡ªæ©Ÿã‚’æ“ä½œã—ãªã„ã®ã§å‡ºã•ãªã„ã€‚
+    // Enemyã‚’ãã®ã¾ã¾æ¸¡ã•ãšRadarBlipã¸å‰Šãã“ã¨ã§ã€HUDãŒAIã®å†…éƒ¨çŠ¶æ…‹ã«ä¾å­˜ã—ãªã„
+    PROFILE_BEGIN(u8"ãƒ¬ãƒ¼ãƒ€ãƒ¼");
     if (phase == Phase::Playing)
     {
         radarBlips.clear();
@@ -2466,7 +2557,7 @@ void GameScene::Render()
         radar.Draw(plane.GetPosition(), plane.GetRotation(), radarBlips);
         DrawWeaponHud();
 
-        // ƒƒbƒN˜g‚Íƒ~ƒTƒCƒ‹‚ğ‘I‚ñ‚Å‚¢‚éŠÔ‚¾‚¯Bío‚·‚Æ‰æ–Ê‚ªU‚ç‚©‚é
+        // ãƒ­ãƒƒã‚¯æ ã¯ãƒŸã‚µã‚¤ãƒ«ã‚’é¸ã‚“ã§ã„ã‚‹é–“ã ã‘ã€‚å¸¸æ™‚å‡ºã™ã¨ç”»é¢ãŒæ•£ã‚‰ã‹ã‚‹
         if (currentWeapon == WeaponType::Missile)
         {
             DrawLockOnHud(camera.GetViewMatrix(), proj);
@@ -2474,7 +2565,7 @@ void GameScene::Render()
     }
     PROFILE_END();
 
-    // •¶š‚Í3D¢ŠE‚Ìã‚Éd‚Ë‚é
+    // æ–‡å­—ã¯3Dä¸–ç•Œã®ä¸Šã«é‡ã­ã‚‹
     if (phase == Phase::Title || phase == Phase::Transition)
     {
         DrawOverlayText("STAR SPARROW", "PRESS  ENTER", titleTextAlpha, 1.0f, 1.0f, 1.0f);
@@ -2487,20 +2578,20 @@ void GameScene::Render()
             DrawOverlayText("GAME OVER", "PRESS  ENTER", resultTextAlpha, 1.0f, 0.35f, 0.30f);
     }
 
-    PROFILE_BEGIN(u8"ImGui•`‰æ");
-    // ’²®ƒ‚[ƒhˆÈŠO‚Å‚ÍƒJ[ƒ\ƒ‹‚ğ‰B‚·BImGui‚ÌWin32ƒoƒbƒNƒGƒ“ƒh‚ªWM_SETCURSOR‚Å
-    // ‚±‚Ìí•Ê‚ğŒ©‚ÄSetCursor(nullptr)‚·‚é‚Ì‚ÅAShowCursor()‚ÌƒJƒEƒ“ƒgŠÇ—‚Í•s—v
+    PROFILE_BEGIN(u8"ImGuiæç”»");
+    // èª¿æ•´ãƒ¢ãƒ¼ãƒ‰ä»¥å¤–ã§ã¯ã‚«ãƒ¼ã‚½ãƒ«ã‚’éš ã™ã€‚ImGuiã®Win32ãƒãƒƒã‚¯ã‚¨ãƒ³ãƒ‰ãŒWM_SETCURSORã§
+    // ã“ã®ç¨®åˆ¥ã‚’è¦‹ã¦SetCursor(nullptr)ã™ã‚‹ã®ã§ã€ShowCursor()ã®ã‚«ã‚¦ãƒ³ãƒˆç®¡ç†ã¯ä¸è¦
     if (!adjustMode)
         ImGui::SetMouseCursor(ImGuiMouseCursor_None);
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
     PROFILE_END();
 
-    // GPU‚ÌŒv‘ª‚ÍPresent‚Ì‘O‚Å•Â‚¶‚éB‚±‚±‚Ü‚Å‚ª1ƒtƒŒ[ƒ€‚Ô‚ñ‚Ì•`‰æ–½—ß
+    // GPUã®è¨ˆæ¸¬ã¯Presentã®å‰ã§é–‰ã˜ã‚‹ã€‚ã“ã“ã¾ã§ãŒ1ãƒ•ãƒ¬ãƒ¼ãƒ ã¶ã‚“ã®æç”»å‘½ä»¤
     Profiler::Get().EndGPU();
 
-    // VSync‘Ò‚¿‚ÍCPU‚ª—V‚ñ‚Å‚¢‚éŠÔ‚È‚Ì‚ÅA“Æ—§‚µ‚½‹æŠÔ‚Æ‚µ‚Ä‘ª‚éB
-    // ‚±‚ê‚ğˆø‚©‚È‚¢‚ÆuCPU‚ªd‚¢v‚ÆŒë“Ç‚µ‚Ä‚µ‚Ü‚¤B
+    // VSyncå¾…ã¡ã¯CPUãŒéŠã‚“ã§ã„ã‚‹æ™‚é–“ãªã®ã§ã€ç‹¬ç«‹ã—ãŸåŒºé–“ã¨ã—ã¦æ¸¬ã‚‹ã€‚
+    // ã“ã‚Œã‚’å¼•ã‹ãªã„ã¨ã€ŒCPUãŒé‡ã„ã€ã¨èª¤èª­ã—ã¦ã—ã¾ã†ã€‚
     PROFILE_BEGIN(Profiler::kPresentSection);
     renderer.End();
     PROFILE_END();
@@ -2508,8 +2599,8 @@ void GameScene::Render()
 
 void GameScene::OnMouseMove(int x, int y)
 {
-    // ƒ^ƒCƒgƒ‹EƒJƒƒ‰ˆÚ“®’†‚Í‹@ñ‚ğ“®‚©‚³‚È‚¢B
-    // Plane‘¤‚ÌfirstMouse‚ª—§‚Á‚½‚Ü‚Ü‚È‚Ì‚ÅAŠJn’¼Œã‚É‹“_‚ª”ò‚Ô‚±‚Æ‚à‚È‚¢B
+    // ã‚¿ã‚¤ãƒˆãƒ«ãƒ»ã‚«ãƒ¡ãƒ©ç§»å‹•ä¸­ã¯æ©Ÿé¦–ã‚’å‹•ã‹ã•ãªã„ã€‚
+    // Planeå´ã®firstMouseãŒç«‹ã£ãŸã¾ã¾ãªã®ã§ã€é–‹å§‹ç›´å¾Œã«è¦–ç‚¹ãŒé£›ã¶ã“ã¨ã‚‚ãªã„ã€‚
     if (phase != Phase::Playing || adjustMode) return;
 
     plane.OnMouseMove(x, y);

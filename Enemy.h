@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 #include <DirectXMath.h>
 #include <vector>
 #include <algorithm>
@@ -8,13 +8,13 @@ using namespace DirectX;
 enum class EnemyState
 {
     Patrol,
-    Attack,  // ©‹@‚ğ•ß‘¨‚µAUŒ‚ƒpƒX‚ğŒJ‚è•Ô‚·
-    Search   // Œ©¸‚Á‚½’¼ŒãBÅŒã‚ÉŒ©‚½ˆÊ’u‚Ö‚µ‚Î‚ç‚­H‚ç‚¢‚Â‚­
+    Attack,  // è‡ªæ©Ÿã‚’æ•æ‰ã—ã€æ”»æ’ƒãƒ‘ã‚¹ã‚’ç¹°ã‚Šè¿”ã™
+    Search   // è¦‹å¤±ã£ãŸç›´å¾Œã€‚æœ€å¾Œã«è¦‹ãŸä½ç½®ã¸ã—ã°ã‚‰ãé£Ÿã‚‰ã„ã¤ã
 };
 
-// 1‰ñ‚ÌUŒ‚ƒpƒX‚Í Engage(•¡”‰ñŒ‚‚Â) -> Breakaway(—£’E) ‚Ì2ƒtƒF[ƒY‚Å1ü‚·‚éB
-// ’£‚è•t‚¢‚½‚Ü‚ÜŒ‚‚¿‘±‚¯‚³‚¹‚È‚¢‚½‚ß‚Ì‹æØ‚è‚Å‚ ‚èA
-// Breakaway ’†‚É“G‚ª©‹@‚Ì‘¤•û`‘O•û‚Ö”²‚¯‚é‚±‚Æ‚Å©‹@‘¤‚Ì”½Œ‚‚Ì‘‹‚ª¶‚Ü‚ê‚éB
+// 1å›ã®æ”»æ’ƒãƒ‘ã‚¹ã¯ Engage(è¤‡æ•°å›æ’ƒã¤) -> Breakaway(é›¢è„±) ã®2ãƒ•ã‚§ãƒ¼ã‚ºã§1å‘¨ã™ã‚‹ã€‚
+// å¼µã‚Šä»˜ã„ãŸã¾ã¾æ’ƒã¡ç¶šã‘ã•ã›ãªã„ãŸã‚ã®åŒºåˆ‡ã‚Šã§ã‚ã‚Šã€
+// Breakaway ä¸­ã«æ•µãŒè‡ªæ©Ÿã®å´æ–¹ï½å‰æ–¹ã¸æŠœã‘ã‚‹ã“ã¨ã§è‡ªæ©Ÿå´ã®åæ’ƒã®çª“ãŒç”Ÿã¾ã‚Œã‚‹ã€‚
 enum class AttackPhase
 {
     Engage,
@@ -26,69 +26,69 @@ class Enemy
 public:
     XMFLOAT3 position = { 0.0f, 0.0f, 0.0f };
 
-    // ƒ~ƒTƒCƒ‹‚Ì”ä—áq–@‚ª–Ú•W‚Ì‘¬“x‚ğ—v‚é‚Ì‚ÅŒöŠJ‚·‚éB
-    // ˆÚ“®‚Í„‰ñEí“¬E‘{õ‚·‚×‚ÄFlyToward()‚ğ’Ê‚é‚Ì‚ÅA‚»‚±‚ÅXV‚µ‚Ä‚¢‚é
+    // ãƒŸã‚µã‚¤ãƒ«ã®æ¯”ä¾‹èˆªæ³•ãŒç›®æ¨™ã®é€Ÿåº¦ã‚’è¦ã‚‹ã®ã§å…¬é–‹ã™ã‚‹ã€‚
+    // ç§»å‹•ã¯å·¡å›ãƒ»æˆ¦é—˜ãƒ»æœç´¢ã™ã¹ã¦FlyToward()ã‚’é€šã‚‹ã®ã§ã€ãã“ã§æ›´æ–°ã—ã¦ã„ã‚‹
     XMFLOAT3 velocity = { 0.0f, 0.0f, 0.0f };
     XMVECTOR rotation = XMQuaternionIdentity();
     XMFLOAT3 patrolStart = { 0.0f, 0.0f, 0.0f };
     XMFLOAT3 patrolEnd = { 0.0f, 0.0f, 0.0f };
     float speed = 14.0f;
     bool isDestroyed = false;
-    // Œ‚’ÄƒGƒtƒFƒNƒg‚ğo‚µ‚½‚©BisDestroyed‚ÍŒ‚’ÄŒã‚¸‚Á‚Æ^‚È‚Ì‚ÅA
-    // ‚±‚ê‚Æ‘g‚İ‡‚í‚¹‚ÄuŒ‚’Ä‚³‚ê‚½uŠÔv‚Ì1‰ñ‚¾‚¯‚ğæ‚èo‚·
+    // æ’ƒå¢œã‚¨ãƒ•ã‚§ã‚¯ãƒˆã‚’å‡ºã—ãŸã‹ã€‚isDestroyedã¯æ’ƒå¢œå¾Œãšã£ã¨çœŸãªã®ã§ã€
+    // ã“ã‚Œã¨çµ„ã¿åˆã‚ã›ã¦ã€Œæ’ƒå¢œã•ã‚ŒãŸç¬é–“ã€ã®1å›ã ã‘ã‚’å–ã‚Šå‡ºã™
     bool explosionSpawned = false;
     XMFLOAT3 halfExtent = { 3.4f, 1.0f, 2.7f };
     int hp = 10;
     int maxHp = 100;
 
-    // ===== „‰ñƒGƒŠƒAİ’è =====
-    XMFLOAT3 patrolCenter = { 0.0f, 10.0f, 80.0f }; // „‰ñ‚Ì’†S“_
-    float patrolRadiusXZ = 80.0f;  // …•½•ûŒü‚Ì„‰ñ”¼Œa
-    float patrolRadiusY = 20.0f;   // ã‰º•ûŒü‚Ì„‰ñ•
-    float waypointReachDist = 10.0f; // ‚±‚Ì‚­‚ç‚¢‹ß‚Ã‚¢‚½‚çŸ‚Ì–Ú•W‚ğ‘I‚Ñ’¼‚·
-                                     // Šµ«‚Åƒsƒ“ƒ|ƒCƒ“ƒg‚É“’B‚Å‚«‚È‚¢‚½‚ßL‚ß‚É‚Æ‚é
+    // ===== å·¡å›ã‚¨ãƒªã‚¢è¨­å®š =====
+    XMFLOAT3 patrolCenter = { 0.0f, 10.0f, 80.0f }; // å·¡å›ã®ä¸­å¿ƒç‚¹
+    float patrolRadiusXZ = 80.0f;  // æ°´å¹³æ–¹å‘ã®å·¡å›åŠå¾„
+    float patrolRadiusY = 20.0f;   // ä¸Šä¸‹æ–¹å‘ã®å·¡å›å¹…
+    float waypointReachDist = 10.0f; // ã“ã®ãã‚‰ã„è¿‘ã¥ã„ãŸã‚‰æ¬¡ã®ç›®æ¨™ã‚’é¸ã³ç›´ã™
+                                     // æ…£æ€§ã§ãƒ”ãƒ³ãƒã‚¤ãƒ³ãƒˆã«åˆ°é”ã§ããªã„ãŸã‚åºƒã‚ã«ã¨ã‚‹
 
-    // ===== ù‰ñ‚ÌŠµ« =====
-    float patrolTurnRate = 0.9f;     // ù‰ñ‘¬“x‚ÌãŒÀ(rad/s)B¬‚³‚¢‚Ù‚Ç‘å‰ñ‚è‚É‚È‚é
-    float maxBankAngle = XM_PIDIV4;  // ù‰ñ’†‚ÌÅ‘åƒoƒ“ƒNŠp(45“x)
-    float bankPerRadian = 1.1f;      // i˜H‚ÌƒYƒŒ1rad‚ ‚½‚è‚Ç‚ê‚¾‚¯ŒX‚¯‚é‚©
-    float bankSmooth = 3.0f;         // ƒoƒ“ƒN‚Ì’Ç]‘¬“x
-    float waypointTimeout = 12.0f;   // ‰ñ‚è‚ß‚È‚¢‚Ü‚ÜŒo‰ß‚µ‚½‚ç–Ú•W‚ğ‘I‚Ñ’¼‚·•b”
+    // ===== æ—‹å›ã®æ…£æ€§ =====
+    float patrolTurnRate = 0.9f;     // æ—‹å›é€Ÿåº¦ã®ä¸Šé™(rad/s)ã€‚å°ã•ã„ã»ã©å¤§å›ã‚Šã«ãªã‚‹
+    float maxBankAngle = XM_PIDIV4;  // æ—‹å›ä¸­ã®æœ€å¤§ãƒãƒ³ã‚¯è§’(45åº¦)
+    float bankPerRadian = 1.1f;      // é€²è·¯ã®ã‚ºãƒ¬1radã‚ãŸã‚Šã©ã‚Œã ã‘å‚¾ã‘ã‚‹ã‹
+    float bankSmooth = 3.0f;         // ãƒãƒ³ã‚¯ã®è¿½å¾“é€Ÿåº¦
+    float waypointTimeout = 12.0f;   // å›ã‚Šè¾¼ã‚ãªã„ã¾ã¾çµŒéã—ãŸã‚‰ç›®æ¨™ã‚’é¸ã³ç›´ã™ç§’æ•°
 
-    // ===== ‚“x§ŒÀ =====
-    // ’Ç”ö‚³‚¹‚é‚Æ„‰ñƒGƒŠƒA‚ÌŠO‚Öo‚é‚½‚ßA©‹@‚Æ“¯—l‚Ì“Vˆä/°‚ª—v‚é
+    // ===== é«˜åº¦åˆ¶é™ =====
+    // è¿½å°¾ã•ã›ã‚‹ã¨å·¡å›ã‚¨ãƒªã‚¢ã®å¤–ã¸å‡ºã‚‹ãŸã‚ã€è‡ªæ©Ÿã¨åŒæ§˜ã®å¤©äº•/åºŠãŒè¦ã‚‹
     float minAltitude = -80.0f;
     float maxAltitude = 85.0f;
 
-    // ===== õ“G =====
+    // ===== ç´¢æ•µ =====
     EnemyState state = EnemyState::Patrol;
-    float sightRadius = 20.0f;      // –¢•ß‘¨‚Ìõ“G‹——£
-    float loseSightRadius = 55.0f;  // •ß‘¨Œã‚Í‚±‚±‚Ü‚Å”S‚é
+    float sightRadius = 20.0f;      // æœªæ•æ‰æ™‚ã®ç´¢æ•µè·é›¢
+    float loseSightRadius = 55.0f;  // æ•æ‰å¾Œã¯ã“ã“ã¾ã§ç²˜ã‚‹
     float sightHalfAngle = XM_PIDIV4;
-    float memoryDuration = 4.0f;    // Œ©¸‚Á‚Ä‚©‚ç’Ç‚¢‘±‚¯‚é•b”(Search)
+    float memoryDuration = 4.0f;    // è¦‹å¤±ã£ã¦ã‹ã‚‰è¿½ã„ç¶šã‘ã‚‹ç§’æ•°(Search)
 
-    // ===== í“¬‹@“® =====
-    // ‘¬“xEù‰ñ‚Æ‚à©‹@(ƒu[ƒXƒg42 / ù‰ñ1.6)‚æ‚è•K‚¸’á‚­•Û‚Â‚±‚ÆB
-    // ‚±‚±‚ğã‰ñ‚é‚ÆuU‚èØ‚ê‚È‚¢E’Ç‚¢‚Â‚¯‚È‚¢v•s—˜‚È’£‚è•t‚«‚ª‹N‚«‚éB
-    float combatSpeed = 30.0f;      // ’Ç”ö’†‚Ì‘¬“xB©‹@‚Ì„q(12)‚æ‚è‘¬‚­Aƒu[ƒXƒg(42)‚æ‚è’x‚¢
-    float combatTurnRate = 1.1f;    // ’Ç”ö’†‚Ìù‰ñƒŒ[ƒgãŒÀ(rad/s)
+    // ===== æˆ¦é—˜æ©Ÿå‹• =====
+    // é€Ÿåº¦ãƒ»æ—‹å›ã¨ã‚‚è‡ªæ©Ÿ(ãƒ–ãƒ¼ã‚¹ãƒˆ42 / æ—‹å›1.6)ã‚ˆã‚Šå¿…ãšä½ãä¿ã¤ã“ã¨ã€‚
+    // ã“ã“ã‚’ä¸Šå›ã‚‹ã¨ã€ŒæŒ¯ã‚Šåˆ‡ã‚Œãªã„ãƒ»è¿½ã„ã¤ã‘ãªã„ã€ä¸åˆ©ãªå¼µã‚Šä»˜ããŒèµ·ãã‚‹ã€‚
+    float combatSpeed = 30.0f;      // è¿½å°¾ä¸­ã®é€Ÿåº¦ã€‚è‡ªæ©Ÿã®å·¡èˆª(12)ã‚ˆã‚Šé€Ÿãã€ãƒ–ãƒ¼ã‚¹ãƒˆ(42)ã‚ˆã‚Šé…ã„
+    float combatTurnRate = 1.1f;    // è¿½å°¾ä¸­ã®æ—‹å›ãƒ¬ãƒ¼ãƒˆä¸Šé™(rad/s)
 
-    int   shotsPerPass = 3;         // 1‰ñ‚ÌUŒ‚ƒpƒX‚ÅŒ‚‚Â’e”BŒ‚‚¿Ø‚Á‚½‚ç—£’E‚·‚é
-    float engageTimeout = 6.0f;     // Œ‚‚¿Ø‚ê‚È‚­‚Ä‚à‚±‚Ì•b”‚Å—£’E‚ÖˆÚ‚é
-    float breakawayRange = 14.0f;   // ‚±‚ê‚æ‚è‹ß‚Ã‚¢‚½‚çŒ‚‚¿Ø‚é‘O‚Å‚à—£’E
-    float breakawayDuration = 1.6f; // Å’áŒÀ‚±‚Ì•b”‚Í—£’E‚ğ‘±‚¯‚é
-    float breakawaySpeedMul = 1.4f; // —£’E’†‚¾‚¯‰Á‘¬‚µ‚Ä‹——£‚ğì‚é
-    float repositionDist = 35.0f;   // ‚±‚±‚Ü‚Å—£‚ê‚½‚çÄ“Ë“ü
-    float repositionTimeout = 5.0f; // —£‚ê‚ç‚ê‚È‚­‚Ä‚àÅI“I‚ÉÄ“Ë“ü‚³‚¹‚é•ÛŒ¯
+    int   shotsPerPass = 3;         // 1å›ã®æ”»æ’ƒãƒ‘ã‚¹ã§æ’ƒã¤å¼¾æ•°ã€‚æ’ƒã¡åˆ‡ã£ãŸã‚‰é›¢è„±ã™ã‚‹
+    float engageTimeout = 6.0f;     // æ’ƒã¡åˆ‡ã‚Œãªãã¦ã‚‚ã“ã®ç§’æ•°ã§é›¢è„±ã¸ç§»ã‚‹
+    float breakawayRange = 14.0f;   // ã“ã‚Œã‚ˆã‚Šè¿‘ã¥ã„ãŸã‚‰æ’ƒã¡åˆ‡ã‚‹å‰ã§ã‚‚é›¢è„±
+    float breakawayDuration = 1.6f; // æœ€ä½é™ã“ã®ç§’æ•°ã¯é›¢è„±ã‚’ç¶šã‘ã‚‹
+    float breakawaySpeedMul = 1.4f; // é›¢è„±ä¸­ã ã‘åŠ é€Ÿã—ã¦è·é›¢ã‚’ä½œã‚‹
+    float repositionDist = 35.0f;   // ã“ã“ã¾ã§é›¢ã‚ŒãŸã‚‰å†çªå…¥
+    float repositionTimeout = 5.0f; // é›¢ã‚Œã‚‰ã‚Œãªãã¦ã‚‚æœ€çµ‚çš„ã«å†çªå…¥ã•ã›ã‚‹ä¿é™º
 
     float fireRange = 45.0f;
-    float fireHalfAngle = 0.2094f;  // –ñ12“xB‹@ñ‚ª‘¨‚¦‚Ä‚¢‚é‚Æ‚«‚¾‚¯Œ‚‚Â
-    float leadFactor = 1.0f;        // •Î·ËŒ‚‚Ì‹­‚³B0‚Å’¼Ë
+    float fireHalfAngle = 0.2094f;  // ç´„12åº¦ã€‚æ©Ÿé¦–ãŒæ‰ãˆã¦ã„ã‚‹ã¨ãã ã‘æ’ƒã¤
+    float leadFactor = 1.0f;        // åå·®å°„æ’ƒã®å¼·ã•ã€‚0ã§ç›´å°„
 
-    // ===== UŒ‚—p‚Ì’e =====
+    // ===== æ”»æ’ƒç”¨ã®å¼¾ =====
     std::vector<Bullet> bullets;
     float fireCooldown = 0.0f;
-    float fireInterval = 0.45f;   // 1ƒpƒX“à‚Ì˜AËŠÔŠu
+    float fireInterval = 0.45f;   // 1ãƒ‘ã‚¹å†…ã®é€£å°„é–“éš”
     float bulletSpeed = 70.0f;
     float bulletLifeTime = 4.0f;
     int bulletDamage = 1;
@@ -96,11 +96,11 @@ public:
     void Update(float dt);
     void UpdateAI(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& playerVel);
     bool CheckHit(const XMFLOAT3& bulletPos, float bulletRadius) const;
-    // ü•ªp0¨p1‚ª‹@‘Ì‚Ì” (radius‚Ô‚ñ–c‚ç‚Ü‚¹‚é)‚ğ’Ê‚Á‚½‚©B
-    // “–‚½‚Á‚½‚ç” ‚É“ü‚Á‚½“_‚ÌŠ„‡‚ğoutT‚É“ü‚ê‚é(0=p0, 1=p1)
+    // ç·šåˆ†p0â†’p1ãŒæ©Ÿä½“ã®ç®±(radiusã¶ã‚“è†¨ã‚‰ã¾ã›ã‚‹)ã‚’é€šã£ãŸã‹ã€‚
+    // å½“ãŸã£ãŸã‚‰ç®±ã«å…¥ã£ãŸç‚¹ã®å‰²åˆã‚’outTã«å…¥ã‚Œã‚‹(0=p0, 1=p1)
     bool IntersectSegment(const XMFLOAT3& p0, const XMFLOAT3& p1, float radius, float& outT) const;
 
-    // ƒfƒoƒbƒO•\¦—p
+    // ãƒ‡ãƒãƒƒã‚°è¡¨ç¤ºç”¨
     AttackPhase GetAttackPhase() const { return attackPhase; }
     int GetShotsFiredThisPass() const { return shotsFiredThisPass; }
 
@@ -119,14 +119,14 @@ private:
     XMFLOAT3 currentWaypoint = { 0.0f, 0.0f, 0.0f };
     bool waypointInitialized = false;
 
-    // ƒoƒ“ƒN(ŒX‚«)‚ğŠÜ‚Ü‚È‚¢Ais•ûŒü‚»‚Ì‚à‚Ì‚Ìp¨B
-    // ‚±‚ê‚ğ–Ú•W‚Ö’x‚ê‚Ä’Ç]‚³‚¹AˆÚ“®‚Í‚±‚ÌŒü‚«‚É‰ˆ‚Á‚Äs‚¤‚±‚Æ‚Åi˜H‚ªŒÊ‚ğ•`‚­B
+    // ãƒãƒ³ã‚¯(å‚¾ã)ã‚’å«ã¾ãªã„ã€é€²è¡Œæ–¹å‘ãã®ã‚‚ã®ã®å§¿å‹¢ã€‚
+    // ã“ã‚Œã‚’ç›®æ¨™ã¸é…ã‚Œã¦è¿½å¾“ã•ã›ã€ç§»å‹•ã¯ã“ã®å‘ãã«æ²¿ã£ã¦è¡Œã†ã“ã¨ã§é€²è·¯ãŒå¼§ã‚’æãã€‚
     XMVECTOR headingRotation = XMQuaternionIdentity();
     float currentBank = 0.0f;
     float waypointTimer = 0.0f;
     bool  headingInitialized = false;
 
-    // ===== í“¬‚Ì“à•”ó‘Ô =====
+    // ===== æˆ¦é—˜ã®å†…éƒ¨çŠ¶æ…‹ =====
     AttackPhase attackPhase = AttackPhase::Engage;
     int   shotsFiredThisPass = 0;
     float engageTimer = 0.0f;
@@ -134,9 +134,9 @@ private:
     XMFLOAT3 lastKnownPlayerPos = { 0.0f, 0.0f, 0.0f };
     float searchTimer = 0.0f;
 
-    // „‰ñEí“¬E‘{õ‚Å‹¤’Ê‚Ì”òsƒ‚ƒfƒ‹B
-    // –Ú•W“_‚Öù‰ñƒŒ[ƒgãŒÀ‚Â‚«‚Å‹@ñ‚ğŒü‚¯A‚»‚ÌŒü‚«‚Ö‘Oi‚·‚éB
-    // ó‘Ô‚²‚Æ‚É•ÊÀ‘•‚É‚·‚é‚Æ‘JˆÚ‚Ép¨‚ª”ò‚Ô‚Ì‚Å•K‚¸‚±‚±‚ğ’Ê‚·B
+    // å·¡å›ãƒ»æˆ¦é—˜ãƒ»æœç´¢ã§å…±é€šã®é£›è¡Œãƒ¢ãƒ‡ãƒ«ã€‚
+    // ç›®æ¨™ç‚¹ã¸æ—‹å›ãƒ¬ãƒ¼ãƒˆä¸Šé™ã¤ãã§æ©Ÿé¦–ã‚’å‘ã‘ã€ãã®å‘ãã¸å‰é€²ã™ã‚‹ã€‚
+    // çŠ¶æ…‹ã”ã¨ã«åˆ¥å®Ÿè£…ã«ã™ã‚‹ã¨é·ç§»æ™‚ã«å§¿å‹¢ãŒé£›ã¶ã®ã§å¿…ãšã“ã“ã‚’é€šã™ã€‚
     void FlyToward(float dt, const XMFLOAT3& target, float turnRate, float moveSpeed);
     void UpdateBank(float dt, float targetBank);
     void PickNewWaypoint();

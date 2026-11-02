@@ -1,12 +1,12 @@
-#pragma once
+ï»¿#pragma once
 #include <DirectXMath.h>
 using namespace DirectX;
 
 struct Bullet
 {
     XMFLOAT3 position;
-    XMFLOAT3 velocity;  // •ûŒü~‘¬“x
-    // ‘OƒtƒŒ[ƒ€‚ÌˆÊ’uB“–‚½‚è”»’è‚Í‚±‚±‚Æposition‚ğŒ‹‚ñ‚¾ü•ª‚Ås‚¤(‘¬‚¢’e‚ÌC‚è”²‚¯‘Îô)
+    XMFLOAT3 velocity;  // æ–¹å‘Ã—é€Ÿåº¦
+    // å‰ãƒ•ãƒ¬ãƒ¼ãƒ ã®ä½ç½®ã€‚å½“ãŸã‚Šåˆ¤å®šã¯ã“ã“ã¨positionã‚’çµã‚“ã ç·šåˆ†ã§è¡Œã†(é€Ÿã„å¼¾ã®æ“¦ã‚ŠæŠœã‘å¯¾ç­–)
     XMFLOAT3 prevPosition = { 0.0f, 0.0f, 0.0f };
     float lifeTime = 0.0f;
     int damage = 1;

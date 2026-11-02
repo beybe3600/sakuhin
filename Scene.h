@@ -1,11 +1,11 @@
-#pragma once
+ï»¿#pragma once
 
 enum class SceneID
 {
     Title,
     Game,
     Result,
-    None // ‘JˆÚ‚È‚µi‚±‚ÌƒV[ƒ“‚ğŒp‘±j
+    None // é·ç§»ãªã—ï¼ˆã“ã®ã‚·ãƒ¼ãƒ³ã‚’ç¶™ç¶šï¼‰
 };
 
 class Scene

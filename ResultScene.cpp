@@ -1,4 +1,4 @@
-#include "ResultScene.h"
+ï»¿#include "ResultScene.h"
 
 void ResultScene::Init()
 {
@@ -11,7 +11,7 @@ void ResultScene::Update(float dt)
 
     if (enterHeld && !prevEnterState)
     {
-        RequestSceneChange(SceneID::Title); // š‚±‚±‚Åƒ‹[ƒv‚ª•Â‚¶‚é
+        RequestSceneChange(SceneID::Title); // â˜…ã“ã“ã§ãƒ«ãƒ¼ãƒ—ãŒé–‰ã˜ã‚‹
     }
     prevEnterState = enterHeld;
 }
@@ -19,6 +19,6 @@ void ResultScene::Update(float dt)
 void ResultScene::Render()
 {
     renderer.Begin();
-    // TODO: uEnemies Defeated!v“™‚ÌƒŠƒUƒ‹ƒg•\¦
+    // TODO: ã€ŒEnemies Defeated!ã€ç­‰ã®ãƒªã‚¶ãƒ«ãƒˆè¡¨ç¤º
     renderer.End();
 }

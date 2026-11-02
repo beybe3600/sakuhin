@@ -1,21 +1,21 @@
-#pragma once
+ï»¿#pragma once
 #include <Windows.h>
-class SceneManager; // šGame‚©‚ç·‚µ‘Ö‚¦
+class SceneManager; // â˜…Gameã‹ã‚‰å·®ã—æ›¿ãˆ
 
 class Window
 {
 public:
     Window() : hwnd(nullptr), sceneManager(nullptr) {}
     bool Create(HINSTANCE hInstance, int nCmdShow, int width, int height, const wchar_t* title, SceneManager* scenePtr);
-    void BindSceneManager(SceneManager* scenePtr) { sceneManager = scenePtr; } // š’Ç‰Á
+    void BindSceneManager(SceneManager* scenePtr) { sceneManager = scenePtr; } // â˜…è¿½åŠ 
     bool ProcessMessage();
     HWND GetHWND() const { return hwnd; }
 
-    // WM_SIZE‚Åó‚¯æ‚Á‚½ƒTƒCƒY‚ğ‚±‚±‚É—­‚ß‚Ä‚¨‚«AƒƒCƒ“ƒ‹[ƒv‘¤‚Åæ‚èo‚·B
-    // ƒƒbƒZ[ƒWˆ—‚Ì’†‚Å’¼ÚƒXƒƒbƒvƒ`ƒF[ƒ“‚ğì‚è’¼‚·‚ÆA
-    // ImGui‚ªƒtƒŒ[ƒ€‚ğ‘g‚İ—§‚Ä‚Ä‚¢‚éÅ’†‚ÉRTV‚ª·‚µ‘Ö‚í‚éŠëŒ¯‚ª‚ ‚é‚½‚ßA
-    // ÀÛ‚ÌResize‚Íƒ‹[ƒv‚Ìæ“ª‚Ås‚¤B
-    // –ß‚è’l: ƒTƒCƒY•ÏX‚ª—­‚Ü‚Á‚Ä‚¢‚ê‚Îtrue(‚±‚Ì‚Æ‚«—­‚ß‚½•ª‚ÍƒNƒŠƒA‚³‚ê‚é)
+    // WM_SIZEã§å—ã‘å–ã£ãŸã‚µã‚¤ã‚ºã‚’ã“ã“ã«æºœã‚ã¦ãŠãã€ãƒ¡ã‚¤ãƒ³ãƒ«ãƒ¼ãƒ—å´ã§å–ã‚Šå‡ºã™ã€‚
+    // ãƒ¡ãƒƒã‚»ãƒ¼ã‚¸å‡¦ç†ã®ä¸­ã§ç›´æ¥ã‚¹ãƒ¯ãƒƒãƒ—ãƒã‚§ãƒ¼ãƒ³ã‚’ä½œã‚Šç›´ã™ã¨ã€
+    // ImGuiãŒãƒ•ãƒ¬ãƒ¼ãƒ ã‚’çµ„ã¿ç«‹ã¦ã¦ã„ã‚‹æœ€ä¸­ã«RTVãŒå·®ã—æ›¿ã‚ã‚‹å±é™ºãŒã‚ã‚‹ãŸã‚ã€
+    // å®Ÿéš›ã®Resizeã¯ãƒ«ãƒ¼ãƒ—ã®å…ˆé ­ã§è¡Œã†ã€‚
+    // æˆ»ã‚Šå€¤: ã‚µã‚¤ã‚ºå¤‰æ›´ãŒæºœã¾ã£ã¦ã„ã‚Œã°true(ã“ã®ã¨ãæºœã‚ãŸåˆ†ã¯ã‚¯ãƒªã‚¢ã•ã‚Œã‚‹)
     bool ConsumePendingResize(int& outWidth, int& outHeight);
 
 private:
@@ -23,9 +23,9 @@ private:
 
 private:
     HWND hwnd;
-    SceneManager* sceneManager; // šGame*‚©‚ç·‚µ‘Ö‚¦
+    SceneManager* sceneManager; // â˜…Game*ã‹ã‚‰å·®ã—æ›¿ãˆ
 
-    // WM_SIZE‚Åó‚¯æ‚Á‚½ƒTƒCƒY‚Ì•Û—¯êŠ
+    // WM_SIZEã§å—ã‘å–ã£ãŸã‚µã‚¤ã‚ºã®ä¿ç•™å ´æ‰€
     bool resizePending = false;
     int  pendingWidth = 0;
     int  pendingHeight = 0;

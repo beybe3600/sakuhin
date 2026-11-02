@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 #include "Scene.h"
 #include "Renderer.h"
 #include "Camera.h"
@@ -14,6 +14,7 @@
 #include "WaveSim.h"
 #include "HitEvent.h"
 #include "EffectSystem.h"
+#include "KillCam.h"
 
 class GameScene : public Scene
 {
@@ -25,8 +26,8 @@ public:
     void Render() override;
     void OnMouseMove(int x, int y) override;
     void OnMouseWheel(int delta) override;
-    // ‘SƒfƒoƒbƒOUI‚ğ1‚Â‚ÌƒEƒBƒ“ƒhƒE‚Éƒ^ƒu‚Å‚Ü‚Æ‚ß‚é“üŒûB
-    // ‰º‚ÌDraw*DebugUI()‚ÍƒEƒBƒ“ƒhƒE‚ğ‚½‚¸A’†g‚¾‚¯‚ğo‚·B
+    // å…¨ãƒ‡ãƒãƒƒã‚°UIã‚’1ã¤ã®ã‚¦ã‚£ãƒ³ãƒ‰ã‚¦ã«ã‚¿ãƒ–ã§ã¾ã¨ã‚ã‚‹å…¥å£ã€‚
+    // ä¸‹ã®Draw*DebugUI()ã¯ã‚¦ã‚£ãƒ³ãƒ‰ã‚¦ã‚’æŒãŸãšã€ä¸­èº«ã ã‘ã‚’å‡ºã™ã€‚
     void DrawDebugWindow();
     void DrawPerfDebugUI();
     void DrawPlaneDebugUI();
@@ -38,177 +39,187 @@ public:
     void DrawRadarDebugUI();
     void DrawBackgroundDebugUI();
 private:
-    // ŠC‚Ì”g‚ğ“®‚©‚·‚½‚ß‚ÌŒo‰ß•bBƒtƒF[ƒY‚ÉŠÖŒW‚È‚­Ï‚İ‘±‚¯‚é
+    // æµ·ã®æ³¢ã‚’å‹•ã‹ã™ãŸã‚ã®çµŒéç§’ã€‚ãƒ•ã‚§ãƒ¼ã‚ºã«é–¢ä¿‚ãªãç©ã¿ç¶šã‘ã‚‹
     float sceneTime = 0.0f;
 
-    // ===== ”g“®•û’ö®‚Ì”g–ä =====
-    // ŠC–Ê‚Ì‚¤‚Ë‚è‚Æ‚Í•Ê‚ÉAqÕ‚â©‹@‚Ì’Ä—‚©‚çL‚ª‚é”g–ä‚ğƒVƒ~ƒ…ƒŒ[ƒVƒ‡ƒ“‚Åì‚éB
-    // ·•ª–@‚ÍŒÅ’èƒXƒeƒbƒv‚Å‚È‚¢‚ÆˆÀ’è‚µ‚È‚¢‚Ì‚ÅAdt‚ğ—­‚ß‚Ä1/60•b‚²‚Æ‚Éi‚ß‚éB
+    // ===== æ³¢å‹•æ–¹ç¨‹å¼ã®æ³¢ç´‹ =====
+    // æµ·é¢ã®ã†ã­ã‚Šã¨ã¯åˆ¥ã«ã€èˆªè·¡ã‚„è‡ªæ©Ÿã®å¢œè½ã‹ã‚‰åºƒãŒã‚‹æ³¢ç´‹ã‚’ã‚·ãƒŸãƒ¥ãƒ¬ãƒ¼ã‚·ãƒ§ãƒ³ã§ä½œã‚‹ã€‚
+    // å·®åˆ†æ³•ã¯å›ºå®šã‚¹ãƒ†ãƒƒãƒ—ã§ãªã„ã¨å®‰å®šã—ãªã„ã®ã§ã€dtã‚’æºœã‚ã¦1/60ç§’ã”ã¨ã«é€²ã‚ã‚‹ã€‚
     void UpdateWaveSim(float dt);
     void DrawWaveSimDebugUI();
 
     WaveSim waveSim;
     float   waveAccum = 0.0f;
     static constexpr float waveStepDt = 1.0f / 60.0f;
-    static constexpr float seaLevel = -100.0f;      // ŠC–Ê‚Ì‚‚³(Render‚Å”Â‚ğ’u‚¢‚Ä‚¢‚éˆÊ’u)
-    // ŠC‚Í[“x‚ğ‘‚©‚È‚¢‚Ì‚ÅAŠC–Ê‰º‚Éö‚Á‚½‰Î‚â‰Œ‚ª“§‚¯‚ÄŒ©‚¦‚éBŠC–Ê‚Å‹N‚±‚·”š”­‚Í‚±‚ê‚¾‚¯‚¿ã‚°‚é
+    static constexpr float seaLevel = -100.0f;      // æµ·é¢ã®é«˜ã•(Renderã§æ¿ã‚’ç½®ã„ã¦ã„ã‚‹ä½ç½®)
+    // æµ·ã¯æ·±åº¦ã‚’æ›¸ã‹ãªã„ã®ã§ã€æµ·é¢ä¸‹ã«æ½œã£ãŸç«ã‚„ç…™ãŒé€ã‘ã¦è¦‹ãˆã‚‹ã€‚æµ·é¢ã§èµ·ã“ã™çˆ†ç™ºã¯ã“ã‚Œã ã‘æŒã¡ä¸Šã’ã‚‹
     static constexpr float seaExplosionLift = 1.5f;
 
-    // ”­¶Œ¹‚Ì’²®’l
-    float waveRippleRadius = 12.0f;    // ƒeƒXƒg—p‰J—±‚Ì”g–ä‚Ì”¼Œa(ƒ[ƒ‹ƒh)B©‹@‚Ì’Ä—‚Í‚±‚ê‚Ì”{—¦‚Å‘Å‚Â
-    float waveRippleStrength = -1.2f;  // “¯‚¶‚­”g–ä‚Ì[‚³B•‰‚Å‰š‚İ
-    float wakeHeight = 25.0f;        // ŠC–Ê‚©‚ç‚±‚Ì‚‚³ˆÈ“à‚ğ”ò‚Ô‚ÆqÕ‚ªo‚é
-    float wakeStrength = -0.06f;     // qÕ‚Ì1ƒXƒeƒbƒv‚ ‚½‚è‚Ì‹­‚³
+    // ç™ºç”Ÿæºã®èª¿æ•´å€¤
+    float waveRippleRadius = 12.0f;    // ãƒ†ã‚¹ãƒˆç”¨é›¨ç²’ã®æ³¢ç´‹ã®åŠå¾„(ãƒ¯ãƒ¼ãƒ«ãƒ‰)ã€‚è‡ªæ©Ÿã®å¢œè½ã¯ã“ã‚Œã®å€ç‡ã§æ‰“ã¤
+    float waveRippleStrength = -1.2f;  // åŒã˜ãæ³¢ç´‹ã®æ·±ã•ã€‚è² ã§å‡¹ã¿
+    float wakeHeight = 25.0f;        // æµ·é¢ã‹ã‚‰ã“ã®é«˜ã•ä»¥å†…ã‚’é£›ã¶ã¨èˆªè·¡ãŒå‡ºã‚‹
+    float wakeStrength = -0.06f;     // èˆªè·¡ã®1ã‚¹ãƒ†ãƒƒãƒ—ã‚ãŸã‚Šã®å¼·ã•
     float wakeRadius = 8.0f;
-    bool  waveRainTest = false;       // “®ìŠm”F—pBƒ‰ƒ“ƒ_ƒ€‚ÈˆÊ’u‚É”g–ä‚ğ—‚Æ‚·BŠm”F‚ªÏ‚ñ‚¾‚çfalse‚É
+    bool  waveRainTest = false;       // å‹•ä½œç¢ºèªç”¨ã€‚ãƒ©ãƒ³ãƒ€ãƒ ãªä½ç½®ã«æ³¢ç´‹ã‚’è½ã¨ã™ã€‚ç¢ºèªãŒæ¸ˆã‚“ã ã‚‰falseã«
     float waveRainPerSec = 3.0f;
     float waveRainAccum = 0.0f;
 
-    // ===== “–‚½‚è”»’è =====
-    // ”»’è‚Í’eEƒ~ƒTƒCƒ‹‚Ìu‘OƒtƒŒ[ƒ€‚ÌˆÊ’u¨¡‚ÌˆÊ’uv‚Ìü•ª‚Ås‚¢AŒ‹‰Ê‚ğhitEvents‚Ö‹L˜^‚·‚éB
-    // …‚µ‚Ô‚«E‰Î‰ÔE”š”­‚È‚Ç‚ÌŒ©‚½–Ú‚ÍHandleHitEvents‚ªhitEvents‚ğ“Ç‚ñ‚Åo‚·
+    // ===== å½“ãŸã‚Šåˆ¤å®š =====
+    // åˆ¤å®šã¯å¼¾ãƒ»ãƒŸã‚µã‚¤ãƒ«ã®ã€Œå‰ãƒ•ãƒ¬ãƒ¼ãƒ ã®ä½ç½®â†’ä»Šã®ä½ç½®ã€ã®ç·šåˆ†ã§è¡Œã„ã€çµæœã‚’hitEventsã¸è¨˜éŒ²ã™ã‚‹ã€‚
+    // æ°´ã—ã¶ããƒ»ç«èŠ±ãƒ»çˆ†ç™ºãªã©ã®è¦‹ãŸç›®ã¯HandleHitEventsãŒhitEventsã‚’èª­ã‚“ã§å‡ºã™
     void ResolveCollisions();
     void DetectEnemyKills();
     void DetectPlayerKill();
-    bool CheckPlaneHitSea();   // ©‹@‚ªŠC–Ê‚É“Í‚¢‚½‚çPlayerHitSea‚ğ‹L˜^‚µ‚Ätrue
+    bool CheckPlaneHitSea();   // è‡ªæ©ŸãŒæµ·é¢ã«å±Šã„ãŸã‚‰PlayerHitSeaã‚’è¨˜éŒ²ã—ã¦true
     void HandleHitEvents();
     int  FindFirstEnemyHit(const XMFLOAT3& p0, const XMFLOAT3& p1, float radius, float& outT) const;
 
-    std::vector<HitEvent> hitEvents;   // ¡ƒtƒŒ[ƒ€‚Ìo—ˆ–B–ˆƒtƒŒ[ƒ€clear‚µ‚Ä—e—Ê‚ğg‚¢‰ñ‚·
+    std::vector<HitEvent> hitEvents;   // ä»Šãƒ•ãƒ¬ãƒ¼ãƒ ã®å‡ºæ¥äº‹ã€‚æ¯ãƒ•ãƒ¬ãƒ¼ãƒ clearã—ã¦å®¹é‡ã‚’ä½¿ã„å›ã™
 
-    // ===== ƒGƒtƒFƒNƒg(ƒqƒbƒg‚Ì‰Î‰ÔEŒ‚’Ä‚Ì”š”­Eƒ~ƒTƒCƒ‹‚Ì‰Œ) =====
-    // ƒtƒF[ƒY‚ÉŠÖŒW‚È‚­XV‚·‚é‚Ì‚ÅAŒˆ’…Œã‚à”š”­‚â‰Œ‚ªÅŒã‚Ü‚Åc‚é
+    // ===== ã‚¨ãƒ•ã‚§ã‚¯ãƒˆ(ãƒ’ãƒƒãƒˆã®ç«èŠ±ãƒ»æ’ƒå¢œã®çˆ†ç™ºãƒ»ãƒŸã‚µã‚¤ãƒ«ã®ç…™) =====
+    // ãƒ•ã‚§ãƒ¼ã‚ºã«é–¢ä¿‚ãªãæ›´æ–°ã™ã‚‹ã®ã§ã€æ±ºç€å¾Œã‚‚çˆ†ç™ºã‚„ç…™ãŒæœ€å¾Œã¾ã§æ®‹ã‚‹
     EffectSystem effects;
     void EmitMissileTrails();
     void DrawEffectDebugUI();
 
-    // ===== ’……‚Ì…‚µ‚Ô‚« =====
-    // ’eEƒ~ƒTƒCƒ‹E©‹@‚ªŠC–Ê‚É—‚¿‚½uŠÔ‚É—±‚ğ‘Å‚¿ã‚°‚éB
-    // ŠC–Ê‚Ì•ÏŒ`(WaveSim)‚ÍqÕ‚Æ©‹@‚Ì’Ä—‚¾‚¯‚Ég‚¢A’e‚âƒ~ƒTƒCƒ‹‚Ì’…’e‚Å‚Íg‚í‚È‚¢B
-    // scale‚Í”­¶Œ¹‚Ì‘å‚«‚³B’e=1A’Ä—Eƒ~ƒTƒCƒ‹‚Í‚»‚ê‚æ‚è‘å‚«‚­‚·‚é
+    // ===== ç€æ°´ã®æ°´ã—ã¶ã =====
+    // å¼¾ãƒ»ãƒŸã‚µã‚¤ãƒ«ãƒ»è‡ªæ©ŸãŒæµ·é¢ã«è½ã¡ãŸç¬é–“ã«ç²’ã‚’æ‰“ã¡ä¸Šã’ã‚‹ã€‚
+    // æµ·é¢ã®å¤‰å½¢(WaveSim)ã¯èˆªè·¡ã¨è‡ªæ©Ÿã®å¢œè½ã ã‘ã«ä½¿ã„ã€å¼¾ã‚„ãƒŸã‚µã‚¤ãƒ«ã®ç€å¼¾ã§ã¯ä½¿ã‚ãªã„ã€‚
+    // scaleã¯ç™ºç”Ÿæºã®å¤§ãã•ã€‚å¼¾=1ã€å¢œè½ãƒ»ãƒŸã‚µã‚¤ãƒ«ã¯ãã‚Œã‚ˆã‚Šå¤§ããã™ã‚‹
     void SpawnSplash(const XMFLOAT3& pos, float scale);
     void UpdateSplashParticles(float dt);
     void DrawSplashDebugUI();
 
     std::vector<SplashParticle> splashParticles;
-    static constexpr size_t splashParticleLimit = 1024;   // ’´‚¦‚½‚çŒÃ‚¢—±‚©‚çÌ‚Ä‚é
+    static constexpr size_t splashParticleLimit = 1024;   // è¶…ãˆãŸã‚‰å¤ã„ç²’ã‹ã‚‰æ¨ã¦ã‚‹
 
     float splashGravity       = 20.0f;
-    int   splashColumnCount   = 3;       // ^ã‚Éã‚ª‚é‘¾‚¢…’Œ
+    int   splashColumnCount   = 3;       // çœŸä¸Šã«ä¸ŠãŒã‚‹å¤ªã„æ°´æŸ±
     float splashColumnSpeed   = 9.0f;
     float splashColumnSize    = 1.2f;
-    int   splashDropletCount  = 14;      // •úËó‚ÉU‚é×‚©‚¢”ò–—
-    float splashDropletSpeed  = 8.0f;    // ãŒü‚«‚Ì‰‘¬
-    float splashDropletSpread = 4.0f;    // ‰¡Œü‚«‚Ì‰‘¬
+    int   splashDropletCount  = 14;      // æ”¾å°„çŠ¶ã«æ•£ã‚‹ç´°ã‹ã„é£›æ²«
+    float splashDropletSpeed  = 8.0f;    // ä¸Šå‘ãã®åˆé€Ÿ
+    float splashDropletSpread = 4.0f;    // æ¨ªå‘ãã®åˆé€Ÿ
     float splashDropletSize   = 0.15f;
-    float splashDropletStretch = 0.08f;  // ‘¬‚³1‚ ‚½‚è‚Ìˆø‚«L‚Î‚µ
-    int   splashMistCount     = 3;       // ªŒ³‚Éc‚é”–‚¢–¶
+    float splashDropletStretch = 0.08f;  // é€Ÿã•1ã‚ãŸã‚Šã®å¼•ãä¼¸ã°ã—
+    int   splashMistCount     = 3;       // æ ¹å…ƒã«æ®‹ã‚‹è–„ã„éœ§
     float splashMistSize      = 2.5f;
     float splashCrashScale    = 4.0f;
     float splashMissileScale  = 2.5f;
 
-    // ===== ƒQ[ƒ€isƒtƒF[ƒY ====
-    // ƒ^ƒCƒgƒ‹‚ÆƒQ[ƒ€‚ğ1‚Â‚ÌƒV[ƒ“‚Åˆµ‚¤‚±‚Æ‚ÅA¢ŠE‚ğì‚è’¼‚³‚¸‚É
-    // ƒJƒƒ‰‚¾‚¯‚ğ˜A‘±‚µ‚Ä“®‚©‚¹‚é‚æ‚¤‚É‚µ‚Ä‚¢‚éB
+    // ===== ã‚²ãƒ¼ãƒ é€²è¡Œãƒ•ã‚§ãƒ¼ã‚º ====
+    // ã‚¿ã‚¤ãƒˆãƒ«ã¨ã‚²ãƒ¼ãƒ ã‚’1ã¤ã®ã‚·ãƒ¼ãƒ³ã§æ‰±ã†ã“ã¨ã§ã€ä¸–ç•Œã‚’ä½œã‚Šç›´ã•ãšã«
+    // ã‚«ãƒ¡ãƒ©ã ã‘ã‚’é€£ç¶šã—ã¦å‹•ã‹ã›ã‚‹ã‚ˆã†ã«ã—ã¦ã„ã‚‹ã€‚
     enum class Phase
     {
-        Title,      // ƒ^ƒCƒgƒ‹•\¦’†B”wŒã‚Å‚ÍƒQ[ƒ€¢ŠE‚ª‚»‚Ì‚Ü‚Ü“®‚¢‚Ä‚¢‚é
-        Transition, // EnterŒãAƒJƒƒ‰‚ªƒQ[ƒ€‚Ì’Ç]ˆÊ’u‚ÖˆÚ“®‚µ‚Ä‚¢‚éÅ’†
-        Playing,    // ’Êí‚ÌƒQ[ƒ€ƒvƒŒƒC
-        Falling,    // Œ‚’ÄŒãA‹@‘Ì‚ª”R‚¦‚È‚ª‚çŠC‚Ö—‚¿‚Ä‚¢‚éÅ’†B‘€ì‚ÍŒø‚©‚È‚¢
-        Result      // Œˆ’…ŒãB©‹@‚Ìü‚è‚ğƒJƒƒ‰‚ªü‰ñ‚µAŒ‹‰Ê‚ğ•\¦‚·‚é
+        Title,      // ã‚¿ã‚¤ãƒˆãƒ«è¡¨ç¤ºä¸­ã€‚èƒŒå¾Œã§ã¯ã‚²ãƒ¼ãƒ ä¸–ç•ŒãŒãã®ã¾ã¾å‹•ã„ã¦ã„ã‚‹
+        Transition, // Enterå¾Œã€ã‚«ãƒ¡ãƒ©ãŒã‚²ãƒ¼ãƒ æ™‚ã®è¿½å¾“ä½ç½®ã¸ç§»å‹•ã—ã¦ã„ã‚‹æœ€ä¸­
+        Playing,    // é€šå¸¸ã®ã‚²ãƒ¼ãƒ ãƒ—ãƒ¬ã‚¤
+        Falling,    // æ’ƒå¢œå¾Œã€æ©Ÿä½“ãŒç‡ƒãˆãªãŒã‚‰æµ·ã¸è½ã¡ã¦ã„ã‚‹æœ€ä¸­ã€‚æ“ä½œã¯åŠ¹ã‹ãªã„
+        KillCam,    // æœ€å¾Œã®1æ©Ÿã‚’æ’ƒå¢œã—ãŸç›´å¾Œã€‚ä¸–ç•Œã‚’ã‚¹ãƒ­ãƒ¼ã«ã—ã¦æ®‹éª¸ã®å‘¨ã‚Šã‚’å›ã‚Šè¾¼ã‚€
+        Result     // æ±ºç€å¾Œã€‚è‡ªæ©Ÿã®å‘¨ã‚Šã‚’ã‚«ãƒ¡ãƒ©ãŒå‘¨å›ã—ã€çµæœã‚’è¡¨ç¤ºã™ã‚‹
     };
 
     enum class ResultKind
     {
-        Clear,      // “G‚ğ‘S–Å‚³‚¹‚½
-        GameOver    // ©‹@‚ªŒ‚’Ä‚³‚ê‚½
+        Clear,      // æ•µã‚’å…¨æ»…ã•ã›ãŸ
+        GameOver    // è‡ªæ©ŸãŒæ’ƒå¢œã•ã‚ŒãŸ
     };
 
     void UpdateTitle(float dt);
     void UpdateTransition(float dt);
     void UpdatePlaying(float dt);
     void UpdateFalling(float dt);
+    void UpdateKillCam(float dt);
     void UpdateResult(float dt);
     void UpdateTitleFraming(float dt);
     void GetTitleCameraPose(XMFLOAT3& outEye, XMFLOAT3& outLookAt) const;
     void EnterFalling();
+    void EnterKillCam();
     void EnterResult(ResultKind kind);
-    void ClearProjectiles();       // ’eEƒ~ƒTƒCƒ‹E“G’e‚ğÁ‚·BFalling‚ÆResult‚Å‚Í’e‚ğXV‚µ‚È‚¢‚½‚ß
-    bool IsPlaneVisible() const;   // Œ‚’Ä‚³‚ê‚Ä‚àAŠC‚É—‚¿‚é‚Ü‚Å‚Í‹@‘Ì‚ğ•`‚­
+    void ClearProjectiles();       // å¼¾ãƒ»ãƒŸã‚µã‚¤ãƒ«ãƒ»æ•µå¼¾ã‚’æ¶ˆã™ã€‚Fallingã¨Resultã§ã¯å¼¾ã‚’æ›´æ–°ã—ãªã„ãŸã‚
+    bool IsPlaneVisible() const;   // æ’ƒå¢œã•ã‚Œã¦ã‚‚ã€æµ·ã«è½ã¡ã‚‹ã¾ã§ã¯æ©Ÿä½“ã‚’æã
     void GetResultCameraPose(float radius, float height,
                              XMFLOAT3& outEye, XMFLOAT3& outLookAt) const;
 
-    // ƒ^ƒCƒgƒ‹‚ÆƒŠƒUƒ‹ƒg‚Å‹¤—p‚·‚é•¶š•`‰æBF‚Íimgui.h‚ğƒwƒbƒ_‚É‚¿‚Ü‚È‚¢‚æ‚¤RGB‚Åó‚¯‚é
+    // ã‚¿ã‚¤ãƒˆãƒ«ã¨ãƒªã‚¶ãƒ«ãƒˆã§å…±ç”¨ã™ã‚‹æ–‡å­—æç”»ã€‚è‰²ã¯imgui.hã‚’ãƒ˜ãƒƒãƒ€ã«æŒã¡è¾¼ã¾ãªã„ã‚ˆã†RGBã§å—ã‘ã‚‹
     void DrawOverlayText(const char* mainText, const char* subText,
                          float alpha, float r, float g, float b);
 
+    // ---- ã‚­ãƒ«ã‚«ãƒ¡ãƒ© ----
+    // ä¸–ç•Œå´(æ•µãƒ»çˆ†ç™ºãƒ»ç…™ãƒ»æ³¢)ã ã‘ã‚’ã‚¹ãƒ­ãƒ¼ã«ã—ã€ã‚«ãƒ¡ãƒ©ã¨ã‚·ã‚§ã‚¤ã‚¯ã¯å®Ÿæ™‚é–“ã§å‹•ã‹ã™ã€‚
+    // worldTimeScaleã¯Updateã®å†’é ­ã§æ¯ãƒ•ãƒ¬ãƒ¼ãƒ æ±ºã‚ã€KillCamä»¥å¤–ã§ã¯1
+    KillCamParams killCamParams;
+    KillCamState  killCam;
+    float worldTimeScale = 1.0f;
+
     Phase phase = Phase::Title;
     bool  prevEnterState = false;
-    float titleElapsed = 0.0f;      // PRESS ENTER‚Ì–¾–Å—p
-    float titleOrbitAngle = 0.0f;   // ƒ^ƒCƒgƒ‹ƒJƒƒ‰‚Ì…•½Šp
-    float titleTextAlpha = 1.0f;    // ‘JˆÚ’†‚É•¶š‚ğƒtƒF[ƒhƒAƒEƒg‚³‚¹‚é
+    float titleElapsed = 0.0f;      // PRESS ENTERã®æ˜æ»…ç”¨
+    float titleOrbitAngle = 0.0f;   // ã‚¿ã‚¤ãƒˆãƒ«ã‚«ãƒ¡ãƒ©ã®æ°´å¹³è§’
+    float titleTextAlpha = 1.0f;    // é·ç§»ä¸­ã«æ–‡å­—ã‚’ãƒ•ã‚§ãƒ¼ãƒ‰ã‚¢ã‚¦ãƒˆã•ã›ã‚‹
 
-    // ©‹@‚Æ“G‚ğ‚Ü‚Æ‚ß‚Ä‰æ–Ê‚Éû‚ß‚é‚½‚ß‚Ì’‹“_‚Æ‹——£B
-    // “G‚ª“®‚­‚½‚Ñ‚É‹}•Ï‚µ‚È‚¢‚æ‚¤–ˆƒtƒŒ[ƒ€•âŠÔ‚·‚éB
+    // è‡ªæ©Ÿã¨æ•µã‚’ã¾ã¨ã‚ã¦ç”»é¢ã«åã‚ã‚‹ãŸã‚ã®æ³¨è¦–ç‚¹ã¨è·é›¢ã€‚
+    // æ•µãŒå‹•ããŸã³ã«æ€¥å¤‰ã—ãªã„ã‚ˆã†æ¯ãƒ•ãƒ¬ãƒ¼ãƒ è£œé–“ã™ã‚‹ã€‚
     XMFLOAT3 titleCenter = { 0.0f, 0.0f, 0.0f };
     float titleRadius = 40.0f;
     bool  titleFramingInitialized = false;
 
-    // TransitionŠJn‚ÌƒJƒƒ‰p¨i‚±‚±‚©‚çƒQ[ƒ€‚ÌˆÊ’u‚Ö•âŠÔ‚·‚éj
+    // Transitioné–‹å§‹æ™‚ã®ã‚«ãƒ¡ãƒ©å§¿å‹¢ï¼ˆã“ã“ã‹ã‚‰ã‚²ãƒ¼ãƒ æ™‚ã®ä½ç½®ã¸è£œé–“ã™ã‚‹ï¼‰
     XMFLOAT3 transitionStartEye = { 0.0f, 0.0f, 0.0f };
     XMFLOAT3 transitionStartLookAt = { 0.0f, 0.0f, 0.0f };
     float transitionTimer = 0.0f;
 
-    // ---- ƒ^ƒCƒgƒ‹‰‰o‚Ì’²®—pƒpƒ‰ƒ[ƒ^ ----
-    static constexpr float titleBaseAngle = 3.6415927f; // ‰Šú‚Ì…•½Šp(rad)B©‹@‚ÌÎ‚ßŒã•ûã‹ó‚É‚È‚é
-    static constexpr float titleOrbitSpeed = 0.10f;     // ü‰ñ‘¬“x(rad/s)B0.0f‚É‚·‚ê‚ÎŠ®‘S‚ÉŒÅ’è
-    static constexpr float titleHeightRatio = 0.50f;    // ‹——£‚É‘Î‚·‚é‚‚³‚Ì”äB‘å‚«‚¢‚Ù‚Ç^ã‚©‚çŒ©‰º‚ë‚·
-    static constexpr float titleFramingSmooth = 1.5f;   // ’‹“_E‹——£‚Ì’Ç]‚ÌŠŠ‚ç‚©‚³
-    static constexpr float titleMinRadius = 30.0f;      // Šñ‚è‚·‚¬–h~
-    static constexpr float titleMaxRadius = 90.0f;      // ˆø‚«‚·‚¬–h~
-    static constexpr float transitionDuration = 1.6f;   // ƒJƒƒ‰‚ªƒQ[ƒ€ˆÊ’u‚ÖˆÚ“®‚·‚éŠÔ(•b)
+    // ---- ã‚¿ã‚¤ãƒˆãƒ«æ¼”å‡ºã®èª¿æ•´ç”¨ãƒ‘ãƒ©ãƒ¡ãƒ¼ã‚¿ ----
+    static constexpr float titleBaseAngle = 3.6415927f; // åˆæœŸã®æ°´å¹³è§’(rad)ã€‚è‡ªæ©Ÿã®æ–œã‚å¾Œæ–¹ä¸Šç©ºã«ãªã‚‹
+    static constexpr float titleOrbitSpeed = 0.10f;     // å‘¨å›é€Ÿåº¦(rad/s)ã€‚0.0fã«ã™ã‚Œã°å®Œå…¨ã«å›ºå®š
+    static constexpr float titleHeightRatio = 0.50f;    // è·é›¢ã«å¯¾ã™ã‚‹é«˜ã•ã®æ¯”ã€‚å¤§ãã„ã»ã©çœŸä¸Šã‹ã‚‰è¦‹ä¸‹ã‚ã™
+    static constexpr float titleFramingSmooth = 1.5f;   // æ³¨è¦–ç‚¹ãƒ»è·é›¢ã®è¿½å¾“ã®æ»‘ã‚‰ã‹ã•
+    static constexpr float titleMinRadius = 30.0f;      // å¯„ã‚Šã™ãé˜²æ­¢
+    static constexpr float titleMaxRadius = 90.0f;      // å¼•ãã™ãé˜²æ­¢
+    static constexpr float transitionDuration = 1.6f;   // ã‚«ãƒ¡ãƒ©ãŒã‚²ãƒ¼ãƒ ä½ç½®ã¸ç§»å‹•ã™ã‚‹æ™‚é–“(ç§’)
 
-    // ---- ƒŠƒUƒ‹ƒg ----
+    // ---- ãƒªã‚¶ãƒ«ãƒˆ ----
     ResultKind resultKind = ResultKind::Clear;
     float resultTimer = 0.0f;
     float resultTextAlpha = 0.0f;
-    float resultOrbitAngle = 0.0f;   // ü‰ñ‚Ì…•½ŠpBŒˆ’…‚ÌƒJƒƒ‰ˆÊ’u‚©‚ç‹tZ‚µ‚Än‚ß‚é
-    float resultStartRadius = 0.0f;  // Œˆ’…‚Ì…•½‹——£B‚±‚±‚©‚ç’èí‹O“¹‚ÖŠñ‚¹‚é
-    float resultStartHeight = 0.0f;  // Œˆ’…‚Ì‚‚³
-    XMFLOAT3 resultStartUp = { 0.0f, 1.0f, 0.0f }; // Œˆ’…‚ÌƒJƒƒ‰‚Ìup
+    float resultOrbitAngle = 0.0f;   // å‘¨å›ã®æ°´å¹³è§’ã€‚æ±ºç€æ™‚ã®ã‚«ãƒ¡ãƒ©ä½ç½®ã‹ã‚‰é€†ç®—ã—ã¦å§‹ã‚ã‚‹
+    float resultStartRadius = 0.0f;  // æ±ºç€æ™‚ã®æ°´å¹³è·é›¢ã€‚ã“ã“ã‹ã‚‰å®šå¸¸è»Œé“ã¸å¯„ã›ã‚‹
+    float resultStartHeight = 0.0f;  // æ±ºç€æ™‚ã®é«˜ã•
+    XMFLOAT3 resultStartUp = { 0.0f, 1.0f, 0.0f }; // æ±ºç€æ™‚ã®ã‚«ãƒ¡ãƒ©ã®up
 
-    static constexpr float resultRadius = 14.0f;        // ü‰ñ‚Ì”¼Œa
-    static constexpr float resultHeightRatio = 0.35f;   // ”¼Œa‚É‘Î‚·‚é‚‚³‚Ì”ä
-    static constexpr float resultOrbitSpeed = 0.5f;     // ü‰ñ‘¬“x(rad/s)B1ü‚¨‚æ‚»12•b
-    static constexpr float resultBlendDuration = 1.2f;  // Œˆ’…ˆÊ’u‚©‚çü‰ñ‹O“¹‚ÖŠñ‚é‚Ü‚Å‚ÌŠÔ(•b)
-    static constexpr float resultTextFadeIn = 0.6f;     // •¶š‚ª•‚‚©‚Ñã‚ª‚é‚Ü‚Å‚ÌŠÔ(•b)
+    static constexpr float resultRadius = 14.0f;        // å‘¨å›ã®åŠå¾„
+    static constexpr float resultHeightRatio = 0.35f;   // åŠå¾„ã«å¯¾ã™ã‚‹é«˜ã•ã®æ¯”
+    static constexpr float resultOrbitSpeed = 0.5f;     // å‘¨å›é€Ÿåº¦(rad/s)ã€‚1å‘¨ãŠã‚ˆã12ç§’
+    static constexpr float resultBlendDuration = 1.2f;  // æ±ºç€ä½ç½®ã‹ã‚‰å‘¨å›è»Œé“ã¸å¯„ã‚‹ã¾ã§ã®æ™‚é–“(ç§’)
+    static constexpr float resultTextFadeIn = 0.6f;     // æ–‡å­—ãŒæµ®ã‹ã³ä¸ŠãŒã‚‹ã¾ã§ã®æ™‚é–“(ç§’)
 
-    // ---- Œ‚’ÄŒã‚Ì—‰º ----
+    // ---- æ’ƒå¢œå¾Œã®è½ä¸‹ ----
     float fallTimer = 0.0f;
-    float fallMaxTime = 10.0f;   // ‚±‚ê‚ğ‰ß‚¬‚Ä‚à’……‚µ‚È‚¯‚ê‚ÎResult‚Öi‚ß‚é(d—Í‚ğ0‚É‚µ‚½‚Æ‚«‚È‚Ç‚Ì•ÛŒ¯)
+    float fallMaxTime = 10.0f;   // ã“ã‚Œã‚’éãã¦ã‚‚ç€æ°´ã—ãªã‘ã‚Œã°Resultã¸é€²ã‚ã‚‹(é‡åŠ›ã‚’0ã«ã—ãŸã¨ããªã©ã®ä¿é™º)
 
     std::vector<Renderer::Vertex> modelVerts;
     std::vector<uint32_t> modelIdx;
-    ExhaustCone exhaust;   // •¬Ë‰ŠB‰~ƒƒbƒVƒ…1‚Â‚ğƒXƒP[ƒ‹‚ÅLk‚³‚¹‚é
-    Renderer::SpeedBlurSettings speedBlurSettings;  // ƒ_ƒbƒVƒ…‚ÌƒY[ƒ€ƒuƒ‰[(‹ŒW’†ü)‚Ì’²®’l
+    ExhaustCone exhaust;   // å™´å°„ç‚ã€‚å††éŒãƒ¡ãƒƒã‚·ãƒ¥1ã¤ã‚’ã‚¹ã‚±ãƒ¼ãƒ«ã§ä¼¸ç¸®ã•ã›ã‚‹
+    Renderer::SpeedBlurSettings speedBlurSettings;  // ãƒ€ãƒƒã‚·ãƒ¥æ™‚ã®ã‚ºãƒ¼ãƒ ãƒ–ãƒ©ãƒ¼(æ—§é›†ä¸­ç·š)ã®èª¿æ•´å€¤
     std::vector<SmokeParticle> smokeParticles;
 
-    // ---- ©‹@‚ª‰_‚ğŒ@‚Á‚½Õ ----
-    // GameScene‚ª‚¿A•`‰æ‚Ì‚½‚Ñ‚ÉRenderer‚Ö“n‚·BRenderer‚ÍƒV[ƒ“‚ğ‚Ü‚½‚¢‚Åg‚¢‰ñ‚·‚Ì‚ÅA
-    // ‚ ‚¿‚ç‚É‚½‚¹‚é‚ÆƒŠƒgƒ‰ƒC(sceneTime‚ª0‚É–ß‚é)Œã‚à‘O‚ÌƒvƒŒƒC‚ÌŒŠ‚ªc‚Á‚Ä‚µ‚Ü‚¤
-    std::vector<XMFLOAT4> cloudTrail;   // xyz = ˆÊ’uAw = ‹L˜^‚µ‚½sceneTimeBŒÃ‚¢‡
+    // ---- è‡ªæ©ŸãŒé›²ã‚’æ˜ã£ãŸè·¡ ----
+    // GameSceneãŒæŒã¡ã€æç”»ã®ãŸã³ã«Rendererã¸æ¸¡ã™ã€‚Rendererã¯ã‚·ãƒ¼ãƒ³ã‚’ã¾ãŸã„ã§ä½¿ã„å›ã™ã®ã§ã€
+    // ã‚ã¡ã‚‰ã«æŒãŸã›ã‚‹ã¨ãƒªãƒˆãƒ©ã‚¤(sceneTimeãŒ0ã«æˆ»ã‚‹)å¾Œã‚‚å‰ã®ãƒ—ãƒ¬ã‚¤ã®ç©´ãŒæ®‹ã£ã¦ã—ã¾ã†
+    std::vector<XMFLOAT4> cloudTrail;   // xyz = ä½ç½®ã€w = è¨˜éŒ²ã—ãŸsceneTimeã€‚å¤ã„é †
     void UpdateCloudTrail();
-    float GetCloudSightStrength() const; // ƒJƒƒ‰‚©‚ç©‹@‚Ü‚Å‚ğŒ@‚é‹­‚³Bƒ^ƒCƒgƒ‹’†‚È‚ÇAƒJƒƒ‰‚ª—£‚ê‚Ä‚¢‚é‚Æ‚«‚Í0
+    float GetCloudSightStrength() const; // ã‚«ãƒ¡ãƒ©ã‹ã‚‰è‡ªæ©Ÿã¾ã§ã‚’æ˜ã‚‹å¼·ã•ã€‚ã‚¿ã‚¤ãƒˆãƒ«ä¸­ãªã©ã€ã‚«ãƒ¡ãƒ©ãŒé›¢ã‚Œã¦ã„ã‚‹ã¨ãã¯0
 
    
-    // ‘OƒtƒŒ[ƒ€‚ÌƒmƒYƒ‹ˆÊ’uB¶¬‚ğ‚±‚Ì“_‚ÆŒ»İˆÊ’u‚ÌŠÔ‚ÉU‚ç‚·‚±‚Æ‚ÅA
-    // ‚‘¬ˆÚ“®‚É—±‚ª”ì‚Â‚È‚¬‚É‚È‚é‚Ì‚ğ–h‚®B
+    // å‰ãƒ•ãƒ¬ãƒ¼ãƒ ã®ãƒã‚ºãƒ«ä½ç½®ã€‚ç”Ÿæˆã‚’ã“ã®ç‚¹ã¨ç¾åœ¨ä½ç½®ã®é–“ã«æ•£ã‚‰ã™ã“ã¨ã§ã€
+    // é«˜é€Ÿç§»å‹•æ™‚ã«ç²’ãŒæ•°ç ã¤ãªãã«ãªã‚‹ã®ã‚’é˜²ãã€‚
     XMFLOAT3 prevEnginePos[3] = {};
     XMFLOAT3 prevWingPos[2] = {};
     bool firstEngineUpdate = true;
 
-    // ---- •¬ËƒGƒtƒFƒNƒg‚Ì’²® ----
+    // ---- å™´å°„ã‚¨ãƒ•ã‚§ã‚¯ãƒˆã®èª¿æ•´ ----
     static constexpr int   smokeSpawnCount = 3;
     static constexpr int   vaporSpawnCount = 2;
 
@@ -220,43 +231,43 @@ private:
                         const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);
     static const XMFLOAT3 engineOffsets[3];
     static const XMFLOAT3 gunOffsets[2];
-    static const XMFLOAT3 missileOffsets[2];   // —ƒ‰º‚ÌƒpƒCƒƒ“
+    static const XMFLOAT3 missileOffsets[2];   // ç¿¼ä¸‹ã®ãƒ‘ã‚¤ãƒ­ãƒ³
     static const XMFLOAT3 wingVaporOffsets[2];
     Model enemyModel;
     std::vector<Enemy> enemies;
     Model playerModel;
     Model missileModel;
 
-    static constexpr float modelScale = 0.005f;  // ©‹@E“Gƒ‚ƒfƒ‹‚Ì•`‰æ”{—¦
+    static constexpr float modelScale = 0.005f;  // è‡ªæ©Ÿãƒ»æ•µãƒ¢ãƒ‡ãƒ«ã®æç”»å€ç‡
 
-    // AVMT300.obj‚ÍƒQ[ƒ€‚Ì—¬‹V‚É‡‚Á‚Ä‚¢‚È‚¢‚Ì‚ÅA•`‰æ‚É•â³‚·‚éB
-    // À‘ª‚Å‘S’·35.6A‹@ñ‚Í-X•ûŒüA’†S‚ÍŒ´“_‚©‚ç—£‚ê‚½ˆÊ’u‚É‚ ‚éB
-    float missileLength = 2.5f;     // ƒ[ƒ‹ƒh’PˆÊ‚Å‚Ì‘S’·B©‹@(–ñ5?7)‚Æ‚Ì”ä‚ÅŒˆ‚ß‚é
-    float missileModelYaw = 90.0f;  // ‹@ñ‚ğ+Z‚ÖŒü‚¯’¼‚·‚½‚ß‚Ì•â³Šp(“x)
+    // AVMT300.objã¯ã‚²ãƒ¼ãƒ ã®æµå„€ã«åˆã£ã¦ã„ãªã„ã®ã§ã€æç”»æ™‚ã«è£œæ­£ã™ã‚‹ã€‚
+    // å®Ÿæ¸¬ã§å…¨é•·35.6ã€æ©Ÿé¦–ã¯-Xæ–¹å‘ã€ä¸­å¿ƒã¯åŸç‚¹ã‹ã‚‰é›¢ã‚ŒãŸä½ç½®ã«ã‚ã‚‹ã€‚
+    float missileLength = 2.5f;     // ãƒ¯ãƒ¼ãƒ«ãƒ‰å˜ä½ã§ã®å…¨é•·ã€‚è‡ªæ©Ÿã¨ã®æ¯”ã§æ±ºã‚ã‚‹
+    float missileModelYaw = 90.0f;  // æ©Ÿé¦–ã‚’+Zã¸å‘ã‘ç›´ã™ãŸã‚ã®è£œæ­£è§’(åº¦)
     XMFLOAT3 prevPlanePos = { 0.0f, 0.0f, 0.0f };
     bool firstPlaneUpdate = true;
 
     Renderer& renderer;
     Camera camera;
-    // o—ˆ–‚²‚Æ‚Ì—h‚ê‚Ì—ÊB—h‚ê•û(ãŒÀEŒ¸ŠE‘å‚«‚³)‚ÍCamera‘¤‚Å‚Â
-    float shakeOnPlayerHit = 0.5f;     // “G’e‚ª“–‚½‚Á‚½
-    float shakeOnPlayerKilled = 1.2f;  // Œ‚’Ä‚³‚ê‚½
-    float shakeOnPlayerHitSea = 1.0f;  // ŠC–Ê‚É“Ë‚Á‚ñ‚¾
+    // å‡ºæ¥äº‹ã”ã¨ã®æºã‚Œã®é‡ã€‚æºã‚Œæ–¹(ä¸Šé™ãƒ»æ¸›è¡°ãƒ»å¤§ãã•)ã¯Cameraå´ã§æŒã¤
+    float shakeOnPlayerHit = 0.5f;     // æ•µå¼¾ãŒå½“ãŸã£ãŸ
+    float shakeOnPlayerKilled = 1.2f;  // æ’ƒå¢œã•ã‚ŒãŸ
+    float shakeOnPlayerHitSea = 1.0f;  // æµ·é¢ã«çªã£è¾¼ã‚“ã 
     Plane plane;
     Weapon weapon;
     MissileLauncher missiles;
 
-    // ===== •ŠíØ‘Ö =====
-    // ƒ~ƒTƒCƒ‹‚Í–¢À‘•Bæ‚ÉØ‘Ö‚Ì˜g‚¾‚¯ì‚èAÀ‘•‚Å‚«‚½‚ç”­Ëˆ—‚ğ‘«‚·
+    // ===== æ­¦å™¨åˆ‡æ›¿ =====
+    // ãƒŸã‚µã‚¤ãƒ«ã¯æœªå®Ÿè£…ã€‚å…ˆã«åˆ‡æ›¿ã®æ ã ã‘ä½œã‚Šã€å®Ÿè£…ã§ããŸã‚‰ç™ºå°„å‡¦ç†ã‚’è¶³ã™
     enum class WeaponType
     {
-        Gun,      // ”šƒL[1
-        Missile   // ”šƒL[2
+        Gun,      // æ•°å­—ã‚­ãƒ¼1
+        Missile   // æ•°å­—ã‚­ãƒ¼2
     };
     WeaponType currentWeapon = WeaponType::Gun;
 
-    // GetAsyncKeyState‚Í‰Ÿ‚µ‚Ä‚¢‚éŠÔ‚¸‚Á‚Æ^‚È‚Ì‚ÅA‰Ÿ‚µ‚½uŠÔ‚¾‚¯‚ğæ‚èo‚·B
-    // ƒL[‚ª‘‚¦‚é‚½‚Ñ‚ÉprevXXX‚ğ‘‚â‚³‚¸‚ÉÏ‚Ş‚æ‚¤Aó‘Ô‚Í‚Ü‚Æ‚ß‚Ä‚Â
+    // GetAsyncKeyStateã¯æŠ¼ã—ã¦ã„ã‚‹é–“ãšã£ã¨çœŸãªã®ã§ã€æŠ¼ã—ãŸç¬é–“ã ã‘ã‚’å–ã‚Šå‡ºã™ã€‚
+    // ã‚­ãƒ¼ãŒå¢—ãˆã‚‹ãŸã³ã«prevXXXã‚’å¢—ã‚„ã•ãšã«æ¸ˆã‚€ã‚ˆã†ã€çŠ¶æ…‹ã¯ã¾ã¨ã‚ã¦æŒã¤
     bool prevKey[256] = {};
     bool KeyPressed(int vk);
 
@@ -264,18 +275,18 @@ private:
     void DrawWeaponHud();
     void DrawLockOnHud(const XMMATRIX& view, const XMMATRIX& proj);
 
-    // ƒ~ƒTƒCƒ‹ƒ‚ƒfƒ‹‚ğƒQ[ƒ€‚Ì—¬‹V‚Ö’¼‚·•”•ªB“‹Ú’†‚Æ”òãÄ’†‚Å‹¤’Ê
+    // ãƒŸã‚µã‚¤ãƒ«ãƒ¢ãƒ‡ãƒ«ã‚’ã‚²ãƒ¼ãƒ ã®æµå„€ã¸ç›´ã™éƒ¨åˆ†ã€‚æ­è¼‰ä¸­ã¨é£›ç¿”ä¸­ã§å…±é€š
     XMMATRIX MissileModelFix() const;
 
-    // ¶ƒNƒŠƒbƒN‚Ìu‰Ÿ‚µ‚½uŠÔvBƒ~ƒTƒCƒ‹‚Í‰Ÿ‚µ‚Á‚Ï‚È‚µ‚Å˜AË‚³‚¹‚È‚¢
+    // å·¦ã‚¯ãƒªãƒƒã‚¯ã®ã€ŒæŠ¼ã—ãŸç¬é–“ã€ã€‚ãƒŸã‚µã‚¤ãƒ«ã¯æŠ¼ã—ã£ã±ãªã—ã§é€£å°„ã•ã›ãªã„
     bool triggerPressed = false;
 
-    // ƒvƒŒƒC’†‚ÉEnter‚ÅØ‚è‘Ö‚¦‚é’²®ƒ‚[ƒhB
-    // ƒJ[ƒ\ƒ‹‚ğo‚µ‚ÄImGui‚ÌƒfƒoƒbƒOƒEƒBƒ“ƒhƒE‚ğG‚ê‚é‚æ‚¤‚É‚µA‚»‚ÌŠÔ‚Í‹@ñ‘€ì‚ÆËŒ‚‚ğ~‚ß‚é
+    // ãƒ—ãƒ¬ã‚¤ä¸­ã«Enterã§åˆ‡ã‚Šæ›¿ãˆã‚‹èª¿æ•´ãƒ¢ãƒ¼ãƒ‰ã€‚
+    // ã‚«ãƒ¼ã‚½ãƒ«ã‚’å‡ºã—ã¦ImGuiã®ãƒ‡ãƒãƒƒã‚°ã‚¦ã‚£ãƒ³ãƒ‰ã‚¦ã‚’è§¦ã‚Œã‚‹ã‚ˆã†ã«ã—ã€ãã®é–“ã¯æ©Ÿé¦–æ“ä½œã¨å°„æ’ƒã‚’æ­¢ã‚ã‚‹
     bool adjustMode = false;
 
-    // ƒŒ[ƒ_[BradarBlips‚Í–ˆƒtƒŒ[ƒ€ì‚è’¼‚·‚Æƒq[ƒvŠm•Û‚ª‘–‚é‚Ì‚ÅA
-    // ƒƒ“ƒo‚É’u‚¢‚Äclear()‚Å—e—Ê‚ğg‚¢‰ñ‚·
+    // ãƒ¬ãƒ¼ãƒ€ãƒ¼ã€‚radarBlipsã¯æ¯ãƒ•ãƒ¬ãƒ¼ãƒ ä½œã‚Šç›´ã™ã¨ãƒ’ãƒ¼ãƒ—ç¢ºä¿ãŒèµ°ã‚‹ã®ã§ã€
+    // ãƒ¡ãƒ³ãƒã«ç½®ã„ã¦clear()ã§å®¹é‡ã‚’ä½¿ã„å›ã™
     Radar radar;
     std::vector<RadarBlip> radarBlips;
 };

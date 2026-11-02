@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <DirectXMath.h>
 #include <Windows.h>
 #include "Particle.h"
@@ -14,18 +14,18 @@ public:
     float hitRadius = 1.0f;
 
     void OnMouseMove(int x, int y);
-    // �������[�h����߂����Ƃ��A�J�[�\���𓮂������������@�񂪔�Ԃ̂�h��
+    // 調整モードから戻ったとき、カーソルを動かした分だけ機首が飛ぶのを防ぐ
     void ResetMouse() { firstMouse = true; }
     void Update(float dt);
 
-    // �^�C�g���p�̎������c�B�L�[�{�[�h����ؓǂ܂Ȃ��̂ŁA
-    // �^�C�g������Shift/Space/WASD�������Ă��������Ȃ��B
-    // scale��0.0�`1.0�BTransition����0�֗��Ƃ��Ċ��炩�ɒ�~������B
+    // タイトル用の自動操縦。キーボードを一切読まないので、
+    // タイトル中にShift/Space/WASDを押しても反応しない。
+    // scaleは0.0～1.0。Transition中に0へ落として滑らかに停止させる。
     void UpdateAutoPilot(float dt, float scale = 1.0f);
 
-    // ���Č�̗����B���c�͌������A�d�͂ŗ����Ȃ���@���܂��ɂ�����݂���B
-    // cameraRotation�͌��Ă��ꂽ�u�Ԃ̒l�̂܂ܓ������Ȃ�(�񂷂Ɖ�ʂ��Ɖ���Ă��܂�)�B
-    // ���x�����������Ȃ��̂ŁA�C�ʂɓ͂������ǂ�����GameScene�����肷��B
+    // 撃墜後の落下。操縦は効かず、重力で落ちながら機軸まわりにきりもみする。
+    // cameraRotationは撃墜された瞬間の値のまま動かさない(回すと画面ごと回ってしまう)。
+    // 高度制限もかけないので、海面に届いたかどうかはGameSceneが判定する。
     void UpdateFalling(float dt);
     bool IsBoosting() const { return isBoosting; }
     XMFLOAT3 GetPosition() const { return position; }
@@ -44,51 +44,51 @@ public:
     bool IsDead() const { return hp <= 0; }
     int GetHP() const { return hp; }
 
-    // ���݂̎����x�BImGui�Ő��l���l�߂�Ƃ��̊m�F�p
+    // 現在の実速度。ImGuiで数値を詰めるときの確認用
     float GetCurrentSpeed() const
     {
         return sqrtf(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
     }
 
-    // ===== �����p�����[�^ =====
-    // ��ѐS�n�͎��ۂɔ�΂��Ȃ��ƌ��܂�Ȃ��̂ŁAImGui���璼�ڐG���悤public�ɒu���B
-    // �G�� combatSpeed / combatTurnRate �͂����̒l����Ɍ��߂Ă���̂ŁA
-    // ���x������ς����� Enemy �������킹�Č��������ƁB
+    // ===== 調整パラメータ =====
+    // 飛び心地は実際に飛ばさないと決まらないので、ImGuiから直接触れるようpublicに置く。
+    // 敵の combatSpeed / combatTurnRate はここの値を基準に決めているので、
+    // 速度や旋回を変えたら Enemy 側も合わせて見直すこと。
 
-    // ---- �ړ� ----
-    float baseSpeed = 30.0f;        // W�������ςȂ��̏��q���x
-    float idleSpeed = 20.0f;        // �����쎞�ɏ���ɐi�ޑ��x�BW������baseSpeed�ɐ؂�ւ��
-    float boostMultiplier = 1.5f;   // Shift���̔{���BbaseSpeed�ƍ��킹�ău�[�X�g�� 42.0
-    float turnSmoothSpeed = 3.5f;   // �ڕW�p���֒Ǐ]���鑬��
+    // ---- 移動 ----
+    float baseSpeed = 30.0f;        // W押しっぱなしの巡航速度
+    float idleSpeed = 20.0f;        // 未操作時に勝手に進む速度。W押下でbaseSpeedに切り替わる
+    float boostMultiplier = 1.5f;   // Shift時の倍率。baseSpeedと合わせてブースト時 42.0
+    float turnSmoothSpeed = 3.5f;   // 目標姿勢へ追従する速さ
 
-    // ---- ���_�ړ��̐��� ----
-    float maxTurnRate = 1.6f;    // ���񑬓x�̏��(rad/s) �� 92�x/�b
-    float maxLookAhead = 0.6f;   // ���͂𗭂ߍ��߂��(rad) �� 34�x
+    // ---- 視点移動の制限 ----
+    float maxTurnRate = 1.6f;    // 旋回速度の上限(rad/s) ≒ 92度/秒
+    float maxLookAhead = 0.6f;   // 入力を溜め込める量(rad) ≒ 34度
 
-    // ---- �o���N(���E�̌X��) ----
-    float tiltMax = XM_PI / 6.0f; // �ő�X��(30�x)
-    float tiltSmooth = 6.0f;      // �X���̕�ԑ��x
-    // �o���N�p�ɉ����ċ@�����荞�܂���B����p���x = bankTurnRate * sin(�o���N�p)�B
-    // sin�œ��ł��ɂȂ�̂Ŗ\��Ȃ��BtiltMax���グ��Ɛ���̌����������Ȃ�B
-    float bankTurnRate = 1.6f;    // �ő�o���N���̐���p���x�̌W��(rad/s)
+    // ---- バンク(左右の傾き) ----
+    float tiltMax = XM_PI / 6.0f; // 最大傾き(30度)
+    float tiltSmooth = 6.0f;      // 傾きの補間速度
+    // バンク角に応じて機首を回り込ませる。旋回角速度 = bankTurnRate * sin(バンク角)。
+    // sinで頭打ちになるので暴れない。tiltMaxを上げると旋回の効きも強くなる。
+    float bankTurnRate = 1.6f;    // 最大バンク時の旋回角速度の係数(rad/s)
 
-    // ---- �o�������[�� ----
+    // ---- バレルロール ----
     float rollDuration = 0.6f;
 
-    // ---- ���x���� ----
-    float minAltitude = -120.0f; // ���S�p�̉����B�C��(-100)��艺�ɒu���A�ė��̔����GameScene���s��
-    float maxAltitude = 90.0f;  // �˂��������Ȃ����
+    // ---- 高度制限 ----
+    float minAltitude = -120.0f; // 安全用の下限。海面(-100)より下に置き、墜落の判定はGameSceneが行う
+    float maxAltitude = 90.0f;  // 突き抜けられない上限
 
-    // ---- �^�C�g���p�̎������c ----
-    float autoPilotSpeed = 8.0f;     // �^�C�g�����̔�s���x
-    float autoPilotYawRate = 0.35f;  // ����̊p���x(rad/s)
-                                     // ���񔼌a = speed / yawRate �� 23
+    // ---- タイトル用の自動操縦 ----
+    float autoPilotSpeed = 8.0f;     // タイトル中の飛行速度
+    float autoPilotYawRate = 0.35f;  // 旋回の角速度(rad/s)
+                                     // 旋回半径 = speed / yawRate ≒ 23
 
-    // ---- ���Č�̗��� ----
-    float fallGravity       = 25.0f;  // �����̉����x
-    float fallDrag          = 0.4f;   // ���������̌���(1�b������)
-    float fallSpinSpeed     = 4.0f;   // ������݂̊p���x(rad/s)
-    float fallNoseDownSpeed = 1.5f;   // �@���i�s�����֌����鑬��(rad/s)
+    // ---- 撃墜後の落下 ----
+    float fallGravity       = 25.0f;  // 落下の加速度
+    float fallDrag          = 0.4f;   // 水平方向の減速(1秒あたり)
+    float fallSpinSpeed     = 4.0f;   // きりもみの角速度(rad/s)
+    float fallNoseDownSpeed = 1.5f;   // 機首を進行方向へ向ける速さ(rad/s)
 
 private:
     void UpdateBarrelRoll(float dt);
@@ -100,7 +100,7 @@ private:
 private:
     XMFLOAT3 position = { 0.0f, 0.0f, 0.0f };
 
-    // �}�E�X����ɂ��@��̌����i��Camera����ړ��j
+    // マウス操作による機首の向き（旧Cameraから移動）
     float yaw = 0.0f;
     float pitch = 0.0f;
     int lastMouseX = 0;
@@ -113,19 +113,19 @@ private:
     const float smokeSpawnInterval = 0.03f;
     const std::vector<SmokeParticle>& GetSmokeParticles() const { return smokeParticles; }
 
-    float tiltRoll = 0.0f;        // ���E�ړ��ɂ�錻�݂̌X��
+    float tiltRoll = 0.0f;        // 左右移動による現在の傾き
 
-    // �����͂ɑ΂���o���N�̌����B+1.0f�Łu������ �� ���֓|��č��։��v�B
-    // �����ڂƐ���������܂Ƃ߂Ĕ��]�������Ƃ��́A���������� -1.0f �ɂ���B
-    // A/D���́E�o�������[���̌�������E����̕��������ׂĂ���1�ӏ�������B
+    // 左入力に対するバンクの向き。+1.0fで「左入力 → 左へ倒れて左へ回る」。
+    // 見た目と旋回方向をまとめて反転したいときは、ここだけを -1.0f にする。
+    // A/D入力・バレルロールの向き判定・旋回の符号がすべてこの1箇所を見る。
     static constexpr float bankSign = 1.0f;
 
     XMFLOAT3 velocity = { 0.0f, 0.0f, 0.0f };
 
-    // ���ۂɕ`��E�ړ��Ɏg���ASlerp��ԍς݂̎p��
+    // 実際に描画・移動に使う、Slerp補間済みの姿勢
     XMVECTOR currentRotation = XMQuaternionIdentity();
     XMVECTOR cameraRotation = XMQuaternionIdentity();
-    // �o�������[��
+    // バレルロール
     bool isRolling = false;
     float rollTimer = 0.0f;
     float rollAngle = 0.0f;
@@ -134,8 +134,8 @@ private:
     float speedLineIntensity = 0.0f;
     float speedLineTime = 0.0f;
 
-    // ���ۂɋ@�̂֓K�p����Ă���p�x�Byaw/pitch�̓}�E�X���ςݏグ���ڕW�l�ŁA
-    // �����炪����������Ȃ��炻���֒ǂ����Ă����B
+    // 実際に機体へ適用されている角度。yaw/pitchはマウスが積み上げた目標値で、
+    // こちらが上限をかけながらそこへ追いついていく。
     float appliedYaw = 0.0f;
     float appliedPitch = 0.0f;
 };

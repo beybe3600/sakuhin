@@ -1,77 +1,80 @@
 // VolumeCloudPS.hlsl
-// Њъ‚Э‚М‚ ‚й‰_‚рѓЊѓCѓ}Ѓ[ѓ`‚Е•`‚­ЃB
-// ‰_‚НЃuѓЏЃ[ѓ‹ѓh‚МЌ‚“x cloudBottomЃ`cloudTop ‚МЉФ‚ЙЌL‚Є‚й‘wЃv‚Ж‚µ‚ДЋќ‚їЃA
-// ‰ж–К‚МЉeѓsѓNѓZѓ‹‚©‚зЋ‹ђь‚р”т‚О‚µ‚ДЃA‚»‚М‘w‚М’†‚рЏ­‚µ‚ё‚Вђi‚Э‚И‚Є‚з”Z‚і‚ЖЊх‚рђП‚ЭЏг‚°‚йЃB
+// еЋљгЃїгЃ®гЃ‚г‚‹й›Іг‚’гѓ¬г‚¤гѓћгѓјгѓЃгЃ§жЏЏгЃЏгЂ‚
+// й›ІгЃЇгЂЊгѓЇгѓјгѓ«гѓ‰гЃ®й«еє¦ cloudBottomпЅћcloudTop гЃ®й–“гЃ«еєѓгЃЊг‚‹е±¤гЂЌгЃЁгЃ—гЃ¦жЊЃгЃЎгЂЃ
+// з”»йќўгЃ®еђ„гѓ”г‚Їг‚»гѓ«гЃ‹г‚‰и¦–з·љг‚’йЈ›гЃ°гЃ—гЃ¦гЂЃгЃќгЃ®е±¤гЃ®дё­г‚’е°‘гЃ—гЃљгЃ¤йЂІгЃїгЃЄгЃЊг‚‰жїѓгЃ•гЃЁе…‰г‚’з©ЌгЃїдёЉгЃ’г‚‹гЂ‚
 //
-// ‰_‚М€К’u‚НѓЏЃ[ѓ‹ѓhЌА•W‚ЕЊ€‚Ь‚й‚М‚ЕЃA”т‚Ч‚О‰_‚НЊг‚л‚Ц—¬‚кЃAЏгЏё‚·‚к‚О‰_‚Й“Л‚БЌћ‚Я‚йЃB
-// Њ‹‰К‚Н‰ж–К‚М”ј•Є‚М‰р‘њ“x‚МѓeѓNѓXѓ`ѓѓ‚ЦЏ‘‚«ЃACloudCompositePS.hlsl ‚ЕѓVЃ[ѓ“‚ЙЏd‚Л‚йЃB
+// й›ІгЃ®дЅЌзЅ®гЃЇгѓЇгѓјгѓ«гѓ‰еє§жЁ™гЃ§ж±єгЃѕг‚‹гЃ®гЃ§гЂЃйЈ›гЃ№гЃ°й›ІгЃЇеѕЊг‚ЌгЃёжµЃг‚ЊгЂЃдёЉж‡гЃ™г‚ЊгЃ°й›ІгЃ«зЄЃгЃЈиѕјг‚Ѓг‚‹гЂ‚
+// зµђжћњгЃЇз”»йќўгЃ®еЌЉе€†гЃ®и§ЈеѓЏеє¦гЃ®гѓ†г‚Їг‚№гѓЃгѓЈгЃёж›ёгЃЌгЂЃCloudCompositePS.hlsl гЃ§г‚·гѓјгѓігЃ«й‡ЌгЃ­г‚‹гЂ‚
 //
-// ‘S‰ж–КѓpѓXЃBFullscreenVS.hlsl ‚Ж‘О‚ЕЋg‚¤ЃB
-// ѓrѓ‹ѓhЏo—Н: VolumeCloudPS.cso (ѓGѓ“ѓgѓЉ: main / ѓvѓЌѓtѓ@ѓCѓ‹: ps_5_0)
+// е…Ёз”»йќўгѓ‘г‚№гЂ‚FullscreenVS.hlsl гЃЁеЇѕгЃ§дЅїгЃ†гЂ‚
+// гѓ“гѓ«гѓ‰е‡єеЉ›: VolumeCloudPS.cso (г‚Ёгѓігѓ€гѓЄ: main / гѓ—гѓ­гѓ•г‚Ўг‚¤гѓ«: ps_5_0)
 
-Texture2D<float> g_Depth     : register(t0); // ѓVЃ[ѓ“‚Мђ[“x(ѓtѓ‹‰р‘њ“x)ЃB‹@‘М‚М‰њ‚М‰_‚р•`‚©‚И‚ў‚Ѕ‚Я‚ЙЋg‚¤
-Texture3D<float> g_ShapeNoise  : register(t1); // ‰_‚М‘е‚Ь‚©‚ИЊ`(Perlin-Worley)
-Texture3D<float> g_DetailNoise : register(t2); // ‰Џ‚рЌн‚йЌЧ‚©‚ўѓmѓCѓY(Worley)
-SamplerState     g_NoiseSampler : register(s0); // WRAPЃBѓЏЃ[ѓ‹ѓhЌА•W‚Є‚ў‚­‚з‘е‚«‚­‚Д‚аЊJ‚и•Ф‚µ‚Д“З‚Я‚й
+Texture2D<float> g_Depth     : register(t0); // г‚·гѓјгѓігЃ®ж·±еє¦(гѓ•гѓ«и§ЈеѓЏеє¦)гЂ‚ж©џдЅ“гЃ®еҐҐгЃ®й›Іг‚’жЏЏгЃ‹гЃЄгЃ„гЃџг‚ЃгЃ«дЅїгЃ†
+Texture3D<float> g_ShapeNoise  : register(t1); // й›ІгЃ®е¤§гЃѕгЃ‹гЃЄеЅў(Perlin-Worley)
+Texture3D<float> g_DetailNoise : register(t2); // зёЃг‚’е‰Љг‚‹зґ°гЃ‹гЃ„гѓЋг‚¤г‚є(Worley)
+SamplerState     g_NoiseSampler : register(s0); // WRAPгЂ‚гѓЇгѓјгѓ«гѓ‰еє§жЁ™гЃЊгЃ„гЃЏг‚‰е¤§гЃЌгЃЏгЃ¦г‚‚з№°г‚Љиї”гЃ—гЃ¦иЄ­г‚Ѓг‚‹
 
 cbuffer VolumeCloudCB : register(b0)
 {
-    float4x4 invViewProj;    // ѓXѓNѓЉЃ[ѓ“ ЃЁ ѓЏЃ[ѓ‹ѓhЃBЋ‹ђь‚МЊь‚«‚р•њЊі‚·‚й
+    float4x4 invViewProj;    // г‚№г‚ЇгѓЄгѓјгѓі в†’ гѓЇгѓјгѓ«гѓ‰гЂ‚и¦–з·љгЃ®еђ‘гЃЌг‚’еѕ©е…ѓгЃ™г‚‹
 
     float3 cameraPos;
     float  time;
 
-    float3 cameraForward;    // ђ[“x(ѓJѓЃѓ‰‘O•ы‚М‹——Ј)‚рЋ‹ђьЏг‚М‹——Ј‚Ц’ј‚·‚М‚ЙЋg‚¤
-    float  projA;            // ЋЛ‰eЌs—с‚М _33ЃBђ[“xѓoѓbѓtѓ@‚М’l‚р‹——Ј‚Ц–Я‚·
+    float3 cameraForward;    // ж·±еє¦(г‚«гѓЎгѓ©е‰Ќж–№гЃ®и·ќй›ў)г‚’и¦–з·љдёЉгЃ®и·ќй›ўгЃёз›ґгЃ™гЃ®гЃ«дЅїгЃ†
+    float  projA;            // е°„еЅ±иЎЊе€—гЃ® _33гЂ‚ж·±еє¦гѓђгѓѓгѓ•г‚ЎгЃ®еЂ¤г‚’и·ќй›ўгЃёж€»гЃ™
 
-    float3 sunDirection;     // ‘ѕ—z‚ЦЊь‚©‚¤ѓxѓNѓgѓ‹(ђі‹K‰»ЌП‚Э)
-    float  projB;            // ЋЛ‰eЌs—с‚М _43
+    float3 sunDirection;     // е¤Єй™ЅгЃёеђ‘гЃ‹гЃ†гѓ™г‚Їгѓ€гѓ«(ж­Ји¦ЏеЊ–жё€гЃї)
+    float  projB;            // е°„еЅ±иЎЊе€—гЃ® _43
 
-    float  cloudBottom;      // ‰_‚М‘w‚М‰є’[(ѓЏЃ[ѓ‹ѓhY)
-    float  cloudTop;         // ‰_‚М‘w‚МЏг’[(ѓЏЃ[ѓ‹ѓhY)
-    float  coverage;         // ‰_‚М—К 0(‰хђ°)Ѓ`1(“Ь“V)
-    float  extinction;       // ”Z‚іЃB1ѓЏЃ[ѓ‹ѓh’·‚ ‚Ѕ‚и‚МЊёђЉ—¦
+    float  cloudBottom;      // й›ІгЃ®е±¤гЃ®дё‹з«Ї(гѓЇгѓјгѓ«гѓ‰Y)
+    float  cloudTop;         // й›ІгЃ®е±¤гЃ®дёЉз«Ї(гѓЇгѓјгѓ«гѓ‰Y)
+    float  coverage;         // й›ІгЃ®й‡Џ 0(еї«ж™ґ)пЅћ1(ж›‡е¤©)
+    float  extinction;       // жїѓгЃ•гЂ‚1гѓЇгѓјгѓ«гѓ‰й•·гЃ‚гЃџг‚ЉгЃ®жё›иЎ°зЋ‡
 
-    float  shapeScale;       // 1/‰_‚М‰т‚М‘е‚«‚і
-    float  detailScale;      // 1/‰Џ‚рЌн‚йѓmѓCѓY‚М‘е‚«‚і
-    float  weatherScale;     // 1/Ѓu‰_‚М‘Ѕ‚ў’n€жЃEЏ­‚И‚ў’n€жЃv‚М‘е‚«‚і
-    float  erosion;          // ‰Џ‚рЌн‚й‹­‚і
+    float  shapeScale;       // 1/й›ІгЃ®еЎЉгЃ®е¤§гЃЌгЃ•
+    float  detailScale;      // 1/зёЃг‚’е‰Љг‚‹гѓЋг‚¤г‚єгЃ®е¤§гЃЌгЃ•
+    float  weatherScale;     // 1/гЂЊй›ІгЃ®е¤љгЃ„ењ°еџџгѓ»е°‘гЃЄгЃ„ењ°еџџгЂЌгЃ®е¤§гЃЌгЃ•
+    float  erosion;          // зёЃг‚’е‰Љг‚‹еј·гЃ•
 
-    float2 wind;             // ‰_‚Є—¬‚к‚й‘¬“x(ѓЏЃ[ѓ‹ѓh’·/•b)
-    float  maxDistance;      // ‚±‚к‚ж‚иђж‚М‰_‚Н•`‚©‚И‚ў
-    float  fogDistance;      // ‰“‚­‚М‰_‚р’n•Ѕђь‚МђF‚Ц—n‚©‚·‹——Ј
+    float2 wind;             // й›ІгЃЊжµЃг‚Њг‚‹йЂџеє¦(гѓЇгѓјгѓ«гѓ‰й•·/з§’)
+    float  maxDistance;      // гЃ“г‚Њг‚€г‚Ље…€гЃ®й›ІгЃЇжЏЏгЃ‹гЃЄгЃ„
+    float  fogDistance;      // йЃ гЃЏгЃ®й›Іг‚’ењ°е№із·љгЃ®и‰ІгЃёжє¶гЃ‹гЃ™и·ќй›ў
 
-    float  nearFadeStart;    // ѓJѓЃѓ‰‚М‚·‚®‹Я‚­‚М‰_‚р”–‚­‚·‚й”Н€НЃB‰_‚М’†‚ЕЋ‹ЉE‚Єѓ[ѓЌ‚Й‚И‚з‚И‚ў‚ж‚¤‚Й
+    float  nearFadeStart;    // г‚«гѓЎгѓ©гЃ®гЃ™гЃђиї‘гЃЏгЃ®й›Іг‚’и–„гЃЏгЃ™г‚‹зЇ„е›ІгЂ‚й›ІгЃ®дё­гЃ§и¦–з•ЊгЃЊг‚јгѓ­гЃ«гЃЄг‚‰гЃЄгЃ„г‚€гЃ†гЃ«
     float  nearFadeEnd;
-    float  forwardScatter;   // ‘ѕ—z‚М•ыЊь‚рЊ©‚Ѕ‚Ж‚«‚Й‰_‚М‰Џ‚ЄЊх‚й‹­‚і(0Ѓ`0.9)
-    float  ambientStrength;  // ‹у‚©‚з‚МЉВ‹«Њх‚М‹­‚і
+    float  forwardScatter;   // е¤Єй™ЅгЃ®ж–№еђ‘г‚’и¦‹гЃџгЃЁгЃЌгЃ«й›ІгЃ®зёЃгЃЊе…‰г‚‹еј·гЃ•(0пЅћ0.9)
+    float  ambientStrength;  // з©єгЃ‹г‚‰гЃ®з’°еўѓе…‰гЃ®еј·гЃ•
 
     float3 sunColor;
-    float  primarySteps;     // Ћ‹ђь•ыЊь‚МѓTѓ“ѓvѓ‹ђ”
+    float  primarySteps;     // и¦–з·љж–№еђ‘гЃ®г‚µгѓігѓ—гѓ«ж•°
 
-    float3 horizonColor;     // ‰“‚­‚М‰_‚Є—n‚Ї‚Д‚ў‚­ђFЃB‹уЃEЉC‚Ж“Ї‚¶ђF‚р“n‚·
-    float  lightSteps;       // ‘ѕ—z•ыЊь‚МѓTѓ“ѓvѓ‹ђ”
+    float3 horizonColor;     // йЃ гЃЏгЃ®й›ІгЃЊжє¶гЃ‘гЃ¦гЃ„гЃЏи‰ІгЂ‚з©єгѓ»жµ·гЃЁеђЊгЃи‰Іг‚’жёЎгЃ™
+    float  lightSteps;       // е¤Єй™Ѕж–№еђ‘гЃ®г‚µгѓігѓ—гѓ«ж•°
 
-    float3 zenithColor;      // ‰_‚МЏг–К‚Й“–‚Ѕ‚йЉВ‹«Њх‚МђF
-    float  weatherAmount;    // ’n€ж‚І‚Ж‚М‰_‚М—К‚М‚О‚з‚В‚«
+    float3 zenithColor;      // й›ІгЃ®дёЉйќўгЃ«еЅ“гЃџг‚‹з’°еўѓе…‰гЃ®и‰І
+    float  weatherAmount;    // ењ°еџџгЃ”гЃЁгЃ®й›ІгЃ®й‡ЏгЃ®гЃ°г‚‰гЃ¤гЃЌ
 
-    float2 depthSize;        // ђ[“xѓoѓbѓtѓ@‚МѓsѓNѓZѓ‹ђ”
-    float  lightStepLength;  // ‘ѕ—z•ыЊь‚Йђi‚Ю1•а–Ъ‚М’·‚і
-    float  emptySkipStride;  // ‰_‚М‚И‚ўЏЉ‚рђi‚Ю•а•ќ(’КЏн‚М‰Ѕ”{‚©)ЃB1‚Е‘еЊТ‚рЋg‚н‚И‚ў
+    float2 depthSize;        // ж·±еє¦гѓђгѓѓгѓ•г‚ЎгЃ®гѓ”г‚Їг‚»гѓ«ж•°
+    float  lightStepLength;  // е¤Єй™Ѕж–№еђ‘гЃ«йЂІг‚Ђ1ж­©з›®гЃ®й•·гЃ•
+    float  emptySkipStride;  // й›ІгЃ®гЃЄгЃ„ж‰Ђг‚’йЂІг‚Ђж­©е№…(йЂљеёёгЃ®дЅ•еЂЌгЃ‹)гЂ‚1гЃ§е¤§и‚Ўг‚’дЅїг‚ЏгЃЄгЃ„
+
+    float  resolutionScale;  // й›Іг‚’з”»йќўгЃ®дЅ•е€†гЃ®1гЃ®и§ЈеѓЏеє¦гЃ§жЏЏгЃ„гЃ¦гЃ„г‚‹гЃ‹(2гЃ‹4)гЂ‚ж·±еє¦г‚’иЄ­г‚ЂдЅЌзЅ®гЃ®жЏ›з®—гЃ«дЅїгЃ†
+    float3 padding0;
 };
 
-// Ћ©‹@‚Є‰_‚рЊ@‚йЊ`ЃB“_‚М—с‚НGameScene‚Є‹L^‚µЃA•`‰ж‚М‚Ѕ‚С‚Й“n‚µ‚Д‚­‚й
+// и‡Єж©џгЃЊй›Іг‚’жЋг‚‹еЅўгЂ‚з‚№гЃ®е€—гЃЇGameSceneгЃЊиЁйЊІгЃ—гЂЃжЏЏз”»гЃ®гЃџгЃігЃ«жёЎгЃ—гЃ¦гЃЏг‚‹
 cbuffer CloudCarveCB : register(b1)
 {
-    float4 trail[64];        // Ћ©‹@‚Є’К‚Б‚Ѕ“_ЃBxyz = €К’uЃAw = ‹L^‚µ‚ЅtimeЃBЊГ‚ўЏ‡‚ЕЃAЌЕЊг‚М1“_‚НЌЎ‚МЋ©‹@‚М€К’u
-    float3 sightStart;       // Ћ‹ђьЉm•Ы‚МѓJѓvѓZѓ‹(ѓJѓЃѓ‰ ЃЁ Ћ©‹@)
-    float  sightStrength;    // 0‚Е–іЊшЃA1‚Е‘SЉJ
+    float4 trail[64];        // и‡Єж©џгЃЊйЂљгЃЈгЃџз‚№гЂ‚xyz = дЅЌзЅ®гЂЃw = иЁйЊІгЃ—гЃџtimeгЂ‚еЏ¤гЃ„й †гЃ§гЂЃжњЂеѕЊгЃ®1з‚№гЃЇд»ЉгЃ®и‡Єж©џгЃ®дЅЌзЅ®
+    float3 sightStart;       // и¦–з·љзўєдїќгЃ®г‚«гѓ—г‚»гѓ«(г‚«гѓЎгѓ© в†’ и‡Єж©џ)
+    float  sightStrength;    // 0гЃ§з„ЎеЉ№гЂЃ1гЃ§е…Ёй–‹
     float3 sightEnd;
-    float  trailCount;       // trail‚Й“ь‚Б‚Д‚ў‚й“_‚Мђ”
-    float  trailRadius;      // ЌqђХ‚Мѓgѓ“ѓlѓ‹‚М”јЊa
-    float  sightRadius;      // Ћ‹ђьЉm•Ы‚М”јЊa
-    float  recoverTime;      // ‰_‚ЄЊі‚Й–Я‚й‚Ь‚Е‚М•bђ”
-    float  carveEdgeNoise;   // ЊЉ‚М‰Џ‚р‚ї‚¬‚к‚Ѕ‚ж‚¤‚Й—h‚з‚·—К
+    float  trailCount;       // trailгЃ«е…ҐгЃЈгЃ¦гЃ„г‚‹з‚№гЃ®ж•°
+    float  trailRadius;      // и€Єи·ЎгЃ®гѓ€гѓігѓЌгѓ«гЃ®еЌЉеѕ„
+    float  sightRadius;      // и¦–з·љзўєдїќгЃ®еЌЉеѕ„
+    float  recoverTime;      // й›ІгЃЊе…ѓгЃ«ж€»г‚‹гЃѕгЃ§гЃ®з§’ж•°
+    float  carveEdgeNoise;   // з©ґгЃ®зёЃг‚’гЃЎгЃЋг‚ЊгЃџг‚€гЃ†гЃ«жЏєг‚‰гЃ™й‡Џ
 };
 
 struct PSInput
@@ -85,31 +88,33 @@ float Remap(float v, float lo, float hi, float newLo, float newHi)
     return newLo + (v - lo) * (newHi - newLo) / max(hi - lo, 0.0001);
 }
 
-// Ќ‚‚і‚Й‚ж‚й‰_‚МЊ`ЃB’к‚Н•Ѕ‚Ѕ‚­ЃAЏг‚ЦЊь‚©‚Б‚Д‚И‚ѕ‚з‚©‚ЙЉЫ‚Я‚й(ђП‰_‚МЊ`)
+// й«гЃ•гЃ«г‚€г‚‹й›ІгЃ®еЅўгЂ‚еє•гЃЇе№ігЃџгЃЏгЂЃдёЉгЃёеђ‘гЃ‹гЃЈгЃ¦гЃЄгЃ г‚‰гЃ‹гЃ«дёёг‚Ѓг‚‹(з©Ќй›ІгЃ®еЅў)
 float HeightProfile(float h)
 {
     return smoothstep(0.0, 0.12, h) * smoothstep(1.0, 0.55, h);
 }
 
-// ‚»‚М“_‚М‰_‚М”Z‚іЃBdetail‚Єfalse‚М‚Ж‚«‚Н‰Џ‚рЌн‚з‚ёЃA‘ѕ—z•ыЊь‚М‰eЊvЋZ‚р€А‚­ЌП‚Ь‚№‚й
+// гЃќгЃ®з‚№гЃ®й›ІгЃ®жїѓгЃ•гЂ‚detailгЃЊfalseгЃ®гЃЁгЃЌгЃЇзёЃг‚’е‰Љг‚‰гЃљгЂЃе¤Єй™Ѕж–№еђ‘гЃ®еЅ±иЁ€з®—г‚’е®‰гЃЏжё€гЃѕгЃ›г‚‹
 float SampleDensity(float3 p, bool detail)
 {
-    // ЏoЊы‚р1‚В‚Й‚µ‚Д‚Ё‚­ЃBѓ‹Ѓ[ѓv“а‚©‚зЊД‚ФЉЦђ”‚Е“r’†return‚·‚й‚ЖЃAfxc‚Є–ўЏ‰Љъ‰»‚МЊлЊxЌђ‚рЏo‚·
+    // е‡єеЏЈг‚’1гЃ¤гЃ«гЃ—гЃ¦гЃЉгЃЏгЂ‚гѓ«гѓјгѓ—е†…гЃ‹г‚‰е‘јгЃ¶й–ўж•°гЃ§йЂ”дё­returnгЃ™г‚‹гЃЁгЂЃfxcгЃЊжњЄе€ќжњџеЊ–гЃ®иЄ¤и­¦е‘Љг‚’е‡єгЃ™гЂ‚
+    // зёЃг‚’е‰Љг‚‹е‰ЌгЃѕгЃ§гЃ®ејЏгЃЇRenderer::CloudDensityCpuгЃ«г‚‚еђЊгЃг‚‚гЃ®гЃЊгЃ‚г‚‹(й›ІгЃ®дё­гЃ«гЃ„г‚‹гЃ‹гЃ®е€¤е®љз”Ё)гЂ‚
+    // з‰‡ж–№г‚’е¤‰гЃ€гЃџг‚‰г‚‚гЃ†з‰‡ж–№г‚‚еђ€г‚ЏгЃ›г‚‹гЃ“гЃЁ
     float shape = 0.0;
     float h = (p.y - cloudBottom) / (cloudTop - cloudBottom);
     if (h > 0.0 && h < 1.0)
     {
-        // ’n€ж‚І‚Ж‚М‰_‚М—КЃBЊ`‚МѓmѓCѓY‚рЃA‚ё‚Б‚Ж‘е‚«‚ИѓXѓPЃ[ѓ‹‚Е•Ѕ–К“I‚Й“З‚Э’ј‚µ‚ДЌм‚й
+        // ењ°еџџгЃ”гЃЁгЃ®й›ІгЃ®й‡ЏгЂ‚еЅўгЃ®гѓЋг‚¤г‚єг‚’гЂЃгЃљгЃЈгЃЁе¤§гЃЌгЃЄг‚№г‚±гѓјгѓ«гЃ§е№ійќўзљ„гЃ«иЄ­гЃїз›ґгЃ—гЃ¦дЅњг‚‹
         float weather = g_ShapeNoise.SampleLevel(g_NoiseSampler, float3(p.xz * weatherScale, 0.37), 0);
         float localCoverage = saturate(coverage + (weather - 0.5) * weatherAmount);
 
         float3 windOffset = float3(wind.x, 0.0, wind.y) * time;
         float  base = g_ShapeNoise.SampleLevel(g_NoiseSampler, (p + windOffset) * shapeScale, 0);
 
-        // coverage‚ри‡’l‚Й‚µ‚ДЃA”Z‚ў‚Ж‚±‚л‚ѕ‚Ї‚р‰_‚Ж‚µ‚ДЋc‚·
+        // coverageг‚’й–ѕеЂ¤гЃ«гЃ—гЃ¦гЂЃжїѓгЃ„гЃЁгЃ“г‚ЌгЃ гЃ‘г‚’й›ІгЃЁгЃ—гЃ¦ж®‹гЃ™
         shape = saturate(Remap(base * HeightProfile(h), 1.0 - localCoverage, 1.0, 0.0, 1.0));
 
-        // ‰Џ‚ѕ‚Ї‚рЌЧ‚©‚ўѓmѓCѓY‚ЕЌн‚йЃB‰_‚Мђc‚Н‚Щ‚Ж‚с‚ЗЌн‚к‚И‚ў‚М‚ЕЊ`‚Н•ц‚к‚И‚ў
+        // зёЃгЃ гЃ‘г‚’зґ°гЃ‹гЃ„гѓЋг‚¤г‚єгЃ§е‰Љг‚‹гЂ‚й›ІгЃ®иЉЇгЃЇгЃ»гЃЁг‚“гЃ©е‰Љг‚ЊгЃЄгЃ„гЃ®гЃ§еЅўгЃЇеґ©г‚ЊгЃЄгЃ„
         if (shape > 0.0 && detail)
         {
             float d = g_DetailNoise.SampleLevel(g_NoiseSampler, (p + windOffset * 1.5) * detailScale, 0);
@@ -119,7 +124,7 @@ float SampleDensity(float3 p, bool detail)
     return shape;
 }
 
-// ‘ѕ—z‚М•ыЊь‚ЦЏ­‚µ‚ё‚Вђi‚с‚ЕЃA‚»‚М“_‚Й‚З‚к‚ѕ‚ЇЊх‚Є“Н‚­‚©(0Ѓ`1)‚р‹Ѓ‚Я‚й
+// е¤Єй™ЅгЃ®ж–№еђ‘гЃёе°‘гЃ—гЃљгЃ¤йЂІг‚“гЃ§гЂЃгЃќгЃ®з‚№гЃ«гЃ©г‚ЊгЃ гЃ‘е…‰гЃЊе±ЉгЃЏгЃ‹(0пЅћ1)г‚’ж±‚г‚Ѓг‚‹
 float SunTransmittance(float3 p)
 {
     float od = 0.0;
@@ -128,40 +133,40 @@ float SunTransmittance(float3 p)
     {
         p += sunDirection * stepLen;
         od += SampleDensity(p, false) * extinction * stepLen;
-        stepLen *= 1.6; // ‰“‚­‚Щ‚З‘e‚­‚Д‚ж‚ўЃBЏ­‚И‚ў‰сђ”‚Е‰_‚М‰њ‚Ь‚Е“Н‚©‚№‚й
+        stepLen *= 1.6; // йЃ гЃЏгЃ»гЃ©зІ—гЃЏгЃ¦г‚€гЃ„гЂ‚е°‘гЃЄгЃ„е›ћж•°гЃ§й›ІгЃ®еҐҐгЃѕгЃ§е±ЉгЃ‹гЃ›г‚‹
     }
     return exp(-od);
 }
 
-// Henyey-GreensteinЃB“™•ыЋU—ђ‚Е1‚Й‚И‚й‚ж‚¤‚Й4ѓО‚рЉ|‚Ї‚ЅЊ`
+// Henyey-GreensteinгЂ‚з­‰ж–№ж•Јд№±гЃ§1гЃ«гЃЄг‚‹г‚€гЃ†гЃ«4ПЂг‚’жЋ›гЃ‘гЃџеЅў
 float HG(float cosTheta, float g)
 {
     float g2 = g * g;
     return (1.0 - g2) / pow(max(1.0 + g2 - 2.0 * g * cosTheta, 0.0001), 1.5);
 }
 
-// –€ѓtѓЊЃ[ѓЂ“Ї‚¶–Н—l‚Й‚И‚йѓfѓBѓUЃBѓTѓ“ѓvѓ‹€К’u‚рѓsѓNѓZѓ‹‚І‚Ж‚Й‚ё‚з‚µ‚ДЋИ–Н—l‚рЏБ‚·
+// жЇЋгѓ•гѓ¬гѓјгѓ еђЊгЃжЁЎж§гЃ«гЃЄг‚‹гѓ‡г‚Јг‚¶гЂ‚г‚µгѓігѓ—гѓ«дЅЌзЅ®г‚’гѓ”г‚Їг‚»гѓ«гЃ”гЃЁгЃ«гЃљг‚‰гЃ—гЃ¦зёћжЁЎж§г‚’ж¶€гЃ™
 float InterleavedGradientNoise(float2 px)
 {
     return frac(52.9829189 * frac(dot(px, float2(0.06711056, 0.00583715))));
 }
 
-// ---- Ћ©‹@‚ЄЊ@‚йЊЉ ----
+// ---- и‡Єж©џгЃЊжЋг‚‹з©ґ ----
 
-// ‹L^‚µ‚Ѕ“_‚рЃA‰_‚Ж€кЏЏ‚Й•—‚Е—¬‚µ‚Ѕ€К’uЃB—¬‚і‚И‚ў‚Ж‰_‚ѕ‚Ї‚Є“®‚ў‚ДЊЉ‚Є‚»‚МЏк‚ЙЋc‚й
+// иЁйЊІгЃ—гЃџз‚№г‚’гЂЃй›ІгЃЁдёЂз·’гЃ«йўЁгЃ§жµЃгЃ—гЃџдЅЌзЅ®гЂ‚жµЃгЃ•гЃЄгЃ„гЃЁй›ІгЃ гЃ‘гЃЊе‹•гЃ„гЃ¦з©ґгЃЊгЃќгЃ®е ґгЃ«ж®‹г‚‹
 float3 TrailPos(int i)
 {
     return trail[i].xyz + float3(wind.x, 0.0, wind.y) * (time - trail[i].w);
 }
 
-// ЊГ‚ў“_‚Щ‚ЗЊЉ‚рЏ¬‚і‚­‚µ‚ДЃA‰_‚Є–Я‚Б‚Д‚­‚й‚ж‚¤‚Й‚·‚й
+// еЏ¤гЃ„з‚№гЃ»гЃ©з©ґг‚’е°ЏгЃ•гЃЏгЃ—гЃ¦гЂЃй›ІгЃЊж€»гЃЈгЃ¦гЃЏг‚‹г‚€гЃ†гЃ«гЃ™г‚‹
 float TrailRadius(int i)
 {
     float age = time - trail[i].w;
     return trailRadius * (1.0 - smoothstep(recoverTime * 0.4, recoverTime, age));
 }
 
-// “_‚Жђь•Є‚М‹——ЈЃBh‚Й‚Нђь•ЄЏг‚М‚З‚±‚Є€к”Ф‹Я‚ў‚©(0Ѓ`1)‚Є“ь‚й
+// з‚№гЃЁз·ље€†гЃ®и·ќй›ўгЂ‚hгЃ«гЃЇз·ље€†дёЉгЃ®гЃ©гЃ“гЃЊдёЂз•Єиї‘гЃ„гЃ‹(0пЅћ1)гЃЊе…Ґг‚‹
 float DistToSegment(float3 p, float3 a, float3 b, out float h)
 {
     float3 ab = b - a;
@@ -169,7 +174,7 @@ float DistToSegment(float3 p, float3 a, float3 b, out float h)
     return length(p - (a + ab * h));
 }
 
-// ђь•Є“ЇЋm‚МЌЕ’Z‹——ЈЃBЋ‹ђь‚М‹Я‚­‚р’К‚йЊЉ‚ѕ‚Ї‚рђж‚Й‘I‚Ф‚М‚ЙЋg‚¤
+// з·ље€†еђЊеЈ«гЃ®жњЂзџ­и·ќй›ўгЂ‚и¦–з·љгЃ®иї‘гЃЏг‚’йЂљг‚‹з©ґгЃ гЃ‘г‚’е…€гЃ«йЃёгЃ¶гЃ®гЃ«дЅїгЃ†
 float SegmentSegmentDist(float3 p1, float3 q1, float3 p2, float3 q2)
 {
     float3 d1 = q1 - p1;
@@ -189,14 +194,14 @@ float SegmentSegmentDist(float3 p1, float3 q1, float3 p2, float3 q2)
     return length((p1 + d1 * s) - (p2 + d2 * t));
 }
 
-// ЊЉ‚М‰Џ‚рѓmѓCѓY‚Е—h‚з‚µ‚Ѕ‚¤‚¦‚ЕЃA‚»‚М“_‚М‰_‚р‚З‚к‚ѕ‚ЇЋc‚·‚©(0‚ЕЏБ‚¦‚йЃA1‚Е‚»‚М‚Ь‚Ь)
+// з©ґгЃ®зёЃг‚’гѓЋг‚¤г‚єгЃ§жЏєг‚‰гЃ—гЃџгЃ†гЃ€гЃ§гЂЃгЃќгЃ®з‚№гЃ®й›Іг‚’гЃ©г‚ЊгЃ гЃ‘ж®‹гЃ™гЃ‹(0гЃ§ж¶€гЃ€г‚‹гЂЃ1гЃ§гЃќгЃ®гЃѕгЃѕ)
 float CarveShape(float d, float r, float edge)
 {
     float rr = r * (1.0 + (edge - 0.5) * carveEdgeNoise);
     return smoothstep(rr * 0.6, rr, d);
 }
 
-// mask0/mask1‚НЃA‚±‚МЋ‹ђь‚М‹Я‚­‚р’К‚йЌqђХ‚М‹жЉФ(ѓrѓbѓgi = “_i‚Ж“_i+1‚МЉФ)
+// mask0/mask1гЃЇгЂЃгЃ“гЃ®и¦–з·љгЃ®иї‘гЃЏг‚’йЂљг‚‹и€Єи·ЎгЃ®еЊєй–“(гѓ“гѓѓгѓ€i = з‚№iгЃЁз‚№i+1гЃ®й–“)
 float CarveKeep(float3 p, uint mask0, uint mask1, bool sightHit)
 {
     float edge = g_DetailNoise.SampleLevel(g_NoiseSampler, p * detailScale * 2.0, 0);
@@ -228,14 +233,21 @@ float CarveKeep(float3 p, uint mask0, uint mask1, bool sightHit)
     return keep;
 }
 
-float4 main(PSInput input) : SV_TARGET
+struct PSOutput
 {
-    // ---- 1. Ћ‹ђь‚рЌм‚й ----
+    float4 cloud : SV_Target0; // rgb = й›ІгЃЊи¶ігЃ™е…‰гЂЃa = еҐҐ(г‚·гѓјгѓі)гЃЊгЃ©г‚ЊгЃ гЃ‘йЂЏгЃ‘гЃ¦и¦‹гЃ€г‚‹гЃ‹
+    float  viewZ : SV_Target1; // гЃ“гЃ®гѓ”г‚Їг‚»гѓ«гЃЊж‹…еЅ“гЃ—гЃџеҐҐиЎЊгЃЌ(г‚«гѓЎгѓ©е‰Ќж–№гЃ®и·ќй›ў)гЂ‚еђ€ж€ђгЃ§ијЄйѓ­г‚’и¦‹е€†гЃ‘г‚‹гЃ®гЃ«дЅїгЃ†
+};
+
+PSOutput main(PSInput input)
+{
+    PSOutput output;
+    // ---- 1. и¦–з·љг‚’дЅњг‚‹ ----
     float2 ndc = float2(input.uv.x * 2.0 - 1.0, 1.0 - input.uv.y * 2.0);
     float4 farPoint = mul(float4(ndc, 1.0, 1.0), invViewProj);
     float3 rayDir = normalize(farPoint.xyz / farPoint.w - cameraPos);
 
-    // ---- 2. ‰_‚М‘w‚Ж‚МЊрЌ·‹жЉФ ----
+    // ---- 2. й›ІгЃ®е±¤гЃЁгЃ®дє¤е·®еЊєй–“ ----
     float tNear, tFar;
     if (abs(rayDir.y) < 0.00001)
     {
@@ -251,26 +263,35 @@ float4 main(PSInput input) : SV_TARGET
         tFar  = min(max(t0, t1), maxDistance);
     }
 
-    // ---- 3. ‹@‘М‚И‚З‚МЋи‘O‚Е‘Е‚їђШ‚й ----
-    // ”ј•Є‚М‰р‘њ“x‚Е•`‚ў‚Д‚ў‚й‚М‚ЕЃA‘О‰ћ‚·‚й4ѓsѓNѓZѓ‹‚М‚¤‚ї€к”ФЋи‘O‚Мђ[“x‚рЋg‚¤ЃB
-    // ‰њ‘¤‚рЋg‚¤‚ЖЃA‹@‘М‚М—ЦЉs‚Й‰_‚Є1ѓsѓNѓZѓ‹‚Й‚¶‚ЭЏo‚й
-    int2 fullPx = int2(input.pos.xy) * 2;
+    // ---- 3. ж©џдЅ“гЃЄгЃ©гЃ®ж‰‹е‰ЌгЃ§ж‰“гЃЎе€‡г‚‹ ----
+    // зё®е°ЏгЃ—гЃ¦жЏЏгЃ„гЃ¦гЃ„г‚‹гЃ®гЃ§гЂЃеЇѕеїњгЃ™г‚‹гѓ–гѓ­гѓѓг‚Ї(2x2гЃ‹4x4)гЃ®е››йљ…гЃ®гЃ†гЃЎдёЂз•Єж‰‹е‰ЌгЃ®ж·±еє¦г‚’дЅїгЃ†гЂ‚
+    // еҐҐеЃґг‚’дЅїгЃ†гЃЁгЂЃж©џдЅ“гЃ®ијЄйѓ­гЃ«й›ІгЃЊгЃ«гЃгЃїе‡єг‚‹
+    int  scale = (int)resolutionScale;
+    int  last = scale - 1;
+    int2 fullPx = int2(input.pos.xy) * scale;
     int2 maxPx = int2(depthSize) - 1;
-    float d = min(min(g_Depth.Load(int3(min(fullPx,               maxPx), 0)),
-                      g_Depth.Load(int3(min(fullPx + int2(1, 0), maxPx), 0))),
-                  min(g_Depth.Load(int3(min(fullPx + int2(0, 1), maxPx), 0)),
-                      g_Depth.Load(int3(min(fullPx + int2(1, 1), maxPx), 0))));
+    float d = min(min(g_Depth.Load(int3(min(fullPx,                    maxPx), 0)),
+                      g_Depth.Load(int3(min(fullPx + int2(last, 0),    maxPx), 0))),
+                  min(g_Depth.Load(int3(min(fullPx + int2(0, last),    maxPx), 0)),
+                      g_Depth.Load(int3(min(fullPx + int2(last, last), maxPx), 0))));
+    // дЅ•г‚‚гЃЄгЃ„(з©єгѓ»жµ·гЃ гЃ‘гЃ®)ж‰ЂгЃЇгЂЃгЃЁгЃ¦г‚‚йЃ гЃ„еЂ¤гЃ«гЃ—гЃ¦гЃЉгЃЏгЂ‚CloudCompositePSг‚‚еђЊгЃеЂ¤г‚’дЅїгЃ†
+    output.viewZ = 1.0e6;
     if (d < 1.0)
     {
-        // ђ[“xѓoѓbѓtѓ@‚М’l ЃЁ ѓJѓЃѓ‰‘O•ы‚М‹——Ј ЃЁ Ћ‹ђьЏг‚М‹——Ј
+        // ж·±еє¦гѓђгѓѓгѓ•г‚ЎгЃ®еЂ¤ в†’ г‚«гѓЎгѓ©е‰Ќж–№гЃ®и·ќй›ў в†’ и¦–з·љдёЉгЃ®и·ќй›ў
         float viewZ = projB / (d - projA);
+        output.viewZ = viewZ;
         tFar = min(tFar, viewZ / max(dot(rayDir, cameraForward), 0.0001));
     }
 
-    if (tFar <= tNear) return float4(0.0, 0.0, 0.0, 1.0);
+    if (tFar <= tNear)
+    {
+        output.cloud = float4(0.0, 0.0, 0.0, 1.0);
+        return output;
+    }
 
-    // ---- Ћ©‹@‚ЄЊ@‚Б‚ЅЊЉ‚М‚¤‚їЃA‚±‚МЋ‹ђь‚М‹Я‚­‚р’К‚й‚а‚М‚ѕ‚Ї‘I‚Ф ----
-    // ѓTѓ“ѓvѓ‹‚І‚Ж‚Й‘S‹жЉФ‚р’І‚Ч‚й‚ЖЏd‚ў‚М‚ЕЃAѓsѓNѓZѓ‹‚І‚Ж‚Й‚±‚±‚Е1‰с‚ѕ‚ЇЌi‚иЌћ‚Ю
+    // ---- и‡Єж©џгЃЊжЋгЃЈгЃџз©ґгЃ®гЃ†гЃЎгЂЃгЃ“гЃ®и¦–з·љгЃ®иї‘гЃЏг‚’йЂљг‚‹г‚‚гЃ®гЃ гЃ‘йЃёгЃ¶ ----
+    // г‚µгѓігѓ—гѓ«гЃ”гЃЁгЃ«е…ЁеЊєй–“г‚’иЄїгЃ№г‚‹гЃЁй‡ЌгЃ„гЃ®гЃ§гЂЃгѓ”г‚Їг‚»гѓ«гЃ”гЃЁгЃ«гЃ“гЃ“гЃ§1е›ћгЃ гЃ‘зµћг‚Љиѕјг‚Ђ
     float3 rayA = cameraPos + rayDir * tNear;
     float3 rayB = cameraPos + rayDir * tFar;
     float  edgeMargin = 1.0 + carveEdgeNoise * 0.5;
@@ -292,9 +313,9 @@ float4 main(PSInput input) : SV_TARGET
                     SegmentSegmentDist(rayA, rayB, sightStart, sightEnd) < sightRadius * edgeMargin;
     bool anyCarve = (carveMask0 | carveMask1) != 0 || sightHit;
 
-    // ---- 4. ѓЊѓCѓ}Ѓ[ѓ` ----
-    // ‹жЉФ‚Є’·‚ў‚Ж‚«(‰_‚М’†‚©‚зђ…•Ѕ‚ЙЊ©‚Ѕ‚Ж‚«‚И‚З)‚НЃAЋи‘O‚рЌЧ‚©‚­‰њ‚р‘e‚­ЌЏ‚ЮЃB
-    // u‚Н‹жЉФ‚М’†‚Мђi‚Э‹пЌ‡(0Ѓ`1)‚ЕЃAЋАЌЫ‚М‹——Јt‚Ц‚Нlerp(u, u*u, curve)‚Е’ј‚·
+    // ---- 4. гѓ¬г‚¤гѓћгѓјгѓЃ ----
+    // еЊєй–“гЃЊй•·гЃ„гЃЁгЃЌ(й›ІгЃ®дё­гЃ‹г‚‰ж°ґе№ігЃ«и¦‹гЃџгЃЁгЃЌгЃЄгЃ©)гЃЇгЂЃж‰‹е‰Ќг‚’зґ°гЃ‹гЃЏеҐҐг‚’зІ—гЃЏе€»г‚ЂгЂ‚
+    // uгЃЇеЊєй–“гЃ®дё­гЃ®йЂІгЃїе…·еђ€(0пЅћ1)гЃ§гЂЃе®џйљ›гЃ®и·ќй›ўtгЃёгЃЇlerp(u, u*u, curve)гЃ§з›ґгЃ™
     float segLen = tFar - tNear;
     float curve = saturate(segLen / 400.0);
     float jitter = InterleavedGradientNoise(input.pos.xy);
@@ -307,18 +328,18 @@ float4 main(PSInput input) : SV_TARGET
     float  transmittance = 1.0;
     float  prevT = tNear;
 
-    // ‰_‚М‚И‚ўЏЉ‚Н‘еЊТ‚Еђi‚ЭЃA‰_‚Й“–‚Ѕ‚Б‚Ѕ‚з1•а–Я‚Б‚ДЌЧ‚©‚­ЌЏ‚Э’ј‚·ЃB
-    // ‘еЊТ‚МЉФ‚Н‰Џ‚рЌн‚з‚И‚ўЊy‚ў”»’и‚ѕ‚Ї‚рЋg‚¤ЃBЌн‚й‚Ж‰_‚НЏ¬‚і‚­‚И‚й€к•ы‚И‚М‚ЕЃA
-    // ‚±‚М”»’и‚Е0‚И‚з–{“–‚Й‰_‚Н‚И‚­ЃAЋж‚и‚±‚Ъ‚µ‚Н‘еЊТ‚ж‚иЌЧ‚ў‰_‚ѕ‚Ї‚Й‚И‚й
+    // й›ІгЃ®гЃЄгЃ„ж‰ЂгЃЇе¤§и‚ЎгЃ§йЂІгЃїгЂЃй›ІгЃ«еЅ“гЃџгЃЈгЃџг‚‰1ж­©ж€»гЃЈгЃ¦зґ°гЃ‹гЃЏе€»гЃїз›ґгЃ™гЂ‚
+    // е¤§и‚ЎгЃ®й–“гЃЇзёЃг‚’е‰Љг‚‰гЃЄгЃ„и»ЅгЃ„е€¤е®љгЃ гЃ‘г‚’дЅїгЃ†гЂ‚е‰Љг‚‹гЃЁй›ІгЃЇе°ЏгЃ•гЃЏгЃЄг‚‹дёЂж–№гЃЄгЃ®гЃ§гЂЃ
+    // гЃ“гЃ®е€¤е®љгЃ§0гЃЄг‚‰жњ¬еЅ“гЃ«й›ІгЃЇгЃЄгЃЏгЂЃеЏ–г‚ЉгЃ“гЃјгЃ—гЃЇе¤§и‚Ўг‚€г‚Љзґ°гЃ„й›ІгЃ гЃ‘гЃ«гЃЄг‚‹
     const float du = 1.0 / steps;
     const float coarseDu = du * max(emptySkipStride, 1.0);
-    const int   emptyRunToCoarse = 4;   // ‰_‚М‚И‚ўѓTѓ“ѓvѓ‹‚Є‚±‚к‚ѕ‚Ї‘±‚ў‚Ѕ‚з‘еЊТ‚Й–Я‚й
+    const int   emptyRunToCoarse = 4;   // й›ІгЃ®гЃЄгЃ„г‚µгѓігѓ—гѓ«гЃЊгЃ“г‚ЊгЃ гЃ‘з¶љгЃ„гЃџг‚‰е¤§и‚ЎгЃ«ж€»г‚‹
     bool  coarse = emptySkipStride > 1.0;
     int   emptyRun = 0;
     float u = jitter * du;
-    float lastEmptyU = u - du;          // ЌЕЊг‚ЙЃu‰_‚Є‚И‚ўЃv‚ЖЉm‚©‚Я‚Ѕ€К’uЃB‘еЊТ‚©‚з–Я‚йђж
+    float lastEmptyU = u - du;          // жњЂеѕЊгЃ«гЂЊй›ІгЃЊгЃЄгЃ„гЂЌгЃЁзўєгЃ‹г‚ЃгЃџдЅЌзЅ®гЂ‚е¤§и‚ЎгЃ‹г‚‰ж€»г‚‹е…€
 
-    // ‘еЊТ‚©‚з–Я‚й•Є‚ѕ‚Ї”Ѕ•њ‚Є‘ќ‚¦‚й‚М‚ЕЃAЏгЊА‚Н2”{‚Й‚µ‚Д‚Ё‚­
+    // е¤§и‚ЎгЃ‹г‚‰ж€»г‚‹е€†гЃ гЃ‘еЏЌеѕ©гЃЊеў—гЃ€г‚‹гЃ®гЃ§гЂЃдёЉй™ђгЃЇ2еЂЌгЃ«гЃ—гЃ¦гЃЉгЃЏ
     [loop]
     for (int iter = 0; iter < steps * 2 && u < 1.0; iter++)
     {
@@ -334,8 +355,8 @@ float4 main(PSInput input) : SV_TARGET
                 u += coarseDu;
                 continue;
             }
-            // ‰_‚Й“ь‚Б‚ЅЃBЌЕЊг‚Й‹у‚ѕ‚Б‚Ѕ“_‚М1•ађж‚©‚зЌЧ‚©‚­ЌЏ‚Э’ј‚·ЃB
-            // prevT‚Н‚»‚М‹у‚ѕ‚Б‚Ѕ“_‚М‚Ь‚Ь‚И‚М‚ЕЃAЋџ‚М‹жЉФ‚М’·‚і‚ађі‚µ‚­Ћж‚к‚й
+            // й›ІгЃ«е…ҐгЃЈгЃџгЂ‚жњЂеѕЊгЃ«з©єгЃ гЃЈгЃџз‚№гЃ®1ж­©е…€гЃ‹г‚‰зґ°гЃ‹гЃЏе€»гЃїз›ґгЃ™гЂ‚
+            // prevTгЃЇгЃќгЃ®з©єгЃ гЃЈгЃџз‚№гЃ®гЃѕгЃѕгЃЄгЃ®гЃ§гЂЃж¬ЎгЃ®еЊєй–“гЃ®й•·гЃ•г‚‚ж­ЈгЃ—гЃЏеЏ–г‚Њг‚‹
             coarse = false;
             emptyRun = 0;
             u = lastEmptyU + du;
@@ -358,12 +379,12 @@ float4 main(PSInput input) : SV_TARGET
         }
         emptyRun = 0;
 
-        // ѓJѓЃѓ‰‚М‚·‚®‹Я‚­‚ЖЃA•`‰ж‹——Ј‚М’[‚Е‚Н”–‚­‚·‚й
+        // г‚«гѓЎгѓ©гЃ®гЃ™гЃђиї‘гЃЏгЃЁгЂЃжЏЏз”»и·ќй›ўгЃ®з«ЇгЃ§гЃЇи–„гЃЏгЃ™г‚‹
         density *= smoothstep(nearFadeStart, nearFadeEnd, t);
         density *= saturate((maxDistance - t) / (maxDistance * 0.2));
 
-        // Ћ©‹@‚ЄЊ@‚Б‚ЅЊЉЃB‰e(SunTransmittance)‚Й‚НЊш‚©‚№‚И‚ўЃB
-        // ѓgѓ“ѓlѓ‹‚М’†‚ЄЏ­‚µ€Г‚­‚И‚й‚ЄЃA‚»‚М‚Щ‚¤‚ЄЊvЋZ‚аЊy‚­ЃAЊ©‚Ѕ–Ъ‚аЋ©‘R
+        // и‡Єж©џгЃЊжЋгЃЈгЃџз©ґгЂ‚еЅ±(SunTransmittance)гЃ«гЃЇеЉ№гЃ‹гЃ›гЃЄгЃ„гЂ‚
+        // гѓ€гѓігѓЌгѓ«гЃ®дё­гЃЊе°‘гЃ—жљ—гЃЏгЃЄг‚‹гЃЊгЂЃгЃќгЃ®гЃ»гЃ†гЃЊиЁ€з®—г‚‚и»ЅгЃЏгЂЃи¦‹гЃџз›®г‚‚и‡Єз„¶
         if (anyCarve)
         {
             density *= CarveKeep(p, carveMask0, carveMask1, sightHit);
@@ -374,10 +395,10 @@ float4 main(PSInput input) : SV_TARGET
         float3 ambient = lerp(horizonColor, zenithColor, h) * ambientStrength * lerp(0.5, 1.0, h);
         float3 light = sunColor * SunTransmittance(p) * phase + ambient;
 
-        // ‰“‚­‚М‰_‚Н‹у‚Ж“Ї‚¶’n•Ѕђь‚МђF‚Ц—n‚©‚·
+        // йЃ гЃЏгЃ®й›ІгЃЇз©єгЃЁеђЊгЃењ°е№із·љгЃ®и‰ІгЃёжє¶гЃ‹гЃ™
         light = lerp(light, horizonColor, 1.0 - exp(-t / fogDistance));
 
-        // ‚»‚М‹жЉФ‚ЕЊх‚рЋу‚ЇЋж‚и‚В‚ВЃA‰њ‚©‚з—€‚йЊх‚рЋХ‚й
+        // гЃќгЃ®еЊєй–“гЃ§е…‰г‚’еЏ—гЃ‘еЏ–г‚ЉгЃ¤гЃ¤гЂЃеҐҐгЃ‹г‚‰жќҐг‚‹е…‰г‚’йЃ®г‚‹
         float stepT = exp(-density * extinction * dt);
         scattered += transmittance * light * (1.0 - stepT);
         transmittance *= stepT;
@@ -385,6 +406,6 @@ float4 main(PSInput input) : SV_TARGET
         if (transmittance < 0.01) break;
     }
 
-    // rgb = ‰_‚Є‘«‚·ЊхЃAa = ‰њ(ѓVЃ[ѓ“)‚Є‚З‚к‚ѕ‚Ї“§‚Ї‚ДЊ©‚¦‚й‚©
-    return float4(scattered, transmittance);
+    output.cloud = float4(scattered, transmittance);
+    return output;
 }

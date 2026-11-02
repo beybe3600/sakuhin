@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 #include <d3d11.h>
 #include <string>
 #include "Renderer.h"
@@ -13,9 +13,9 @@ public:
 
     void Draw(Renderer& renderer, const MatrixBuffer& mb);
 
-    // “Ç‚Ýž‚ÝŒ‹‰Ê‚ÌŠm”F—pB
-    // LoadFromFile()‚ÍCreateBuffer‚ÌŽ¸”s‚ðŒ©‚Ä‚¢‚È‚¢‚Ì‚ÅAtrue‚ð•Ô‚µ‚Ä‚à
-    // ’†g‚ª‹ó‚Ì‚±‚Æ‚ª‚ ‚éB•`‚©‚ê‚È‚¢‚Æ‚«‚Í‚±‚±‚ðŒ©‚éB
+    // èª­ã¿è¾¼ã¿çµæžœã®ç¢ºèªç”¨ã€‚
+    // LoadFromFile()ã¯CreateBufferã®å¤±æ•—ã‚’è¦‹ã¦ã„ãªã„ã®ã§ã€trueã‚’è¿”ã—ã¦ã‚‚
+    // ä¸­èº«ãŒç©ºã®ã“ã¨ãŒã‚ã‚‹ã€‚æã‹ã‚Œãªã„ã¨ãã¯ã“ã“ã‚’è¦‹ã‚‹ã€‚
     bool IsReady() const { return vertexBuffer && indexBuffer && indexCount > 0; }
     UINT GetIndexCount() const { return indexCount; }
     bool HasTexture() const { return texture != nullptr; }

@@ -1,4 +1,4 @@
-#define TINYOBJLOADER_IMPLEMENTATION
+Ôªø#define TINYOBJLOADER_IMPLEMENTATION
 #include "tiny_obj_loader.h"
 #include "ModelLoader.h"
 #include <Windows.h>
@@ -33,7 +33,7 @@ bool LoadObjModel(
             if (index.texcoord_index >= 0)
             {
                 v.uv.x = attrib.texcoords[2 * index.texcoord_index + 0];
-                v.uv.y = 1.0f - attrib.texcoords[2 * index.texcoord_index + 1]; // VîΩì]
+                v.uv.y = 1.0f - attrib.texcoords[2 * index.texcoord_index + 1]; // VÂèçËª¢
             }
             else
             {

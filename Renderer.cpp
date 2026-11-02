@@ -47,6 +47,7 @@ Renderer::~Renderer()
     // 厚みのある雲(描画先テクスチャはReleaseSceneTargetで解放する)
     if (volumeCloudPixelShader)    volumeCloudPixelShader->Release();
     if (cloudCompositePixelShader) cloudCompositePixelShader->Release();
+    if (cloudCompositeCB)          cloudCompositeCB->Release();
     if (volumeCloudCB)             volumeCloudCB->Release();
     if (cloudCarveCB)              cloudCarveCB->Release();
     if (cloudShapeSRV)             cloudShapeSRV->Release();
@@ -791,6 +792,35 @@ bool Renderer::CreateSceneTarget()
         device->CreateRenderTargetView(cloudTexture, nullptr, &cloudRTV);
         device->CreateShaderResourceView(cloudTexture, nullptr, &cloudSRV);
     }
+
+    // 雲の中にいる間だけ使う1/4解像度の描画先。作れなければ常に1/2で描く
+    cloudQuarterWidth = (std::max)(1, (m_width + 3) / 4);
+    cloudQuarterHeight = (std::max)(1, (m_height + 3) / 4);
+    ctd.Width = cloudQuarterWidth;
+    ctd.Height = cloudQuarterHeight;
+    if (SUCCEEDED(device->CreateTexture2D(&ctd, nullptr, &cloudTextureQuarter)))
+    {
+        device->CreateRenderTargetView(cloudTextureQuarter, nullptr, &cloudRTVQuarter);
+        device->CreateShaderResourceView(cloudTextureQuarter, nullptr, &cloudSRVQuarter);
+    }
+
+    // 雲の縮小ピクセルごとに担当した奥行き。合成(CloudCompositePS)で機体の輪郭を見分けるのに使う
+    D3D11_TEXTURE2D_DESC dtd = ctd;
+    dtd.Format = DXGI_FORMAT_R32_FLOAT;
+    dtd.Width = cloudWidth;
+    dtd.Height = cloudHeight;
+    if (SUCCEEDED(device->CreateTexture2D(&dtd, nullptr, &cloudDepthTexture)))
+    {
+        device->CreateRenderTargetView(cloudDepthTexture, nullptr, &cloudDepthRTV);
+        device->CreateShaderResourceView(cloudDepthTexture, nullptr, &cloudDepthSRV);
+    }
+    dtd.Width = cloudQuarterWidth;
+    dtd.Height = cloudQuarterHeight;
+    if (SUCCEEDED(device->CreateTexture2D(&dtd, nullptr, &cloudDepthTextureQuarter)))
+    {
+        device->CreateRenderTargetView(cloudDepthTextureQuarter, nullptr, &cloudDepthRTVQuarter);
+        device->CreateShaderResourceView(cloudDepthTextureQuarter, nullptr, &cloudDepthSRVQuarter);
+    }
     return true;
 }
 
@@ -802,6 +832,15 @@ void Renderer::ReleaseSceneTarget()
     if (cloudSRV)     { cloudSRV->Release();     cloudSRV = nullptr; }
     if (cloudRTV)     { cloudRTV->Release();     cloudRTV = nullptr; }
     if (cloudTexture) { cloudTexture->Release(); cloudTexture = nullptr; }
+    if (cloudSRVQuarter)     { cloudSRVQuarter->Release();     cloudSRVQuarter = nullptr; }
+    if (cloudRTVQuarter)     { cloudRTVQuarter->Release();     cloudRTVQuarter = nullptr; }
+    if (cloudTextureQuarter) { cloudTextureQuarter->Release(); cloudTextureQuarter = nullptr; }
+    if (cloudDepthSRV)            { cloudDepthSRV->Release();            cloudDepthSRV = nullptr; }
+    if (cloudDepthRTV)            { cloudDepthRTV->Release();            cloudDepthRTV = nullptr; }
+    if (cloudDepthTexture)        { cloudDepthTexture->Release();        cloudDepthTexture = nullptr; }
+    if (cloudDepthSRVQuarter)     { cloudDepthSRVQuarter->Release();     cloudDepthSRVQuarter = nullptr; }
+    if (cloudDepthRTVQuarter)     { cloudDepthRTVQuarter->Release();     cloudDepthRTVQuarter = nullptr; }
+    if (cloudDepthTextureQuarter) { cloudDepthTextureQuarter->Release(); cloudDepthTextureQuarter = nullptr; }
 }
 
 void Renderer::CreateCube()
@@ -1707,7 +1746,10 @@ void Renderer::CreateCloudNoiseTextures()
         // うねりの値を「Worleyの値～1」の範囲へ押し込む。塊の中ほど濃く、塊の間は薄くなる
         shape[(z * shapeSize + y) * shapeSize + x] = worley + value * (1.0f - worley);
     }
-    cloudShapeSRV = CreateNoiseTexture3D(device, NormalizeToBytes(shape), shapeSize);
+    // CPU側にも写しを残す。雲の中にいるかの判定(UpdateCloudResolution)で同じ形を読むため
+    cloudShapeCpu = NormalizeToBytes(shape);
+    cloudShapeSize = shapeSize;
+    cloudShapeSRV = CreateNoiseTexture3D(device, cloudShapeCpu, shapeSize);
 
     // 縁を削る細かい模様(32^3)。Worleyだけで作る
     const int detailSize = 32;
@@ -1747,6 +1789,9 @@ void Renderer::LoadVolumeCloudShader()
     bd.ByteWidth = sizeof(CloudCarveBuffer);
     device->CreateBuffer(&bd, nullptr, &cloudCarveCB);
 
+    bd.ByteWidth = sizeof(CloudCompositeBuffer);
+    device->CreateBuffer(&bd, nullptr, &cloudCompositeCB);
+
     // ワールド座標をそのまま縮めて読むので、どれだけ遠くへ飛んでも繰り返して読めるようWRAPにする
     D3D11_SAMPLER_DESC sd{};
     sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
@@ -1759,13 +1804,96 @@ void Renderer::LoadVolumeCloudShader()
     CreateCloudNoiseTextures();
 }
 
+float Renderer::SampleCloudShapeCpu(float u, float v, float w) const
+{
+    // GPUのSampleLevel(WRAP + LINEAR)と同じ読み方。テクセルの中心が(i + 0.5) / n にある
+    const int n = cloudShapeSize;
+    const float fx = u * n - 0.5f, fy = v * n - 0.5f, fz = w * n - 0.5f;
+    const int ix = (int)floorf(fx), iy = (int)floorf(fy), iz = (int)floorf(fz);
+    const float tx = fx - ix, ty = fy - iy, tz = fz - iz;
+
+    auto at = [&](int x, int y, int z)
+    {
+        x = ((x % n) + n) % n;
+        y = ((y % n) + n) % n;
+        z = ((z % n) + n) % n;
+        return cloudShapeCpu[(z * n + y) * n + x] / 255.0f;
+    };
+    auto lerp = [](float a, float b, float t) { return a + (b - a) * t; };
+
+    const float x00 = lerp(at(ix, iy, iz),         at(ix + 1, iy, iz),         tx);
+    const float x10 = lerp(at(ix, iy + 1, iz),     at(ix + 1, iy + 1, iz),     tx);
+    const float x01 = lerp(at(ix, iy, iz + 1),     at(ix + 1, iy, iz + 1),     tx);
+    const float x11 = lerp(at(ix, iy + 1, iz + 1), at(ix + 1, iy + 1, iz + 1), tx);
+    return lerp(lerp(x00, x10, ty), lerp(x01, x11, ty), tz);
+}
+
+float Renderer::CloudDensityCpu(const XMFLOAT3& p, float time) const
+{
+    if (cloudShapeCpu.empty()) return 0.0f;
+
+    const VolumeCloudSettings& s = volumeCloud;
+    const float top = (std::max)(s.top, s.bottom + 1.0f);
+    const float h = (p.y - s.bottom) / (top - s.bottom);
+    if (h <= 0.0f || h >= 1.0f) return 0.0f;
+
+    auto saturate = [](float x) { return (std::min)((std::max)(x, 0.0f), 1.0f); };
+    auto smoothstep = [&](float e0, float e1, float x)
+    {
+        const float t = saturate((x - e0) / (e1 - e0));
+        return t * t * (3.0f - 2.0f * t);
+    };
+
+    // ここから下はVolumeCloudPS.hlslのSampleDensityと同じ式。片方を変えたらもう片方も合わせること
+    const float weather = SampleCloudShapeCpu(p.x * s.weatherScale, p.z * s.weatherScale, 0.37f);
+    const float localCoverage = saturate(s.coverage + (weather - 0.5f) * s.weatherAmount);
+
+    const float base = SampleCloudShapeCpu((p.x + s.wind.x * time) * s.shapeScale,
+                                           p.y * s.shapeScale,
+                                           (p.z + s.wind.y * time) * s.shapeScale);
+    const float profile = smoothstep(0.0f, 0.12f, h) * smoothstep(1.0f, 0.55f, h);
+
+    const float lo = 1.0f - localCoverage;
+    return saturate((base * profile - lo) / (std::max)(1.0f - lo, 0.0001f));
+}
+
+void Renderer::UpdateCloudResolution(const XMFLOAT3& cameraPos, const XMFLOAT3& forward, float time)
+{
+    if (!volumeCloud.dynamicResolution || !cloudRTVQuarter)
+    {
+        cloudUseQuarter = false;
+        cloudInsideScore = 0.0f;
+        return;
+    }
+
+    // カメラの位置と、少し先の2点で雲の濃さを見る。
+    // 入る直前から下げておくと、雲に包まれて景色が霞んでいく間に切り替わるので目立たない
+    const float ahead[3] = { 0.0f, 15.0f, 40.0f };
+    float maxDensity = 0.0f;
+    for (float a : ahead)
+    {
+        const XMFLOAT3 p = { cameraPos.x + forward.x * a,
+                             cameraPos.y + forward.y * a,
+                             cameraPos.z + forward.z * a };
+        maxDensity = (std::max)(maxDensity, CloudDensityCpu(p, time));
+    }
+
+    // 雲の縁を出入りするたびに切り替わってちらつかないよう、
+    // 平滑化したうえで「入る」と「出る」の閾値をずらしておく
+    const float target = (std::min)(maxDensity * 4.0f, 1.0f);
+    cloudInsideScore += (target - cloudInsideScore) * 0.2f;
+    if (!cloudUseQuarter && cloudInsideScore > 0.3f)      cloudUseQuarter = true;
+    else if (cloudUseQuarter && cloudInsideScore < 0.1f)  cloudUseQuarter = false;
+}
+
 void Renderer::DrawVolumetricClouds(const XMMATRIX& view, const XMMATRIX& proj,
                                     const XMFLOAT3& cameraPos, float time,
                                     const CloudCarveParams& carve)
 {
     if (!volumeCloud.enabled) return;
     if (!volumeCloudPixelShader || !cloudCompositePixelShader || !cloudRTV || !depthSRV ||
-        !cloudShapeSRV || !cloudDetailSRV || !cloudCarveCB) return;
+        !cloudShapeSRV || !cloudDetailSRV || !cloudCarveCB ||
+        !cloudDepthRTV || !cloudCompositeCB) return;
 
     const VolumeCloudSettings& s = volumeCloud;
 
@@ -1779,6 +1907,17 @@ void Renderer::DrawVolumetricClouds(const XMMATRIX& view, const XMMATRIX& proj,
 
     XMFLOAT3 sun;
     XMStoreFloat3(&sun, XMVector3Normalize(XMLoadFloat3(&skyProc.sunDirection)));
+
+    // 雲の中ではほぼ全ピクセルが最後までレイマーチするので一番重い。
+    // その間だけ1/4解像度で描く。雲の中は霧のような景色なので粗さが目立たない
+    UpdateCloudResolution(cameraPos, forward, time);
+    const bool lowRes = cloudUseQuarter && cloudDepthRTVQuarter;
+    ID3D11RenderTargetView*   targetRTV = lowRes ? cloudRTVQuarter : cloudRTV;
+    ID3D11ShaderResourceView* targetSRV = lowRes ? cloudSRVQuarter : cloudSRV;
+    ID3D11RenderTargetView*   targetDepthRTV = lowRes ? cloudDepthRTVQuarter : cloudDepthRTV;
+    ID3D11ShaderResourceView* targetDepthSRV = lowRes ? cloudDepthSRVQuarter : cloudDepthSRV;
+    const int lowResWidth  = lowRes ? cloudQuarterWidth : cloudWidth;
+    const int lowResHeight = lowRes ? cloudQuarterHeight : cloudHeight;
 
     VolumeCloudBuffer cb{};
     cb.invViewProj = XMMatrixTranspose(XMMatrixInverse(nullptr, view * proj));
@@ -1814,6 +1953,7 @@ void Renderer::DrawVolumetricClouds(const XMMATRIX& view, const XMMATRIX& proj,
     cb.depthHeight = (float)m_height;
     cb.lightStepLength = s.lightStepLength;
     cb.emptySkipStride = (float)(std::max)(s.emptySkipStride, 1);
+    cb.resolutionScale = lowRes ? 4.0f : 2.0f;
 
     D3D11_MAPPED_SUBRESOURCE mapped{};
     context->Map(volumeCloudCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
@@ -1846,13 +1986,15 @@ void Renderer::DrawVolumetricClouds(const XMMATRIX& view, const XMMATRIX& proj,
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     context->OMSetDepthStencilState(depthStateUI, 1);
 
-    // ---- 1. 半分の解像度で雲を描く ----
+    // ---- 1. 縮小した解像度(通常1/2、雲の中では1/4)で雲を描く ----
     // 深度をSRVで読むので、DSVは外しておく。
     // 同じテクスチャをDSVとSRVに同時に挿すと、D3DがSRVの方を黙って外してしまう
-    context->OMSetRenderTargets(1, &cloudRTV, nullptr);
+    // 1枚目に雲の色と透過率、2枚目にそのピクセルが担当した奥行きを書く
+    ID3D11RenderTargetView* cloudTargets[2] = { targetRTV, targetDepthRTV };
+    context->OMSetRenderTargets(2, cloudTargets, nullptr);
     D3D11_VIEWPORT vp{};
-    vp.Width = (float)cloudWidth;
-    vp.Height = (float)cloudHeight;
+    vp.Width = (float)lowResWidth;
+    vp.Height = (float)lowResHeight;
     vp.MaxDepth = 1.0f;
     context->RSSetViewports(1, &vp);
     context->OMSetBlendState(nullptr, nullptr, 0xFFFFFFFF);
@@ -1873,12 +2015,23 @@ void Renderer::DrawVolumetricClouds(const XMMATRIX& view, const XMMATRIX& proj,
     SetViewport();
     context->OMSetBlendState(blendStateCloud, nullptr, 0xFFFFFFFF);
 
+    // 奥行きの近い縮小ピクセルを優先して混ぜるので、フル解像度の深度も読む
+    CloudCompositeBuffer ccb{};
+    ccb.projA = p._33;
+    ccb.projB = p._43;
+    ccb.lowResWidth = (float)lowResWidth;
+    ccb.lowResHeight = (float)lowResHeight;
+    context->Map(cloudCompositeCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+    memcpy(mapped.pData, &ccb, sizeof(ccb));
+    context->Unmap(cloudCompositeCB, 0);
+
     context->PSSetShader(cloudCompositePixelShader, nullptr, 0);
-    context->PSSetShaderResources(0, 1, &cloudSRV);
-    context->PSSetSamplers(0, 1, &sceneSampler);
+    context->PSSetConstantBuffers(0, 1, &cloudCompositeCB);
+    ID3D11ShaderResourceView* compositeSRVs[3] = { targetSRV, targetDepthSRV, depthSRV };
+    context->PSSetShaderResources(0, 3, compositeSRVs);
     context->Draw(3, 0);
 
-    context->PSSetShaderResources(0, 1, nullSRVs);
+    context->PSSetShaderResources(0, 3, nullSRVs);
 
     // 以降の半透明は深度テストを使うので、DSVを付け直して既定の状態へ戻す
     context->OMSetRenderTargets(1, &sceneRTV, dsv);

@@ -5,24 +5,24 @@ cbuffer MatrixBuffer : register(b0)
     float4x4 proj;
 };
 
-// ��ƊC�ɋ��ʂ̔w�i�ݒ�BVS�ł�b1�APS�ł�b0�ɓ����o�b�t�@��}��
+// 空と海に共通の背景設定。VSではb1、PSではb0に同じバッファを挿す
 cbuffer BackgroundBuffer : register(b1)
 {
-    float2 uvScale;         // 1 / �^�C��1��������̃��[���h��
-    float2 uvDrift;         // ������肵������(�g�p)�B����0
+    float2 uvScale;         // 1 / タイル1枚あたりのワールド長
+    float2 uvDrift;         // ゆっくりした流し(波用)。今は0
 
-    float  detailScale;     // �J��Ԃ������2���ڂ̃T���v���̔{��
-    float  detailBlend;     // 2���ڂ̍����
-    float  fresnelPower;    // �t���l���̗����オ��̉s��
-    float  fresnelStrength; // �t���l���̌����
+    float  detailScale;     // 繰り返しを崩す2枚目のサンプルの倍率
+    float  detailBlend;     // 2枚目の混ぜ具合
+    float  fresnelPower;    // フレネルの立ち上がりの鋭さ
+    float  fresnelStrength; // フレネルの効き具合
 
     float3 cameraPos;
     float  padding0;
 
-    float3 horizonColor;    // �����������ɋ߂Â��قǊ���Ă����F
+    float3 horizonColor;    // 視線が水平に近づくほど寄っていく色
     float  padding1;
 
-    float3 baseColor;       // �e�N�X�`���������ȏ��Ŏg���f�̐F
+    float3 baseColor;       // テクスチャが透明な所で使う素の色
     float  padding2;
 };
 
@@ -46,12 +46,12 @@ PS_IN main(VS_IN input)
     float4 wpos = mul(float4(input.pos, 1.0f), world);
     output.pos = mul(mul(wpos, view), proj);
 
-    // �̓J�����ɒǏ]���邪�AUV�̓��[���h���W������̂Ńe�N�X�`���͐��E�ɌŒ肳���B
-    // ��ׂ΂��̕������i�F�����֗���A���񂷂�Η����������ς��B
-    // ���_�������Ă���UV(input.uv)�͂����ł͎g��Ȃ��B
+    // 板はカメラに追従するが、UVはワールド座標から作るのでテクスチャは世界に固定される。
+    // 飛べばその分だけ景色が後ろへ流れ、旋回すれば流れる向きも変わる。
+    // 頂点が持っているUV(input.uv)はここでは使わない。
     output.uv = wpos.xz * uvScale + uvDrift;
 
-    // �t���l���̌v�Z�Ɏ����x�N�g�����v��̂Ń��[���h���W��PS�֓n��
+    // フレネルの計算に視線ベクトルが要るのでワールド座標をPSへ渡す
     output.worldPos = wpos.xyz;
 
     return output;

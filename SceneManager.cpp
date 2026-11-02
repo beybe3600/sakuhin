@@ -1,4 +1,4 @@
-#include "SceneManager.h"
+ï»¿#include "SceneManager.h"
 #include "GameScene.h"
 #include "ResultScene.h"
 
@@ -12,8 +12,8 @@ std::unique_ptr<Scene> SceneManager::CreateScene(SceneID id)
 {
     switch (id)
     {
-    // ƒ^ƒCƒgƒ‹‚ÍGameScene“à‚ÌPhase::Title‚ª’S“–‚·‚éB
-    // ¢ŠE‚ğì‚è’¼‚³‚¸‚ÉƒJƒƒ‰‚¾‚¯‚ğ“®‚©‚µ‚½‚¢‚Ì‚ÅA“¯‚¶ƒV[ƒ“‚Åˆµ‚Á‚Ä‚¢‚éB
+    // ã‚¿ã‚¤ãƒˆãƒ«ã¯GameSceneå†…ã®Phase::TitleãŒæ‹…å½“ã™ã‚‹ã€‚
+    // ä¸–ç•Œã‚’ä½œã‚Šç›´ã•ãšã«ã‚«ãƒ¡ãƒ©ã ã‘ã‚’å‹•ã‹ã—ãŸã„ã®ã§ã€åŒã˜ã‚·ãƒ¼ãƒ³ã§æ‰±ã£ã¦ã„ã‚‹ã€‚
     case SceneID::Title:  return std::make_unique<GameScene>(renderer);
     case SceneID::Game:   return std::make_unique<GameScene>(renderer);
     case SceneID::Result: return std::make_unique<ResultScene>(renderer);

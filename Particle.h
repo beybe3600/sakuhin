@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 #pragma once
 #include <DirectXMath.h>
 
@@ -13,7 +13,7 @@ struct SmokeParticle
     float size;
 };
 
-// ’……‚Ì…‚µ‚Ô‚«Bí—Ş‚²‚Æ‚Éd—ÍE’ïREŒ©‚½–Ú(ˆø‚«L‚Î‚·‚©)‚ª•Ï‚í‚é
+// ç€æ°´ã®æ°´ã—ã¶ãã€‚ç¨®é¡ã”ã¨ã«é‡åŠ›ãƒ»æŠµæŠ—ãƒ»è¦‹ãŸç›®(å¼•ãä¼¸ã°ã™ã‹)ãŒå¤‰ã‚ã‚‹
 struct SplashParticle
 {
     enum class Kind { Column, Droplet, Mist };
@@ -23,6 +23,6 @@ struct SplashParticle
     float life;
     float maxLife;
     float size;
-    float drag;     // 1•b‚ ‚½‚è‚ÌŒ¸‘¬‚Ì‹­‚³B–¶‚Í‘å‚«‚­A”ò–—‚Í¬‚³‚¢
+    float drag;     // 1ç§’ã‚ãŸã‚Šã®æ¸›é€Ÿã®å¼·ã•ã€‚éœ§ã¯å¤§ããã€é£›æ²«ã¯å°ã•ã„
     Kind  kind;
 };

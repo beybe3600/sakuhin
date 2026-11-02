@@ -1,4 +1,4 @@
-#include "Plane.h"
+ï»¿#include "Plane.h"
 #include <xpolymorphic_allocator.h>
 
 void Plane::OnMouseMove(int x, int y)
@@ -19,7 +19,7 @@ void Plane::OnMouseMove(int x, int y)
     yaw += dx;
     pitch += dy;
 
-    const float limit = XM_PIDIV2 - 0.1f; // –ñ80“x‚Å“ª‘Å‚¿
+    const float limit = XM_PIDIV2 - 0.1f; // ç´„80åº¦ã§é ­æ‰“ã¡
     if (pitch > limit) pitch = limit;
     if (pitch < -limit) pitch = -limit;
 }
@@ -32,19 +32,19 @@ void Plane::UpdateBarrelRoll(float dt)
         isRolling = true;
         rollTimer = 0.0f;
 
-        // ‰Ÿ‚µ‚½uŠÔ‚ÌŒX‚«•ûŒü‚É‡‚í‚¹‚Ä‰ñ“]•ûŒü‚ğŒˆ’è
-        const float deadzone = 0.05f; // ‚Ù‚Ú…•½‚Æ‚İ‚È‚·”ÍˆÍ
-        // ŒX‚¢‚Ä‚¢‚éŒü‚«‚Ö‚»‚Ì‚Ü‚Ü‰ñ‚µ‘±‚¯‚éBtiltRoll‚Ì•„†‚ÍbankSign‚Ì
-        // ‰e‹¿‚ğó‚¯‚é‚Ì‚ÅA‚±‚±‚Í•„†‚ğ‚»‚Ì‚Ü‚ÜÌ‚é‚¾‚¯‚Å‚æ‚¢
+        // æŠ¼ã—ãŸç¬é–“ã®å‚¾ãæ–¹å‘ã«åˆã‚ã›ã¦å›è»¢æ–¹å‘ã‚’æ±ºå®š
+        const float deadzone = 0.05f; // ã»ã¼æ°´å¹³ã¨ã¿ãªã™ç¯„å›²
+        // å‚¾ã„ã¦ã„ã‚‹å‘ãã¸ãã®ã¾ã¾å›ã—ç¶šã‘ã‚‹ã€‚tiltRollã®ç¬¦å·ã¯bankSignã®
+        // å½±éŸ¿ã‚’å—ã‘ã‚‹ã®ã§ã€ã“ã“ã¯ç¬¦å·ã‚’ãã®ã¾ã¾æ¡ã‚‹ã ã‘ã§ã‚ˆã„
         if (tiltRoll > deadzone)
         {
-            rollDirection = 1.0f;  // ¶‚ÉŒX‚¢‚Ä‚¢‚é ¨ ¶‰ñ“]‚ÅŒp‘±
+            rollDirection = 1.0f;  // å·¦ã«å‚¾ã„ã¦ã„ã‚‹ â†’ å·¦å›è»¢ã§ç¶™ç¶š
         }
         else if (tiltRoll < -deadzone)
         {
-            rollDirection = -1.0f; // ‰E‚ÉŒX‚¢‚Ä‚¢‚é ¨ ‰E‰ñ“]‚ÅŒp‘±
+            rollDirection = -1.0f; // å³ã«å‚¾ã„ã¦ã„ã‚‹ â†’ å³å›è»¢ã§ç¶™ç¶š
         }
-        // ‚Ù‚Ú…•½‚Èê‡‚ÍArollDirection‚ğ•ÏX‚¹‚¸‘O‰ñ‚Ì•ûŒü‚ğˆÛ
+        // ã»ã¼æ°´å¹³ãªå ´åˆã¯ã€rollDirectionã‚’å¤‰æ›´ã›ãšå‰å›ã®æ–¹å‘ã‚’ç¶­æŒ
     }
     prevSpaceDown = spaceDown;
 
@@ -53,7 +53,7 @@ void Plane::UpdateBarrelRoll(float dt)
         rollTimer += dt;
         float t = rollTimer / rollDuration;
         if (t >= 1.0f) { t = 1.0f; isRolling = false; }
-        rollAngle = rollDirection * t * XM_2PI; // •ûŒü‚ğ”½‰f
+        rollAngle = rollDirection * t * XM_2PI; // æ–¹å‘ã‚’åæ˜ 
     }
     else
     {
@@ -63,8 +63,8 @@ void Plane::UpdateBarrelRoll(float dt)
 
 void Plane::UpdateBank(float dt)
 {
-    // ƒoƒŒƒ‹ƒ[ƒ‹’†‚ÍŒX‚«‚ğ“€Œ‹‚·‚é(Šù‘¶‚Ìd—l’Ê‚è)B
-    // “€Œ‹‚³‚ê‚½’l‚ÍApplyBankTurn‚ª‚»‚Ì‚Ü‚Üg‚¤‚Ì‚ÅAƒ[ƒ‹’†‚àù‰ñ‚ÍŒp‘±‚·‚éB
+    // ãƒãƒ¬ãƒ«ãƒ­ãƒ¼ãƒ«ä¸­ã¯å‚¾ãã‚’å‡çµã™ã‚‹(æ—¢å­˜ã®ä»•æ§˜é€šã‚Š)ã€‚
+    // å‡çµã•ã‚ŒãŸå€¤ã¯ApplyBankTurnãŒãã®ã¾ã¾ä½¿ã†ã®ã§ã€ãƒ­ãƒ¼ãƒ«ä¸­ã‚‚æ—‹å›ã¯ç¶™ç¶šã™ã‚‹ã€‚
     if (isRolling) return;
 
     const bool moveLeft = (GetAsyncKeyState('A') & 0x8000) != 0;
@@ -80,17 +80,17 @@ void Plane::UpdateBank(float dt)
 
 void Plane::ApplyBankTurn(float dt)
 {
-    // ŒX‚¢‚Ä‚¢‚é‚Ô‚ñ‚¾‚¯‹@ñ‚ª‰ñ‚è‚Ş(‹¦’²ù‰ñ)B
-    // g‚¤‚Ì‚ÍtiltRoll‚¾‚¯‚ÅAƒoƒŒƒ‹ƒ[ƒ‹‚ÌrollAngle‚Í¬‚º‚È‚¢B
-    // ¬‚º‚é‚Æ1‰ñ“]‚·‚é‚ ‚¢‚¾‚É‹@ñ‚ªU‚è‰ñ‚³‚ê‚Ä‚µ‚Ü‚¤B
+    // å‚¾ã„ã¦ã„ã‚‹ã¶ã‚“ã ã‘æ©Ÿé¦–ãŒå›ã‚Šè¾¼ã‚€(å”èª¿æ—‹å›)ã€‚
+    // ä½¿ã†ã®ã¯tiltRollã ã‘ã§ã€ãƒãƒ¬ãƒ«ãƒ­ãƒ¼ãƒ«ã®rollAngleã¯æ··ãœãªã„ã€‚
+    // æ··ãœã‚‹ã¨1å›è»¢ã™ã‚‹ã‚ã„ã ã«æ©Ÿé¦–ãŒæŒ¯ã‚Šå›ã•ã‚Œã¦ã—ã¾ã†ã€‚
     //
-    // tiltRoll‚ª³=¶ƒoƒ“ƒN‚ÅA¶ù‰ñ‚Íyaw‚ªŒ¸‚éŒü‚«‚È‚Ì‚Å•„†‚ğ”½“]‚·‚éB
+    // tiltRollãŒæ­£=å·¦ãƒãƒ³ã‚¯ã§ã€å·¦æ—‹å›ã¯yawãŒæ¸›ã‚‹å‘ããªã®ã§ç¬¦å·ã‚’åè»¢ã™ã‚‹ã€‚
     const float delta = -bankTurnRate * sinf(tiltRoll) * dt;
 
-    // yaw‚ÆappliedYaw‚Ì—¼•û‚Ö“¯‚¶—Ê‚ğ‘«‚·B
-    // ‚±‚Ì2‚Â‚Ì·‚ªƒ}ƒEƒX“ü—Í‚Ì—­‚ß‚ÆŠp‘¬“x§ŒÀ‚ğ¬‚è—§‚½‚¹‚Ä‚¢‚é‚Ì‚ÅA
-    // ·‚ğ•Û‚Á‚½‚Ü‚Ü“®‚©‚¹‚ÎA‘€ì‚ÌèG‚è‚ğ‰ó‚³‚¸‚É‹@‘Ì‚²‚ÆŒü‚«‚ª‰ñ‚éB
-    // •Ğ•û‚¾‚¯‚É‘«‚·‚ÆA§ŒÀ‘¤‚ª·•ª‚ğH‚Á‚Äù‰ñ‚ªŒø‚©‚È‚­‚È‚éB
+    // yawã¨appliedYawã®ä¸¡æ–¹ã¸åŒã˜é‡ã‚’è¶³ã™ã€‚
+    // ã“ã®2ã¤ã®å·®ãŒãƒã‚¦ã‚¹å…¥åŠ›ã®æºœã‚ã¨è§’é€Ÿåº¦åˆ¶é™ã‚’æˆã‚Šç«‹ãŸã›ã¦ã„ã‚‹ã®ã§ã€
+    // å·®ã‚’ä¿ã£ãŸã¾ã¾å‹•ã‹ã›ã°ã€æ“ä½œã®æ‰‹è§¦ã‚Šã‚’å£Šã•ãšã«æ©Ÿä½“ã”ã¨å‘ããŒå›ã‚‹ã€‚
+    // ç‰‡æ–¹ã ã‘ã«è¶³ã™ã¨ã€åˆ¶é™å´ãŒå·®åˆ†ã‚’é£Ÿã£ã¦æ—‹å›ãŒåŠ¹ã‹ãªããªã‚‹ã€‚
     yaw += delta;
     appliedYaw += delta;
 }
@@ -99,32 +99,32 @@ void Plane::UpdateOrientation(float dt)
 {
     float t = 1.0f - expf(-turnSmoothSpeed * dt);
 
-    // š“ü—Í‚Ì—­‚ß‚İ‚ğ§ŒÀ‚·‚éB
-    //   ‚±‚ê‚ª–³‚¢‚ÆAƒ}ƒEƒX‚ğ¨‚¢‚æ‚­U‚Á‚½‚Ô‚ñ‚ª‘S•”c‚èA
-    //   è‚ğ~‚ß‚½‚ ‚Æ‚à‹@‘Ì‚ª‰„X‚Æ‰ñ‚è‘±‚¯‚Ä‚µ‚Ü‚¤B
+    // â˜…å…¥åŠ›ã®æºœã‚è¾¼ã¿ã‚’åˆ¶é™ã™ã‚‹ã€‚
+    //   ã“ã‚ŒãŒç„¡ã„ã¨ã€ãƒã‚¦ã‚¹ã‚’å‹¢ã„ã‚ˆãæŒ¯ã£ãŸã¶ã‚“ãŒå…¨éƒ¨æ®‹ã‚Šã€
+    //   æ‰‹ã‚’æ­¢ã‚ãŸã‚ã¨ã‚‚æ©Ÿä½“ãŒå»¶ã€…ã¨å›ã‚Šç¶šã‘ã¦ã—ã¾ã†ã€‚
     yaw   = (std::max)(appliedYaw   - maxLookAhead, (std::min)(appliedYaw   + maxLookAhead, yaw));
     pitch = (std::max)(appliedPitch - maxLookAhead, (std::min)(appliedPitch + maxLookAhead, pitch));
 
-    // šŠp‘¬“x‚ÉãŒÀ‚ğ‚©‚¯‚éBƒ}ƒEƒX‚ğ‘å‚«‚­U‚Á‚Ä‚àˆê’èˆÈã‘¬‚­‰ñ‚ç‚È‚¢B
-    //   Š´“x‚ğ‰º‚°‚é•û®‚Æˆá‚¢A¬‚³‚È‘€ì‚Ì¸“x‚Í—‚¿‚È‚¢B
+    // â˜…è§’é€Ÿåº¦ã«ä¸Šé™ã‚’ã‹ã‘ã‚‹ã€‚ãƒã‚¦ã‚¹ã‚’å¤§ããæŒ¯ã£ã¦ã‚‚ä¸€å®šä»¥ä¸Šé€Ÿãå›ã‚‰ãªã„ã€‚
+    //   æ„Ÿåº¦ã‚’ä¸‹ã’ã‚‹æ–¹å¼ã¨é•ã„ã€å°ã•ãªæ“ä½œã®ç²¾åº¦ã¯è½ã¡ãªã„ã€‚
     float maxStep = maxTurnRate * dt;
     appliedYaw   += (std::max)(-maxStep, (std::min)(maxStep, yaw   - appliedYaw));
     appliedPitch += (std::max)(-maxStep, (std::min)(maxStep, pitch - appliedPitch));
 
-    // --- ‘€c(yaw/pitch)‚¾‚¯‚ğSlerp‚ÅŠŠ‚ç‚©‚É’Ç] ---
+    // --- æ“ç¸¦(yaw/pitch)ã ã‘ã‚’Slerpã§æ»‘ã‚‰ã‹ã«è¿½å¾“ ---
     XMVECTOR targetSteering = XMQuaternionRotationRollPitchYaw(appliedPitch, appliedYaw, 0.0f);
     steeringRotation = XMQuaternionSlerp(steeringRotation, targetSteering, t);
     steeringRotation = XMQuaternionNormalize(steeringRotation);
 
-    // --- ƒ[ƒ‹(ƒoƒŒƒ‹ƒ[ƒ‹+¶‰EŒX‚«)‚Í–ˆƒtƒŒ[ƒ€³Šm‚È’l‚ğ‚»‚Ì‚Ü‚Ü”½‰f ---
+    // --- ãƒ­ãƒ¼ãƒ«(ãƒãƒ¬ãƒ«ãƒ­ãƒ¼ãƒ«+å·¦å³å‚¾ã)ã¯æ¯ãƒ•ãƒ¬ãƒ¼ãƒ æ­£ç¢ºãªå€¤ã‚’ãã®ã¾ã¾åæ˜  ---
     float finalRoll = rollAngle + tiltRoll;
     XMVECTOR rollQuat = XMQuaternionRotationRollPitchYaw(0.0f, 0.0f, finalRoll);
 
-    // ƒ[ƒ‹¨‘€c‚Ì‡‚Å‡¬iƒ[ƒ‹‚Í‹@‘Ìƒ[ƒJƒ‹²‚Æ‚µ‚Äæ‚É“K—pj
+    // ãƒ­ãƒ¼ãƒ«â†’æ“ç¸¦ã®é †ã§åˆæˆï¼ˆãƒ­ãƒ¼ãƒ«ã¯æ©Ÿä½“ãƒ­ãƒ¼ã‚«ãƒ«è»¸ã¨ã—ã¦å…ˆã«é©ç”¨ï¼‰
     currentRotation = XMQuaternionMultiply(rollQuat, steeringRotation);
     currentRotation = XMQuaternionNormalize(currentRotation);
 
-    // ƒJƒƒ‰‚Íƒ[ƒ‹‚Ì‰e‹¿‚ğó‚¯‚È‚¢i‘€c•”•ª‚Ì‚İ‚ğg‚¤j
+    // ã‚«ãƒ¡ãƒ©ã¯ãƒ­ãƒ¼ãƒ«ã®å½±éŸ¿ã‚’å—ã‘ãªã„ï¼ˆæ“ç¸¦éƒ¨åˆ†ã®ã¿ã‚’ä½¿ã†ï¼‰
     cameraRotation = steeringRotation;
 }
 void Plane::UpdateMovement(float dt)
@@ -185,20 +185,20 @@ void Plane::UpdateMovement(float dt)
     if (isBoosting) speed *= boostMultiplier;
     float moveAmount = speed * dt;
 
-    // A/D‚Íù‰ñê—p‚É‚È‚Á‚½‚Ì‚Å‚±‚±‚Å‚Í“Ç‚Ü‚È‚¢(UpdateBank‚ªˆµ‚¤)
-    // S‚ÌŒã‘Ş‚Í”p~B‘¬“x‚ª‹@ñ•ûŒü‚ğŒü‚­‚Æ”r‹C‚ª‘O‚Ö”ò‚Ô‚½‚ß
+    // A/Dã¯æ—‹å›å°‚ç”¨ã«ãªã£ãŸã®ã§ã“ã“ã§ã¯èª­ã¾ãªã„(UpdateBankãŒæ‰±ã†)
+    // Sã®å¾Œé€€ã¯å»ƒæ­¢ã€‚é€Ÿåº¦ãŒæ©Ÿé¦–æ–¹å‘ã‚’å‘ãã¨æ’æ°—ãŒå‰ã¸é£›ã¶ãŸã‚
 
-    // --- ˆÚ“®—Ê‚ÌWŒv ---
+    // --- ç§»å‹•é‡ã®é›†è¨ˆ ---
     XMFLOAT3 moveDelta = { 0.0f, 0.0f, 0.0f };
 
-    // Shift’†‚ÍW‚ğ‰Ÿ‚µ‚Ä‚¢‚È‚­‚Ä‚àƒu[ƒXƒg‘¬“x‚Å‘Oi‚·‚é
+    // Shiftä¸­ã¯Wã‚’æŠ¼ã—ã¦ã„ãªãã¦ã‚‚ãƒ–ãƒ¼ã‚¹ãƒˆé€Ÿåº¦ã§å‰é€²ã™ã‚‹
     if (isBoosting || (GetAsyncKeyState('W') & 0x8000)) {
         moveDelta.x += forward.x * moveAmount;
         moveDelta.y += forward.y * moveAmount;
         moveDelta.z += forward.z * moveAmount;
     }
     else {
-        // –¢‘€ì‚Å‚à‹@‘Ì‚Í~‚Ü‚ç‚¸A’á‘¬‚Å‘Oi‚µ‘±‚¯‚é
+        // æœªæ“ä½œã§ã‚‚æ©Ÿä½“ã¯æ­¢ã¾ã‚‰ãšã€ä½é€Ÿã§å‰é€²ã—ç¶šã‘ã‚‹
         float idleAmount = idleSpeed * dt;
         moveDelta.x += forward.x * idleAmount;
         moveDelta.y += forward.y * idleAmount;
@@ -217,7 +217,7 @@ void Plane::UpdateMovement(float dt)
         position.y = maxAltitude;
     }
 
-    // --- ‘¬“xƒxƒNƒgƒ‹‚ğ•Û‘¶ ---
+    // --- é€Ÿåº¦ãƒ™ã‚¯ãƒˆãƒ«ã‚’ä¿å­˜ ---
     if (dt > 0.0001f)
     {
         velocity.x = moveDelta.x / dt;
@@ -227,8 +227,8 @@ void Plane::UpdateMovement(float dt)
 }
 XMVECTOR Plane::GetAimDirection() const
 {
-    // Slerp‚É‚æ‚é’x‰„‚ğ‹²‚Ü‚¸A§ŒÀ“K—pŒã‚ÌŠp“x‚©‚ç’¼Ú•ûŒü‚ğŒvZ‚·‚éB
-    // ¶‚Ìyaw/pitch‚ğg‚¤‚ÆAãŒÀ‚Å‹@‘Ì‚ª’Ç‚¢‚Â‚­‘O‚ÌÅ‘å34“xæ‚ğ‘_‚Á‚Ä‚µ‚Ü‚¤B
+    // Slerpã«ã‚ˆã‚‹é…å»¶ã‚’æŒŸã¾ãšã€åˆ¶é™é©ç”¨å¾Œã®è§’åº¦ã‹ã‚‰ç›´æ¥æ–¹å‘ã‚’è¨ˆç®—ã™ã‚‹ã€‚
+    // ç”Ÿã®yaw/pitchã‚’ä½¿ã†ã¨ã€ä¸Šé™ã§æ©Ÿä½“ãŒè¿½ã„ã¤ãå‰ã®æœ€å¤§34åº¦å…ˆã‚’ç‹™ã£ã¦ã—ã¾ã†ã€‚
     XMVECTOR aimRotation = XMQuaternionRotationRollPitchYaw(appliedPitch, appliedYaw, 0.0f);
     XMMATRIX rotMat = XMMatrixRotationQuaternion(aimRotation);
     return XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat);
@@ -236,20 +236,20 @@ XMVECTOR Plane::GetAimDirection() const
 
 void Plane::UpdateAutoPilot(float dt, float scale)
 {
-    // špitch‚Í0‚Ì‚Ü‚ÜŒÅ’è‚·‚éB
-    //   ƒJƒƒ‰‚Ìup²‚ğ(0,1,0)‚É•Û‚¿AƒQ[ƒ€ŠJn‚ÌŒp‚¬–Ú‚ğ‚È‚­‚·‚½‚ßB
+    // â˜…pitchã¯0ã®ã¾ã¾å›ºå®šã™ã‚‹ã€‚
+    //   ã‚«ãƒ¡ãƒ©ã®upè»¸ã‚’(0,1,0)ã«ä¿ã¡ã€ã‚²ãƒ¼ãƒ é–‹å§‹æ™‚ã®ç¶™ãç›®ã‚’ãªãã™ãŸã‚ã€‚
     pitch = 0.0f;
     yaw += autoPilotYawRate * scale * dt;
 
-    // ù‰ñ•ûŒü‚Öƒoƒ“ƒN‚³‚¹‚éBA/D‘€ì‚Æ“¯‚¶tiltRoll‚ğg‚¤B
-    // scale‚ğŠ|‚¯‚Ä‚¢‚é‚Ì‚ÅAŒ¸‘¬‚·‚é‚É‚Â‚ê‚Ä…•½‚É–ß‚éB
+    // æ—‹å›æ–¹å‘ã¸ãƒãƒ³ã‚¯ã•ã›ã‚‹ã€‚A/Dæ“ä½œæ™‚ã¨åŒã˜tiltRollã‚’ä½¿ã†ã€‚
+    // scaleã‚’æ›ã‘ã¦ã„ã‚‹ã®ã§ã€æ¸›é€Ÿã™ã‚‹ã«ã¤ã‚Œã¦æ°´å¹³ã«æˆ»ã‚‹ã€‚
     float targetTilt = ((autoPilotYawRate > 0.0f) ? -tiltMax : tiltMax) * scale;
     float t = 1.0f - expf(-tiltSmooth * dt);
     tiltRoll += (targetTilt - tiltRoll) * t;
 
-    UpdateOrientation(dt); // p¨‚Ì‡¬‚ÍŠù‘¶‚Ì‚à‚Ì‚ğ‚»‚Ì‚Ü‚Üg‚¤
+    UpdateOrientation(dt); // å§¿å‹¢ã®åˆæˆã¯æ—¢å­˜ã®ã‚‚ã®ã‚’ãã®ã¾ã¾ä½¿ã†
 
-    // ‘OiBƒL[“ü—Í‚ÍˆêØ“Ç‚Ü‚È‚¢
+    // å‰é€²ã€‚ã‚­ãƒ¼å…¥åŠ›ã¯ä¸€åˆ‡èª­ã¾ãªã„
     XMMATRIX rotMat = XMMatrixRotationQuaternion(currentRotation);
     XMVECTOR forwardV = XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat);
     XMFLOAT3 forward;
@@ -262,7 +262,7 @@ void Plane::UpdateAutoPilot(float dt, float scale)
 
     velocity = { forward.x * speedNow, forward.y * speedNow, forward.z * speedNow };
 
-    isBoosting = false; // ƒ^ƒCƒgƒ‹’†‚Í‰ŠE‰ŒEW’†ü‚ğo‚³‚È‚¢
+    isBoosting = false; // ã‚¿ã‚¤ãƒˆãƒ«ä¸­ã¯ç‚ãƒ»ç…™ãƒ»é›†ä¸­ç·šã‚’å‡ºã•ãªã„
 }
 
 void Plane::UpdateFalling(float dt)
@@ -270,7 +270,7 @@ void Plane::UpdateFalling(float dt)
     isBoosting = false;
     speedLineIntensity = (std::max)(speedLineIntensity - dt * 3.0f, 0.0f);
 
-    // ‘€c‚ÍŒø‚©‚È‚¢‚Ì‚ÅAŒ‚’Ä‚Ì‘¬“x‚Éd—Í‚Æ‹ó‹C’ïR‚¾‚¯‚ğŠ|‚¯‚é
+    // æ“ç¸¦ã¯åŠ¹ã‹ãªã„ã®ã§ã€æ’ƒå¢œæ™‚ã®é€Ÿåº¦ã«é‡åŠ›ã¨ç©ºæ°—æŠµæŠ—ã ã‘ã‚’æ›ã‘ã‚‹
     const float drag = expf(-fallDrag * dt);
     velocity.x *= drag;
     velocity.z *= drag;
@@ -280,7 +280,7 @@ void Plane::UpdateFalling(float dt)
     position.y += velocity.y * dt;
     position.z += velocity.z * dt;
 
-    // ‹@ñ‚ğis•ûŒü‚ÖŠñ‚¹‚éB¡‚Ì‹@ñ‚©‚ç‘¬“x‚ÌŒü‚«‚Ö‚Ì‰ñ“]‚ğA1ƒtƒŒ[ƒ€‚Ô‚ñ‚¾‚¯Š|‚¯‚é
+    // æ©Ÿé¦–ã‚’é€²è¡Œæ–¹å‘ã¸å¯„ã›ã‚‹ã€‚ä»Šã®æ©Ÿé¦–ã‹ã‚‰é€Ÿåº¦ã®å‘ãã¸ã®å›è»¢ã‚’ã€1ãƒ•ãƒ¬ãƒ¼ãƒ ã¶ã‚“ã ã‘æ›ã‘ã‚‹
     XMVECTOR rot = currentRotation;
     XMVECTOR velV = XMLoadFloat3(&velocity);
     if (XMVectorGetX(XMVector3LengthSq(velV)) > 0.01f)
@@ -293,13 +293,13 @@ void Plane::UpdateFalling(float dt)
         if (s > 1e-4f)
         {
             float step = (std::min)(atan2f(s, c), fallNoseDownSpeed * dt);
-            // ƒ[ƒ‹ƒh²‚Ü‚í‚è‚Ì‰ñ“]‚È‚Ì‚ÅA¡‚Ìp¨‚ÌŒã‚ë‚©‚çŠ|‚¯‚é
+            // ãƒ¯ãƒ¼ãƒ«ãƒ‰è»¸ã¾ã‚ã‚Šã®å›è»¢ãªã®ã§ã€ä»Šã®å§¿å‹¢ã®å¾Œã‚ã‹ã‚‰æ›ã‘ã‚‹
             rot = XMQuaternionMultiply(rot, XMQuaternionRotationAxis(XMVectorScale(axis, 1.0f / s), step));
         }
     }
 
-    // ‚«‚è‚à‚İBŒ‚’Ä‚ÉŒX‚¢‚Ä‚¢‚½Œü‚«‚Ö‰ñ‚·B
-    // ‹@‘Ìƒ[ƒJƒ‹‚Ì‘OŒã²‚Ü‚í‚è‚È‚Ì‚ÅAUpdateOrientation‚Ìƒ[ƒ‹‚Æ“¯‚¶‚­‘O‚©‚çŠ|‚¯‚é
+    // ãã‚Šã‚‚ã¿ã€‚æ’ƒå¢œæ™‚ã«å‚¾ã„ã¦ã„ãŸå‘ãã¸å›ã™ã€‚
+    // æ©Ÿä½“ãƒ­ãƒ¼ã‚«ãƒ«ã®å‰å¾Œè»¸ã¾ã‚ã‚Šãªã®ã§ã€UpdateOrientationã®ãƒ­ãƒ¼ãƒ«ã¨åŒã˜ãå‰ã‹ã‚‰æ›ã‘ã‚‹
     const float spinDir = (tiltRoll >= 0.0f) ? 1.0f : -1.0f;
     XMVECTOR spin = XMQuaternionRotationRollPitchYaw(0.0f, 0.0f, spinDir * fallSpinSpeed * dt);
     currentRotation = XMQuaternionNormalize(XMQuaternionMultiply(spin, rot));
@@ -308,8 +308,8 @@ void Plane::UpdateFalling(float dt)
 void Plane::Update(float dt)
 {
     UpdateBarrelRoll(dt);
-    UpdateBank(dt);       // A/D‚©‚çŒX‚«‚ğì‚é
-    ApplyBankTurn(dt);    // ŒX‚«‚ğù‰ñ‚ÖŠÒŒ³‚·‚éBƒI[ƒgƒpƒCƒƒbƒg‚©‚ç‚ÍŒÄ‚Î‚È‚¢
+    UpdateBank(dt);       // A/Dã‹ã‚‰å‚¾ãã‚’ä½œã‚‹
+    ApplyBankTurn(dt);    // å‚¾ãã‚’æ—‹å›ã¸é‚„å…ƒã™ã‚‹ã€‚ã‚ªãƒ¼ãƒˆãƒ‘ã‚¤ãƒ­ãƒƒãƒˆã‹ã‚‰ã¯å‘¼ã°ãªã„
     UpdateOrientation(dt);
     UpdateMovement(dt);
 }

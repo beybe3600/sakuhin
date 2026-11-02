@@ -1,11 +1,11 @@
-// ‹ó‚ğƒeƒNƒXƒ`ƒƒ‚È‚µ‚Å•`‚­ƒVƒF[ƒ_[B
-// “V’¸‚©‚ç’n•½ü‚Ö‚ÌF‚ÌƒOƒ‰ƒf[ƒVƒ‡ƒ“‚Æ‘¾—z‚ğŒvZ‚Åì‚éB
-// ‰_‚Í‚±‚±‚Å‚Í•`‚©‚¸AVolumeCloudPS.hlsl(Œú‚İ‚Ì‚ ‚é‰_)‚ªŒã‚©‚çd‚Ë‚éB
+// ç©ºã‚’ãƒ†ã‚¯ã‚¹ãƒãƒ£ãªã—ã§æãã‚·ã‚§ãƒ¼ãƒ€ãƒ¼ã€‚
+// å¤©é ‚ã‹ã‚‰åœ°å¹³ç·šã¸ã®è‰²ã®ã‚°ãƒ©ãƒ‡ãƒ¼ã‚·ãƒ§ãƒ³ã¨å¤ªé™½ã‚’è¨ˆç®—ã§ä½œã‚‹ã€‚
+// é›²ã¯ã“ã“ã§ã¯æã‹ãšã€VolumeCloudPS.hlsl(åšã¿ã®ã‚ã‚‹é›²)ãŒå¾Œã‹ã‚‰é‡ã­ã‚‹ã€‚
 //
-// ’¸“_ƒVƒF[ƒ_[‚ÍVertexShader_WorldUV.hlsl‚ğ‹¤—p‚·‚éB
-// •K—v‚È‚Ì‚Íu‚±‚ÌƒsƒNƒZƒ‹‚ªƒ[ƒ‹ƒh‚Ì‚Ç‚±‚©(worldPos)v‚¾‚¯B
+// é ‚ç‚¹ã‚·ã‚§ãƒ¼ãƒ€ãƒ¼ã¯VertexShader_WorldUV.hlslã‚’å…±ç”¨ã™ã‚‹ã€‚
+// å¿…è¦ãªã®ã¯ã€Œã“ã®ãƒ”ã‚¯ã‚»ãƒ«ãŒãƒ¯ãƒ¼ãƒ«ãƒ‰ã®ã©ã“ã‹(worldPos)ã€ã ã‘ã€‚
 
-// ‹ó‚ÆŠC‚É‹¤’Ê‚Ìİ’è(ƒJƒƒ‰ˆÊ’uE’n•½ü‚ÌFEƒtƒŒƒlƒ‹)
+// ç©ºã¨æµ·ã«å…±é€šã®è¨­å®š(ã‚«ãƒ¡ãƒ©ä½ç½®ãƒ»åœ°å¹³ç·šã®è‰²ãƒ»ãƒ•ãƒ¬ãƒãƒ«)
 cbuffer BackgroundBuffer : register(b0)
 {
     float2 uvScale;
@@ -26,16 +26,16 @@ cbuffer BackgroundBuffer : register(b0)
     float  padding2;
 };
 
-// ‹ó‚»‚Ì‚à‚Ì‚Ìİ’è
+// ç©ºãã®ã‚‚ã®ã®è¨­å®š
 cbuffer SkyBuffer : register(b1)
 {
-    float3 sunDirection;     // ‘¾—z‚ÖŒü‚©‚¤ƒxƒNƒgƒ‹
-    float  sunSize;          // ‘¾—z‚Ì‘å‚«‚³
+    float3 sunDirection;     // å¤ªé™½ã¸å‘ã‹ã†ãƒ™ã‚¯ãƒˆãƒ«
+    float  sunSize;          // å¤ªé™½ã®å¤§ãã•
 
-    float3 zenithColor;      // ^ã(“V’¸)‚ÌF
-    float  sunIntensity;     // ‘¾—z‚Ì–¾‚é‚³
+    float3 zenithColor;      // çœŸä¸Š(å¤©é ‚)ã®è‰²
+    float  sunIntensity;     // å¤ªé™½ã®æ˜ã‚‹ã•
 
-    float  gradientPower;    // ƒOƒ‰ƒf[ƒVƒ‡ƒ“‚ÌƒJ[ƒuB¬‚³‚¢‚Ù‚Ç’n•½ü‚ÌF‚ªL‚ª‚é
+    float  gradientPower;    // ã‚°ãƒ©ãƒ‡ãƒ¼ã‚·ãƒ§ãƒ³ã®ã‚«ãƒ¼ãƒ–ã€‚å°ã•ã„ã»ã©åœ°å¹³ç·šã®è‰²ãŒåºƒãŒã‚‹
     float  skyPadding0;
     float  skyPadding1;
     float  skyPadding2;
@@ -54,18 +54,18 @@ float4 main(PS_IN input) : SV_TARGET
     float  dist = length(toPixel);
     float3 viewDir = toPixel / max(dist, 0.0001);
 
-    // viewDir.y‚Íã‚ğŒü‚­‚Ù‚Ç1‚É‹ß‚Ã‚­B
-    // ”Â‚Íí‚ÉƒJƒƒ‰‚Ì^ã‚É‚ ‚é‚Ì‚ÅA‚±‚ê‚ªuŒ©ã‚°‚Ä‚¢‚é“x‡‚¢v‚É‚È‚éB
+    // viewDir.yã¯ä¸Šã‚’å‘ãã»ã©1ã«è¿‘ã¥ãã€‚
+    // æ¿ã¯å¸¸ã«ã‚«ãƒ¡ãƒ©ã®çœŸä¸Šã«ã‚ã‚‹ã®ã§ã€ã“ã‚ŒãŒã€Œè¦‹ä¸Šã’ã¦ã„ã‚‹åº¦åˆã„ã€ã«ãªã‚‹ã€‚
     float up = saturate(abs(viewDir.y));
 
-    // ---- 1. ‹ó‚ÌƒOƒ‰ƒf[ƒVƒ‡ƒ“ ----
-    // “V’¸‚Í”Z‚¢ÂA’n•½ü‚É‹ß‚Ã‚­‚Ù‚Ç’W‚¢F‚ÖB
-    // gradientPower‚ğ¬‚³‚­‚·‚é‚Æ’W‚¢F‚Ì‘Ñ‚ªL‚­‚È‚èA‰à‚ñ‚¾‹ó‹CŠ´‚ªo‚éB
+    // ---- 1. ç©ºã®ã‚°ãƒ©ãƒ‡ãƒ¼ã‚·ãƒ§ãƒ³ ----
+    // å¤©é ‚ã¯æ¿ƒã„é’ã€åœ°å¹³ç·šã«è¿‘ã¥ãã»ã©æ·¡ã„è‰²ã¸ã€‚
+    // gradientPowerã‚’å°ã•ãã™ã‚‹ã¨æ·¡ã„è‰²ã®å¸¯ãŒåºƒããªã‚Šã€éœã‚“ã ç©ºæ°—æ„ŸãŒå‡ºã‚‹ã€‚
     float3 color = lerp(horizonColor, zenithColor, pow(up, gradientPower));
 
-    // ---- 2. ‘¾—z ----
-    // ‹ü‚Æ‘¾—z‚ÌŒü‚«‚ªˆê’v‚·‚é‚Ù‚Ç–¾‚é‚­‚·‚éB
-    // c(disc)‚ÆA‚»‚Ìü‚è‚ÉL‚ª‚éò(glow)‚Ì2’i\‚¦‚É‚·‚é‚Æ‹ó‹C‚ÌU—‚ç‚µ‚­‚È‚éB
+    // ---- 2. å¤ªé™½ ----
+    // è¦–ç·šã¨å¤ªé™½ã®å‘ããŒä¸€è‡´ã™ã‚‹ã»ã©æ˜ã‚‹ãã™ã‚‹ã€‚
+    // èŠ¯(disc)ã¨ã€ãã®å‘¨ã‚Šã«åºƒãŒã‚‹æšˆ(glow)ã®2æ®µæ§‹ãˆã«ã™ã‚‹ã¨ç©ºæ°—ã®æ•£ä¹±ã‚‰ã—ããªã‚‹ã€‚
     float3 sunDir = normalize(sunDirection);
     float  sunDot = saturate(dot(viewDir, sunDir));
 
@@ -73,8 +73,8 @@ float4 main(PS_IN input) : SV_TARGET
     float disc = smoothstep(1.0 - sunSize, 1.0 - sunSize * 0.25, sunDot);
     color += (glow + disc) * sunIntensity;
 
-    // ---- 3. ’n•½ü‚Ö—n‚©‚· ----
-    // ŠC‚Æ“¯‚¶®B“¯‚¶horizonColor‚ğg‚¤‚Ì‚ÅA‹ó‚ÆŠC‚Ì‹«–Ú‚ªÁ‚¦‚Ä’n•½ü‚ª1–{‚É‚È‚éB
+    // ---- 3. åœ°å¹³ç·šã¸æº¶ã‹ã™ ----
+    // æµ·ã¨åŒã˜å¼ã€‚åŒã˜horizonColorã‚’ä½¿ã†ã®ã§ã€ç©ºã¨æµ·ã®å¢ƒç›®ãŒæ¶ˆãˆã¦åœ°å¹³ç·šãŒ1æœ¬ã«ãªã‚‹ã€‚
     float fresnel = saturate(pow(1.0 - up, fresnelPower) * fresnelStrength);
     color = lerp(color, horizonColor, fresnel);
 

@@ -1,4 +1,4 @@
-#include "TitleScene.h"
+ï»¿#include "TitleScene.h"
 
 void TitleScene::Init()
 {
@@ -19,6 +19,6 @@ void TitleScene::Update(float dt)
 void TitleScene::Render()
 {
     renderer.Begin();
-    // TODO: ƒ^ƒCƒgƒ‹ƒƒSEƒeƒLƒXƒg•`‰æ
+    // TODO: ã‚¿ã‚¤ãƒˆãƒ«ãƒ­ã‚´ãƒ»ãƒ†ã‚­ã‚¹ãƒˆæç”»
     renderer.End();
 }

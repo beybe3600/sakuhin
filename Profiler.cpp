@@ -1,4 +1,4 @@
-#include "Profiler.h"
+ï»¿#include "Profiler.h"
 #include "imgui.h"
 #include <Windows.h>
 #include <string.h>
@@ -44,7 +44,7 @@ void Profiler::Init(ID3D11Device* dev, ID3D11DeviceContext* ctx)
             FAILED(device->CreateQuery(&td, &gpuStartQuery[i])) ||
             FAILED(device->CreateQuery(&td, &gpuEndQuery[i])))
         {
-            // 1‚Â‚Å‚àì‚ê‚È‚¯‚ê‚ÎGPUŒv‘ª‚Í’ú‚ßACPUŒv‘ª‚¾‚¯‘±‚¯‚é
+            // 1ã¤ã§ã‚‚ä½œã‚Œãªã‘ã‚Œã°GPUè¨ˆæ¸¬ã¯è«¦ã‚ã€CPUè¨ˆæ¸¬ã ã‘ç¶šã‘ã‚‹
             Shutdown();
             device = nullptr;
             context = nullptr;
@@ -79,9 +79,9 @@ int Profiler::FindOrAddSection(const char* name)
 
 void Profiler::BeginFrame()
 {
-    // ON/OFF‚ÌØ‚è‘Ö‚¦‚ÍƒtƒŒ[ƒ€‚Ì‹«–Ú‚Å‚¾‚¯Œø‚©‚¹‚éB
-    // •`‰æ“r’†(ImGui‚Ìƒ`ƒFƒbƒNƒ{ƒbƒNƒX)‚ÅØ‚è‘Ö‚í‚é‚ÆABegin‘¤‚¾‚¯’Ê‚Á‚ÄEnd‘¤‚ª
-    // ‘f’Ê‚è‚·‚é‹æŠÔ‚ª‚Å‚«‚Ä‚µ‚Ü‚¤‚½‚ßB
+    // ON/OFFã®åˆ‡ã‚Šæ›¿ãˆã¯ãƒ•ãƒ¬ãƒ¼ãƒ ã®å¢ƒç›®ã§ã ã‘åŠ¹ã‹ã›ã‚‹ã€‚
+    // æç”»é€”ä¸­(ImGuiã®ãƒã‚§ãƒƒã‚¯ãƒœãƒƒã‚¯ã‚¹)ã§åˆ‡ã‚Šæ›¿ã‚ã‚‹ã¨ã€Beginå´ã ã‘é€šã£ã¦Endå´ãŒ
+    // ç´ é€šã‚Šã™ã‚‹åŒºé–“ãŒã§ãã¦ã—ã¾ã†ãŸã‚ã€‚
     enabled = enabledRequest;
 
     prevFrameStart = frameStart;
@@ -97,7 +97,7 @@ void Profiler::BeginFrame()
 
     if (!device) return;
 
-    // 2ƒtƒŒ[ƒ€‘O‚É“Š‚°‚½ƒNƒGƒŠ‚È‚çAGPU‚ğ‘Ò‚½‚¸‚ÉŒ‹‰Ê‚ğæ‚ê‚é
+    // 2ãƒ•ãƒ¬ãƒ¼ãƒ å‰ã«æŠ•ã’ãŸã‚¯ã‚¨ãƒªãªã‚‰ã€GPUã‚’å¾…ãŸãšã«çµæœã‚’å–ã‚Œã‚‹
     const int readIndex = (queryFrame + 1) % kQueryFrames;
     if (queryIssued[readIndex])
     {
@@ -143,7 +143,7 @@ void Profiler::EndFrame()
         if (historyFilled < kHistory) ++historyFilled;
     }
 
-    // •\¦‚ª‚¿‚ç‚Â‚©‚È‚¢‚æ‚¤A‹æŠÔ‚Ì’l‚Íw”ˆÚ“®•½‹Ï‚Å‚È‚ç‚·
+    // è¡¨ç¤ºãŒã¡ã‚‰ã¤ã‹ãªã„ã‚ˆã†ã€åŒºé–“ã®å€¤ã¯æŒ‡æ•°ç§»å‹•å¹³å‡ã§ãªã‚‰ã™
     for (int i = 0; i < sectionCount; ++i)
     {
         sections[i].msSmoothed += (sections[i].msThisFrame - sections[i].msSmoothed) * 0.1;
@@ -177,7 +177,7 @@ void Profiler::PopSection()
 
 void Profiler::DrawImGui()
 {
-    // ---- —š—ğ‚©‚ç“Œv‚ğo‚· ----
+    // ---- å±¥æ­´ã‹ã‚‰çµ±è¨ˆã‚’å‡ºã™ ----
     const int n = historyFilled;
     float avg = 0.0f, worst = 0.0f, best = 0.0f, low1 = 0.0f;
     if (n > 0)
@@ -195,7 +195,7 @@ void Profiler::DrawImGui()
         }
         avg /= static_cast<float>(n);
 
-        // 1% low: ’x‚©‚Á‚½‘¤‚©‚ç1%‚ÌˆÊ’uB•½‹Ï‚ª—Ç‚­‚Ä‚àƒJƒN‚Â‚¢‚Ä‚¢‚ê‚Î‚±‚±‚ª’µ‚Ë‚é
+        // 1% low: é…ã‹ã£ãŸå´ã‹ã‚‰1%ã®ä½ç½®ã€‚å¹³å‡ãŒè‰¯ãã¦ã‚‚ã‚«ã‚¯ã¤ã„ã¦ã„ã‚Œã°ã“ã“ãŒè·³ã­ã‚‹
         std::sort(sorted.begin(), sorted.end());
         const int k = static_cast<int>(sorted.size()) * 99 / 100;
         low1 = sorted[(std::min)(k, static_cast<int>(sorted.size()) - 1)];
@@ -204,48 +204,48 @@ void Profiler::DrawImGui()
     const float fpsAvg = (avg > 0.0f) ? 1000.0f / avg : 0.0f;
     const float fpsLow = (low1 > 0.0f) ? 1000.0f / low1 : 0.0f;
 
-    // ---- Œ©o‚µ ----
+    // ---- è¦‹å‡ºã— ----
     ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.95f, 0.60f, 1.0f));
     ImGui::Text("%.1f FPS", fpsAvg);
     ImGui::PopStyleColor();
     ImGui::SameLine();
-    ImGui::Text(u8"   %.2f ms / ƒtƒŒ[ƒ€", avg);
+    ImGui::Text(u8"   %.2f ms / ãƒ•ãƒ¬ãƒ¼ãƒ ", avg);
 
-    ImGui::Text(u8"Å‘¬ %.2f ms   Å’x %.2f ms   1%% low %.1f FPS (%.2f ms)",
+    ImGui::Text(u8"æœ€é€Ÿ %.2f ms   æœ€é… %.2f ms   1%% low %.1f FPS (%.2f ms)",
                 best, worst, fpsLow, low1);
 
-    // ---- ƒtƒŒ[ƒ€ŠÔ‚ÌƒOƒ‰ƒt ----
-    // ãŒÀ‚ÍÀ‘ª‚ÌÅˆ«’l‚Æ16.7ms‚Ì‘å‚«‚¢•ûB60fps‚Ìƒ‰ƒCƒ“‚ªí‚É‰æ–Ê“à‚É“ü‚é
+    // ---- ãƒ•ãƒ¬ãƒ¼ãƒ æ™‚é–“ã®ã‚°ãƒ©ãƒ• ----
+    // ä¸Šé™ã¯å®Ÿæ¸¬ã®æœ€æ‚ªå€¤ã¨16.7msã®å¤§ãã„æ–¹ã€‚60fpsã®ãƒ©ã‚¤ãƒ³ãŒå¸¸ã«ç”»é¢å†…ã«å…¥ã‚‹
     const float plotMax = (std::max)(worst * 1.1f, 16.7f);
     char overlay[64];
     sprintf_s(overlay, "frame time (ms)  0 - %.1f", plotMax);
     ImGui::PlotLines("##frameGraph", history, kHistory, historyPos,
                      overlay, 0.0f, plotMax, ImVec2(-1.0f, 80.0f));
 
-    // ---- 60fps—\Z‚É‘Î‚·‚ég—p—¦ ----
+    // ---- 60fpsäºˆç®—ã«å¯¾ã™ã‚‹ä½¿ç”¨ç‡ ----
     const float budget60 = 16.667f;
     const float ratio = avg / budget60;
     char barText[64];
-    sprintf_s(barText, u8"60fps—\Z‚Ì %.0f%%", ratio * 100.0f);
+    sprintf_s(barText, u8"60fpsäºˆç®—ã® %.0f%%", ratio * 100.0f);
     ImGui::ProgressBar((std::min)(ratio, 1.0f), ImVec2(-1.0f, 0.0f), barText);
     if (ratio > 1.0f)
-        ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.35f, 1.0f), u8"60fps‚ÉŠÔ‚É‡‚Á‚Ä‚¢‚Ü‚¹‚ñ");
+        ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.35f, 1.0f), u8"60fpsã«é–“ã«åˆã£ã¦ã„ã¾ã›ã‚“");
 
     ImGui::Spacing();
-    ImGui::Checkbox(u8"Œv‘ª‚·‚é", &enabledRequest);
+    ImGui::Checkbox(u8"è¨ˆæ¸¬ã™ã‚‹", &enabledRequest);
     ImGui::SameLine();
-    ImGui::Checkbox(u8"ƒOƒ‰ƒt‚ğ~‚ß‚é", &paused);
+    ImGui::Checkbox(u8"ã‚°ãƒ©ãƒ•ã‚’æ­¢ã‚ã‚‹", &paused);
     if (vsyncFlag)
     {
         ImGui::SameLine();
         ImGui::Checkbox("VSync", vsyncFlag);
-        ImGui::SetItemTooltip(u8"ON‚¾‚ÆFPS‚Íƒ‚ƒjƒ^‚ÌƒŠƒtƒŒƒbƒVƒ…ƒŒ[ƒg‚Å“ª‘Å‚¿‚É‚È‚éB\n"
-                              u8"‘f‚Ìˆ—‘¬“x‚ğŒ©‚½‚¢‚Æ‚«‚ÍOFF‚É‚·‚é");
+        ImGui::SetItemTooltip(u8"ONã ã¨FPSã¯ãƒ¢ãƒ‹ã‚¿ã®ãƒªãƒ•ãƒ¬ãƒƒã‚·ãƒ¥ãƒ¬ãƒ¼ãƒˆã§é ­æ‰“ã¡ã«ãªã‚‹ã€‚\n"
+                              u8"ç´ ã®å‡¦ç†é€Ÿåº¦ã‚’è¦‹ãŸã„ã¨ãã¯OFFã«ã™ã‚‹");
     }
 
     // ---- CPU / GPU ----
-    // ƒtƒŒ[ƒ€ŠÔ‚É‚ÍPresent‚Ì‚’¼“¯Šú‘Ò‚¿‚ª¬‚´‚éBVSync‚ªON‚¾‚Æ
-    // ‚±‚±‚ªu—]‚Á‚½ŠÔv‚ğ‘S•”‹z‚¤‚Ì‚ÅA—¥‘¬‚Ì”»’è‚©‚ç‚ÍŠO‚·B
+    // ãƒ•ãƒ¬ãƒ¼ãƒ æ™‚é–“ã«ã¯Presentã®å‚ç›´åŒæœŸå¾…ã¡ãŒæ··ã–ã‚‹ã€‚VSyncãŒONã ã¨
+    // ã“ã“ãŒã€Œä½™ã£ãŸæ™‚é–“ã€ã‚’å…¨éƒ¨å¸ã†ã®ã§ã€å¾‹é€Ÿã®åˆ¤å®šã‹ã‚‰ã¯å¤–ã™ã€‚
     ImGui::SeparatorText("CPU / GPU");
     const double cpuMs = avg;
     double presentMs = 0.0;
@@ -255,36 +255,36 @@ void Profiler::DrawImGui()
     }
     const double cpuWorkMs = (std::max)(0.0, cpuMs - presentMs);
 
-    ImGui::Text(u8"CPU(Àˆ—) : %.2f ms", cpuWorkMs);
-    ImGui::Text(u8"VSync‘Ò‚¿   : %.2f ms", presentMs);
+    ImGui::Text(u8"CPU(å®Ÿå‡¦ç†) : %.2f ms", cpuWorkMs);
+    ImGui::Text(u8"VSyncå¾…ã¡   : %.2f ms", presentMs);
     if (device && gpuValid)
     {
         ImGui::Text(u8"GPU         : %.2f ms", gpuMs);
         if (gpuMs > cpuWorkMs * 1.15)
-            ImGui::TextDisabled(u8"¨ GPU—¥‘¬BƒVƒF[ƒ_E‰ğ‘œ“xE•`‰æ–‡”‚ğ‹^‚¤");
+            ImGui::TextDisabled(u8"â†’ GPUå¾‹é€Ÿã€‚ã‚·ã‚§ãƒ¼ãƒ€ãƒ»è§£åƒåº¦ãƒ»æç”»æšæ•°ã‚’ç–‘ã†");
         else if (cpuWorkMs > gpuMs * 1.15)
-            ImGui::TextDisabled(u8"¨ CPU—¥‘¬B‰º‚Ì“à–ó‚ğŒ©‚é");
+            ImGui::TextDisabled(u8"â†’ CPUå¾‹é€Ÿã€‚ä¸‹ã®å†…è¨³ã‚’è¦‹ã‚‹");
         else
-            ImGui::TextDisabled(u8"¨ CPU‚ÆGPU‚ª‚Ù‚ÚhR");
+            ImGui::TextDisabled(u8"â†’ CPUã¨GPUãŒã»ã¼æ‹®æŠ—");
     }
     else if (device)
     {
-        ImGui::TextDisabled(u8"GPU : Œv‘ª’†...");
+        ImGui::TextDisabled(u8"GPU : è¨ˆæ¸¬ä¸­...");
     }
     else
     {
-        ImGui::TextDisabled(u8"GPU : Œv‘ª‚Å‚«‚Ü‚¹‚ñ(ƒNƒGƒŠ–¢‰Šú‰»)");
+        ImGui::TextDisabled(u8"GPU : è¨ˆæ¸¬ã§ãã¾ã›ã‚“(ã‚¯ã‚¨ãƒªæœªåˆæœŸåŒ–)");
     }
 
-    // ---- ‹æŠÔ‚Ì“à–ó ----
-    ImGui::SeparatorText(u8"CPU‚Ì“à–ó");
+    // ---- åŒºé–“ã®å†…è¨³ ----
+    ImGui::SeparatorText(u8"CPUã®å†…è¨³");
     if (sectionCount == 0)
     {
-        ImGui::TextDisabled(u8"PROFILE_SCOPE()‚ÅˆÍ‚ñ‚¾‹æŠÔ‚ª‚±‚±‚É•À‚Ñ‚Ü‚·");
+        ImGui::TextDisabled(u8"PROFILE_SCOPE()ã§å›²ã‚“ã åŒºé–“ãŒã“ã“ã«ä¸¦ã³ã¾ã™");
         return;
     }
 
-    // d‚¢‡‚ÉŒ©‚½‚¢‚Ì‚ÅA•\¦—p‚ÉƒCƒ“ƒfƒbƒNƒX‚ğ•À‚×‘Ö‚¦‚é
+    // é‡ã„é †ã«è¦‹ãŸã„ã®ã§ã€è¡¨ç¤ºç”¨ã«ã‚¤ãƒ³ãƒ‡ãƒƒã‚¯ã‚¹ã‚’ä¸¦ã¹æ›¿ãˆã‚‹
     int order[kMaxSections];
     for (int i = 0; i < sectionCount; ++i) order[i] = i;
     std::sort(order, order + sectionCount,
@@ -294,10 +294,10 @@ void Profiler::DrawImGui()
                           ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
                           ImGuiTableFlags_SizingStretchProp))
     {
-        ImGui::TableSetupColumn(u8"‹æŠÔ", ImGuiTableColumnFlags_WidthStretch, 0.42f);
+        ImGui::TableSetupColumn(u8"åŒºé–“", ImGuiTableColumnFlags_WidthStretch, 0.42f);
         ImGui::TableSetupColumn("ms",     ImGuiTableColumnFlags_WidthStretch, 0.18f);
-        ImGui::TableSetupColumn(u8"‰ñ”", ImGuiTableColumnFlags_WidthStretch, 0.12f);
-        ImGui::TableSetupColumn(u8"Š„‡", ImGuiTableColumnFlags_WidthStretch, 0.28f);
+        ImGui::TableSetupColumn(u8"å›æ•°", ImGuiTableColumnFlags_WidthStretch, 0.12f);
+        ImGui::TableSetupColumn(u8"å‰²åˆ", ImGuiTableColumnFlags_WidthStretch, 0.28f);
         ImGui::TableHeadersRow();
 
         for (int i = 0; i < sectionCount; ++i)
@@ -323,5 +323,5 @@ void Profiler::DrawImGui()
         ImGui::EndTable();
     }
 
-    ImGui::TextDisabled(u8"¦“ü‚êq‚Ì“à‘¤‚àŠÜ‚ñ‚¾ŠÔB‡Œv‚ªCPUŠÔ‚ğ’´‚¦‚é‚±‚Æ‚ª‚ ‚è‚Ü‚·");
+    ImGui::TextDisabled(u8"â€»å…¥ã‚Œå­ã®å†…å´ã‚‚å«ã‚“ã æ™‚é–“ã€‚åˆè¨ˆãŒCPUæ™‚é–“ã‚’è¶…ãˆã‚‹ã“ã¨ãŒã‚ã‚Šã¾ã™");
 }

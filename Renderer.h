@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 #include <d3d11.h>
 #include <DirectXMath.h>
 #include <cstdint>
@@ -19,78 +19,78 @@ struct MatrixBuffer
 class Renderer
 {
 public:
-    struct ModelVertex   // ƒeƒNƒXƒ`ƒƒ•t‚«”ÂEƒ‚ƒfƒ‹—p
+    struct ModelVertex   // ãƒ†ã‚¯ã‚¹ãƒãƒ£ä»˜ãæ¿ãƒ»ãƒ¢ãƒ‡ãƒ«ç”¨
     {
         DirectX::XMFLOAT3 pos;
         DirectX::XMFLOAT2 uv;
     };
 
-    struct Vertex        // ƒOƒŠƒbƒh‚âF•t‚«ƒLƒ…[ƒu—p
+    struct Vertex        // ã‚°ãƒªãƒƒãƒ‰ã‚„è‰²ä»˜ãã‚­ãƒ¥ãƒ¼ãƒ–ç”¨
     {
         DirectX::XMFLOAT3 pos;
         DirectX::XMFLOAT3 color;
         DirectX::XMFLOAT2 uv;
     };
 
-    // ‹ó‚ÆŠC‚ÌŒ©‚½–Ú‚Ì’²®’lBImGui‚©‚çG‚ê‚é‚æ‚¤public‚É’u‚­B
-    // worldUV=true‚¾‚ÆA”Â‚ÍƒJƒƒ‰‚É’Ç]‚µ‚½‚Ü‚ÜƒeƒNƒXƒ`ƒƒ‚¾‚¯‚ª¢ŠE‚ÉŒÅ’è‚³‚ê‚éB
-    // ‚»‚ÌŒ‹‰ÊA”ò‚ñ‚¾‹——£‚Ô‚ñ‚¾‚¯ŒiF‚ªŒã‚ë‚Ö—¬‚êAù‰ñ‚·‚ê‚Î—¬‚ê‚éŒü‚«‚à•Ï‚í‚éB
+    // ç©ºã¨æµ·ã®è¦‹ãŸç›®ã®èª¿æ•´å€¤ã€‚ImGuiã‹ã‚‰è§¦ã‚Œã‚‹ã‚ˆã†publicã«ç½®ãã€‚
+    // worldUV=trueã ã¨ã€æ¿ã¯ã‚«ãƒ¡ãƒ©ã«è¿½å¾“ã—ãŸã¾ã¾ãƒ†ã‚¯ã‚¹ãƒãƒ£ã ã‘ãŒä¸–ç•Œã«å›ºå®šã•ã‚Œã‚‹ã€‚
+    // ãã®çµæœã€é£›ã‚“ã è·é›¢ã¶ã‚“ã ã‘æ™¯è‰²ãŒå¾Œã‚ã¸æµã‚Œã€æ—‹å›ã™ã‚Œã°æµã‚Œã‚‹å‘ãã‚‚å¤‰ã‚ã‚‹ã€‚
     struct BackgroundSettings
     {
-        bool  worldUV     = true;   // false‚Å]—ˆ‚Ì“\‚è•û(”Â1–‡‚Éˆø‚«L‚Î‚µ)‚É–ß‚¹‚é
-        float tileSize    = 60.0f;  // ƒ^ƒCƒ‹1–‡‚Ìƒ[ƒ‹ƒh’·B¬‚³‚¢‚Ù‚Ç×‚©‚­‘¬‚­—¬‚ê‚é
-        float detailScale = 0.31f;  // ŒJ‚è•Ô‚µ‚ğ•ö‚·‚½‚ß‚Éd‚Ë‚é2–‡–Ú‚Ì”{—¦
-        float detailBlend = 0.5f;   // 2–‡–Ú‚Ì¬‚º‹ï‡B0‚Å–³Œø
-        float fresnelPower    = 5.0f; // —§‚¿ã‚ª‚è‚Ì‰s‚³B‘å‚«‚¢‚Ù‚Ç’n•½üÛ‚¾‚¯‚ªõ‚Ü‚é
-        float fresnelStrength = 1.0f; // Œø‚«‹ï‡
-        DirectX::XMFLOAT3 horizonColor = { 0.62f, 0.76f, 0.88f }; // …•½•ûŒü‚ÅŠñ‚Á‚Ä‚¢‚­F
-        DirectX::XMFLOAT3 baseColor = { 0.10f, 0.28f, 0.45f };    // ƒeƒNƒXƒ`ƒƒ‚ª“§–¾‚ÈŠ‚Åg‚¤‘f‚ÌF
+        bool  worldUV     = true;   // falseã§å¾“æ¥ã®è²¼ã‚Šæ–¹(æ¿1æšã«å¼•ãä¼¸ã°ã—)ã«æˆ»ã›ã‚‹
+        float tileSize    = 60.0f;  // ã‚¿ã‚¤ãƒ«1æšã®ãƒ¯ãƒ¼ãƒ«ãƒ‰é•·ã€‚å°ã•ã„ã»ã©ç´°ã‹ãé€Ÿãæµã‚Œã‚‹
+        float detailScale = 0.31f;  // ç¹°ã‚Šè¿”ã—ã‚’å´©ã™ãŸã‚ã«é‡ã­ã‚‹2æšç›®ã®å€ç‡
+        float detailBlend = 0.5f;   // 2æšç›®ã®æ··ãœå…·åˆã€‚0ã§ç„¡åŠ¹
+        float fresnelPower    = 5.0f; // ç«‹ã¡ä¸ŠãŒã‚Šã®é‹­ã•ã€‚å¤§ãã„ã»ã©åœ°å¹³ç·šéš›ã ã‘ãŒæŸ“ã¾ã‚‹
+        float fresnelStrength = 1.0f; // åŠ¹ãå…·åˆ
+        DirectX::XMFLOAT3 horizonColor = { 0.62f, 0.76f, 0.88f }; // æ°´å¹³æ–¹å‘ã§å¯„ã£ã¦ã„ãè‰²
+        DirectX::XMFLOAT3 baseColor = { 0.10f, 0.28f, 0.45f };    // ãƒ†ã‚¯ã‚¹ãƒãƒ£ãŒé€æ˜ãªæ‰€ã§ä½¿ã†ç´ ã®è‰²
     };
 
-    // ‹ó‚Í‰“‚¢‚Ì‚Åƒ^ƒCƒ‹‚ğ‘å‚«‚­AƒtƒŒƒlƒ‹‚ÍŠÉ‚­BŠC‚Í×‚©‚­AƒtƒŒƒlƒ‹‚Í‹­‚­B
-    // ’n•½ü‚ğ1–{‚ÉŒ©‚¹‚é‚½‚ßAhorizonColor‚Í‹ó‚ÆŠC‚Å“¯‚¶’l‚É‚µ‚Ä‚¨‚­‚Ì‚ªŠî–{B
+    // ç©ºã¯é ã„ã®ã§ã‚¿ã‚¤ãƒ«ã‚’å¤§ããã€ãƒ•ãƒ¬ãƒãƒ«ã¯ç·©ãã€‚æµ·ã¯ç´°ã‹ãã€ãƒ•ãƒ¬ãƒãƒ«ã¯å¼·ãã€‚
+    // åœ°å¹³ç·šã‚’1æœ¬ã«è¦‹ã›ã‚‹ãŸã‚ã€horizonColorã¯ç©ºã¨æµ·ã§åŒã˜å€¤ã«ã—ã¦ãŠãã®ãŒåŸºæœ¬ã€‚
     BackgroundSettings skySettings{ true, 800.0f, 0.27f, 0.35f, 8.0f, 0.50f, { 0.55f, 0.68f, 0.80f }, { 0.35f, 0.58f, 0.85f } };
     BackgroundSettings seaSettings{ true,  60.0f, 0.31f, 0.40f, 13.0f, 0.55f, { 0.55f, 0.68f, 0.80f }, { 0.10f, 0.28f, 0.45f } };
 
-    // ŠC–Ê‚ğƒeƒNƒXƒ`ƒƒ‚È‚µ‚Å•`‚­‚Æ‚«‚Ìİ’èB
-    // ”g‚ÌŒ`‚à“®‚«‚àŒõ‚è•û‚àƒVƒF[ƒ_[‚Ì’†‚Åì‚é‚Ì‚ÅA‰æ‘œ‚ÍˆêØg‚í‚È‚¢B
+    // æµ·é¢ã‚’ãƒ†ã‚¯ã‚¹ãƒãƒ£ãªã—ã§æãã¨ãã®è¨­å®šã€‚
+    // æ³¢ã®å½¢ã‚‚å‹•ãã‚‚å…‰ã‚Šæ–¹ã‚‚ã‚·ã‚§ãƒ¼ãƒ€ãƒ¼ã®ä¸­ã§ä½œã‚‹ã®ã§ã€ç”»åƒã¯ä¸€åˆ‡ä½¿ã‚ãªã„ã€‚
     struct SeaWaveSettings
     {
-        bool  enabled = true;      // false‚ÅƒeƒNƒXƒ`ƒƒ•`‰æ‚É–ß‚é(Œ©”ä‚×—p)
-        float waveScale = 0.05f;   // 1/”g’·B0.05‚È‚çŠî–{‚Ì”g’·‚ª20ƒ[ƒ‹ƒh’·
-        float waveHeight = 1.6f;   // –@ü‚Ì‹N•š‚Ì‹­‚³B‘å‚«‚¢‚Ù‚Çr‚ê‚ÄŒ©‚¦‚é
-        float waveSpeed = 0.9f;    // ”g‚ª“®‚­‘¬‚³
-        float specularPower = 90.0f;    // ƒMƒ‰‚Â‚«‚Ìi‚è
-        float specularIntensity = 0.9f; // ƒMƒ‰‚Â‚«‚Ì‹­‚³
-        float foamIntensity = 0.8f;      // •ô‚Éæ‚¹‚é”’”g‚Ì—Ê
-        float detailFade = 0.0025f;     // ‰“Œi‚ÅƒIƒNƒ^[ƒu‚ğ—‚Æ‚·‘¬‚³(1/400‘Š“–)
-        float windAngle = 0.6f;         // •—Œü‚«(ƒ‰ƒWƒAƒ“)B”g‚Í‚±‚ÌŒü‚«‚Öi‚Ş
-        float crossAngle = 0.5f;        // •—Œü‚«‚Ì¶‰E‚ÉU‚é2–{‚Ì”g—ñ‚ÌŠJ‚«Šp(–ñ30“x)
-        float sharpness = 1.5f;         // •ô‚Ìë‚è
-        float warpAmount = 2.0f;        // ’¼ü‚Ì”g‚ğƒmƒCƒY‚Å˜c‚ß‚é—Ê
-        bool  simEnabled = true;        // ”g“®•û’ö®‚Ì”g–ä‚ğŠC–Ê‚É‘«‚·‚©
-        float simStrength = 1.0f;       // ”g–ä‚ğ‘«‚·‹­‚³
-        DirectX::XMFLOAT3 sunDirection = { 0.35f, 0.45f, 0.82f }; // ‘¾—z‚ÖŒü‚©‚¤ƒxƒNƒgƒ‹
-        DirectX::XMFLOAT3 deepColor = { 0.03f, 0.16f, 0.30f };    // ”g‚Ì’J‚ÌF
-        DirectX::XMFLOAT3 shallowColor = { 0.12f, 0.45f, 0.62f }; // ”g‚Ì•ô‚ÌF
+        bool  enabled = true;      // falseã§ãƒ†ã‚¯ã‚¹ãƒãƒ£æç”»ã«æˆ»ã‚‹(è¦‹æ¯”ã¹ç”¨)
+        float waveScale = 0.05f;   // 1/æ³¢é•·ã€‚0.05ãªã‚‰åŸºæœ¬ã®æ³¢é•·ãŒ20ãƒ¯ãƒ¼ãƒ«ãƒ‰é•·
+        float waveHeight = 1.6f;   // æ³•ç·šã®èµ·ä¼ã®å¼·ã•ã€‚å¤§ãã„ã»ã©è’ã‚Œã¦è¦‹ãˆã‚‹
+        float waveSpeed = 0.9f;    // æ³¢ãŒå‹•ãé€Ÿã•
+        float specularPower = 90.0f;    // ã‚®ãƒ©ã¤ãã®çµã‚Š
+        float specularIntensity = 0.9f; // ã‚®ãƒ©ã¤ãã®å¼·ã•
+        float foamIntensity = 0.8f;      // å³°ã«ä¹—ã›ã‚‹ç™½æ³¢ã®é‡
+        float detailFade = 0.0025f;     // é æ™¯ã§ã‚ªã‚¯ã‚¿ãƒ¼ãƒ–ã‚’è½ã¨ã™é€Ÿã•(1/400ç›¸å½“)
+        float windAngle = 0.6f;         // é¢¨å‘ã(ãƒ©ã‚¸ã‚¢ãƒ³)ã€‚æ³¢ã¯ã“ã®å‘ãã¸é€²ã‚€
+        float crossAngle = 0.5f;        // é¢¨å‘ãã®å·¦å³ã«æŒ¯ã‚‹2æœ¬ã®æ³¢åˆ—ã®é–‹ãè§’(ç´„30åº¦)
+        float sharpness = 1.5f;         // å³°ã®å°–ã‚Š
+        float warpAmount = 2.0f;        // ç›´ç·šã®æ³¢ã‚’ãƒã‚¤ã‚ºã§æ­ªã‚ã‚‹é‡
+        bool  simEnabled = true;        // æ³¢å‹•æ–¹ç¨‹å¼ã®æ³¢ç´‹ã‚’æµ·é¢ã«è¶³ã™ã‹
+        float simStrength = 1.0f;       // æ³¢ç´‹ã‚’è¶³ã™å¼·ã•
+        DirectX::XMFLOAT3 sunDirection = { 0.35f, 0.45f, 0.82f }; // å¤ªé™½ã¸å‘ã‹ã†ãƒ™ã‚¯ãƒˆãƒ«
+        DirectX::XMFLOAT3 deepColor = { 0.03f, 0.16f, 0.30f };    // æ³¢ã®è°·ã®è‰²
+        DirectX::XMFLOAT3 shallowColor = { 0.12f, 0.45f, 0.62f }; // æ³¢ã®å³°ã®è‰²
     };
     SeaWaveSettings seaWave;
 
-    // ‹ó‚ğƒeƒNƒXƒ`ƒƒ‚È‚µ‚Å•`‚­‚Æ‚«‚Ìİ’èB
-    // ƒOƒ‰ƒf[ƒVƒ‡ƒ“E‘¾—z‚ğŒvZ‚Åì‚é‚Ì‚ÅA‰æ‘œ‚Íg‚í‚È‚¢B
-    // ‰_‚ÍVolumeCloudSettings(Œú‚İ‚Ì‚ ‚é‰_)‚Ì•û‚Å•`‚­B
+    // ç©ºã‚’ãƒ†ã‚¯ã‚¹ãƒãƒ£ãªã—ã§æãã¨ãã®è¨­å®šã€‚
+    // ã‚°ãƒ©ãƒ‡ãƒ¼ã‚·ãƒ§ãƒ³ãƒ»å¤ªé™½ã‚’è¨ˆç®—ã§ä½œã‚‹ã®ã§ã€ç”»åƒã¯ä½¿ã‚ãªã„ã€‚
+    // é›²ã¯VolumeCloudSettings(åšã¿ã®ã‚ã‚‹é›²)ã®æ–¹ã§æãã€‚
     struct SkyProcSettings
     {
-        bool  enabled = true;        // false‚ÅƒeƒNƒXƒ`ƒƒ•`‰æ‚É–ß‚é(Œ©”ä‚×—p)
-        float sunSize = 0.012f;      // ‘¾—z‚Ì‘å‚«‚³
-        float sunIntensity = 1.1f;   // ‘¾—z‚Ì–¾‚é‚³
-        float gradientPower = 0.55f; // ¬‚³‚¢‚Ù‚Ç’n•½ü‚Ì’W‚¢F‚ªL‚ª‚é
-        DirectX::XMFLOAT3 sunDirection = { 0.35f, 0.45f, 0.82f }; // ŠC‚Æ“¯‚¶Œü‚«‚É‚»‚ë‚¦‚é
-        DirectX::XMFLOAT3 zenithColor = { 0.16f, 0.38f, 0.72f };  // ^ã‚ÌF
+        bool  enabled = true;        // falseã§ãƒ†ã‚¯ã‚¹ãƒãƒ£æç”»ã«æˆ»ã‚‹(è¦‹æ¯”ã¹ç”¨)
+        float sunSize = 0.012f;      // å¤ªé™½ã®å¤§ãã•
+        float sunIntensity = 1.1f;   // å¤ªé™½ã®æ˜ã‚‹ã•
+        float gradientPower = 0.55f; // å°ã•ã„ã»ã©åœ°å¹³ç·šã®æ·¡ã„è‰²ãŒåºƒãŒã‚‹
+        DirectX::XMFLOAT3 sunDirection = { 0.35f, 0.45f, 0.82f }; // æµ·ã¨åŒã˜å‘ãã«ãã‚ãˆã‚‹
+        DirectX::XMFLOAT3 zenithColor = { 0.16f, 0.38f, 0.72f };  // çœŸä¸Šã®è‰²
     };
     SkyProcSettings skyProc;
 
-    // SkyProcSettings‚ğGPU‚Ö‘—‚éŒ`BHLSL‘¤‚Æ•À‚Ñ‚ğ‡‚í‚¹‚é‚±‚Æ
+    // SkyProcSettingsã‚’GPUã¸é€ã‚‹å½¢ã€‚HLSLå´ã¨ä¸¦ã³ã‚’åˆã‚ã›ã‚‹ã“ã¨
     struct SkyBuffer
     {
         float sunX, sunY, sunZ, sunSize;
@@ -98,44 +98,45 @@ public:
         float gradientPower, skyPadding0, skyPadding1, skyPadding2;
     };
 
-    // Œú‚İ‚Ì‚ ‚é‰_(VolumeCloudPS)‚Ìİ’èBImGui‚©‚çG‚ê‚é‚æ‚¤public‚É’u‚­B
-    // ‰_‚Í‚“xbottom`top‚Ì‘w‚Æ‚µ‚Äƒ[ƒ‹ƒh‚ÉŒÅ’è‚µA©‹@‚É‚Í’Ç]‚³‚¹‚È‚¢B
-    // ”òs”ÍˆÍ(ŠC–Ê-100`ãŒÀ90)‚Æd‚Ë‚Ä‚¨‚­‚ÆA‰_‚Ì’†‚É“Ë‚Á‚ñ‚Åí‚¦‚éB
+    // åšã¿ã®ã‚ã‚‹é›²(VolumeCloudPS)ã®è¨­å®šã€‚ImGuiã‹ã‚‰è§¦ã‚Œã‚‹ã‚ˆã†publicã«ç½®ãã€‚
+    // é›²ã¯é«˜åº¦bottomï½topã®å±¤ã¨ã—ã¦ãƒ¯ãƒ¼ãƒ«ãƒ‰ã«å›ºå®šã—ã€è‡ªæ©Ÿã«ã¯è¿½å¾“ã•ã›ãªã„ã€‚
+    // é£›è¡Œç¯„å›²(æµ·é¢-100ï½ä¸Šé™90)ã¨é‡ã­ã¦ãŠãã¨ã€é›²ã®ä¸­ã«çªã£è¾¼ã‚“ã§æˆ¦ãˆã‚‹ã€‚
     struct VolumeCloudSettings
     {
         bool  enabled = true;
-        float bottom = 0.0f;            // ‘w‚Ì‰º’[(ƒ[ƒ‹ƒhY)
-        float top = 130.0f;             // ‘w‚Ìã’[BãŒÀ‚“x(90)‚æ‚èã‚Ü‚Åæ‚èA‰_‚Ìã–Ê‚ğ“Vˆä‚É‚·‚é
-        float coverage = 0.40f;         // ‰_‚Ì—Ê 0(‰õ°)`1(“Ü“V)
-        float extinction = 0.025f;       // ”Z‚³B1ƒ[ƒ‹ƒh’·‚ ‚½‚è‚ÌŒ¸Š—¦
-        float shapeScale = 0.004f;      // 1/‰_‚Ì‰ò‚Ì‘å‚«‚³B0.004‚È‚ç250ƒ[ƒ‹ƒh’·‚Å–Í—l‚ªˆê„‚·‚é
-        float detailScale = 0.025f;     // 1/‰‚ğí‚éƒmƒCƒY‚Ì‘å‚«‚³
-        float erosion = 0.4f;           // ‰‚ğí‚é‹­‚³
-        float weatherScale = 0.0008f;   // 1/u‰_‚Ì‘½‚¢’nˆæE­‚È‚¢’nˆæv‚Ì‘å‚«‚³
-        float weatherAmount = 0.8f;     // ’nˆæ‚²‚Æ‚Ì‰_‚Ì—Ê‚Ì‚Î‚ç‚Â‚«
-        DirectX::XMFLOAT2 wind = { 3.0f, 1.0f }; // ‰_‚ª—¬‚ê‚é‘¬“x(X,Z)Bƒ[ƒ‹ƒh’·/•b
-        float maxDistance = 1500.0f;    // ‚±‚ê‚æ‚èæ‚Ì‰_‚Í•`‚©‚È‚¢
-        float fogDistance = 700.0f;     // ‰“‚­‚Ì‰_‚ğ’n•½ü‚ÌF‚Ö—n‚©‚·‹——£
-        float nearFadeStart = 1.0f;     // ƒJƒƒ‰‚Ì‚·‚®‹ß‚­‚Ì‰_‚ğ”–‚­‚·‚é”ÍˆÍB
-        float nearFadeEnd = 15.0f;      // ‰_‚Ì’†‚Å‹ŠE‚ª^‚Á”’‚É‚È‚è‚·‚¬‚È‚¢‚æ‚¤‚É‚·‚é
-        float forwardScatter = 0.55f;   // ‘¾—z‚Ì•ûŒü‚ğŒ©‚½‚Æ‚«‚É‰_‚Ì‰‚ªŒõ‚é‹­‚³(0`0.9)
-        float ambientStrength = 0.7f;   // ‹ó‚©‚ç‚ÌŠÂ‹«Œõ‚Ì‹­‚³
-        float lightStepLength = 2.0f;   // ‰e‚ğ‹‚ß‚é‚Æ‚«‘¾—z•ûŒü‚Öi‚Ş1•à–Ú‚Ì’·‚³
-        int   primarySteps = 64;        // ‹ü•ûŒü‚ÌƒTƒ“ƒvƒ‹”B‘½‚¢‚Ù‚ÇŠŠ‚ç‚©‚¾‚ªd‚¢
-        int   lightSteps = 5;           // ‘¾—z•ûŒü‚ÌƒTƒ“ƒvƒ‹”
-        int   emptySkipStride = 4;      // ‰_‚Ì‚È‚¢Š‚ği‚Ş•à•(’Êí‚Ì‰½”{‚©)B1‚Å‘åŒÒ‚ğg‚í‚È‚¢(”äŠr—p)
-        DirectX::XMFLOAT3 sunColor = { 1.00f, 0.96f, 0.88f }; // “ú·‚µ‚ÌF
+        float bottom = 0.0f;            // å±¤ã®ä¸‹ç«¯(ãƒ¯ãƒ¼ãƒ«ãƒ‰Y)
+        float top = 130.0f;             // å±¤ã®ä¸Šç«¯ã€‚ä¸Šé™é«˜åº¦(90)ã‚ˆã‚Šä¸Šã¾ã§å–ã‚Šã€é›²ã®ä¸Šé¢ã‚’å¤©äº•ã«ã™ã‚‹
+        float coverage = 0.40f;         // é›²ã®é‡ 0(å¿«æ™´)ï½1(æ›‡å¤©)
+        float extinction = 0.025f;       // æ¿ƒã•ã€‚1ãƒ¯ãƒ¼ãƒ«ãƒ‰é•·ã‚ãŸã‚Šã®æ¸›è¡°ç‡
+        float shapeScale = 0.004f;      // 1/é›²ã®å¡Šã®å¤§ãã•ã€‚0.004ãªã‚‰250ãƒ¯ãƒ¼ãƒ«ãƒ‰é•·ã§æ¨¡æ§˜ãŒä¸€å·¡ã™ã‚‹
+        float detailScale = 0.025f;     // 1/ç¸ã‚’å‰Šã‚‹ãƒã‚¤ã‚ºã®å¤§ãã•
+        float erosion = 0.4f;           // ç¸ã‚’å‰Šã‚‹å¼·ã•
+        float weatherScale = 0.0008f;   // 1/ã€Œé›²ã®å¤šã„åœ°åŸŸãƒ»å°‘ãªã„åœ°åŸŸã€ã®å¤§ãã•
+        float weatherAmount = 0.8f;     // åœ°åŸŸã”ã¨ã®é›²ã®é‡ã®ã°ã‚‰ã¤ã
+        DirectX::XMFLOAT2 wind = { 3.0f, 1.0f }; // é›²ãŒæµã‚Œã‚‹é€Ÿåº¦(X,Z)ã€‚ãƒ¯ãƒ¼ãƒ«ãƒ‰é•·/ç§’
+        float maxDistance = 1500.0f;    // ã“ã‚Œã‚ˆã‚Šå…ˆã®é›²ã¯æã‹ãªã„
+        float fogDistance = 700.0f;     // é ãã®é›²ã‚’åœ°å¹³ç·šã®è‰²ã¸æº¶ã‹ã™è·é›¢
+        float nearFadeStart = 1.0f;     // ã‚«ãƒ¡ãƒ©ã®ã™ãè¿‘ãã®é›²ã‚’è–„ãã™ã‚‹ç¯„å›²ã€‚
+        float nearFadeEnd = 15.0f;      // é›²ã®ä¸­ã§è¦–ç•ŒãŒçœŸã£ç™½ã«ãªã‚Šã™ããªã„ã‚ˆã†ã«ã™ã‚‹
+        float forwardScatter = 0.55f;   // å¤ªé™½ã®æ–¹å‘ã‚’è¦‹ãŸã¨ãã«é›²ã®ç¸ãŒå…‰ã‚‹å¼·ã•(0ï½0.9)
+        float ambientStrength = 0.7f;   // ç©ºã‹ã‚‰ã®ç’°å¢ƒå…‰ã®å¼·ã•
+        float lightStepLength = 2.0f;   // å½±ã‚’æ±‚ã‚ã‚‹ã¨ãå¤ªé™½æ–¹å‘ã¸é€²ã‚€1æ­©ç›®ã®é•·ã•
+        int   primarySteps = 64;        // è¦–ç·šæ–¹å‘ã®ã‚µãƒ³ãƒ—ãƒ«æ•°ã€‚å¤šã„ã»ã©æ»‘ã‚‰ã‹ã ãŒé‡ã„
+        int   lightSteps = 5;           // å¤ªé™½æ–¹å‘ã®ã‚µãƒ³ãƒ—ãƒ«æ•°
+        int   emptySkipStride = 4;      // é›²ã®ãªã„æ‰€ã‚’é€²ã‚€æ­©å¹…(é€šå¸¸ã®ä½•å€ã‹)ã€‚1ã§å¤§è‚¡ã‚’ä½¿ã‚ãªã„(æ¯”è¼ƒç”¨)
+        bool  dynamicResolution = true; // é›²ã®ä¸­ã«ã„ã‚‹é–“ã¯1/4è§£åƒåº¦ã§æãã€‚é›²ã®ä¸­ã¯å…¨ãƒ”ã‚¯ã‚»ãƒ«ãŒé‡ã„ãŸã‚
+        DirectX::XMFLOAT3 sunColor = { 1.00f, 0.96f, 0.88f }; // æ—¥å·®ã—ã®è‰²
 
-        // ©‹@‚ª‰_‚ğŒ@‚éŒŠ
-        float trailRadius = 14.0f;      // qÕ‚Ìƒgƒ“ƒlƒ‹‚Ì”¼ŒaB‹@‘Ì‚Ì‘å‚«‚³‚ÆƒJƒƒ‰‚Ì‚¸‚ê‚ğ•¢‚¤‘¾‚³
-        float sightRadius = 6.0f;       // ƒJƒƒ‰‚©‚ç©‹@‚Ü‚Å‚ğŒ@‚é”¼ŒaBù‰ñ’†‚ÉƒJƒƒ‰‚ªqÕ‚©‚çŠO‚ê‚Ä‚à‹@‘Ì‚ª‰B‚ê‚È‚¢
-        float recoverTime = 8.0f;       // Œ@‚Á‚½‰_‚ªŒ³‚É–ß‚é‚Ü‚Å‚Ì•b”
-        float trailSpacing = 5.0f;      // qÕ‚ğ‹L˜^‚·‚éŠÔŠu(ƒ[ƒ‹ƒh’·)B“_‚ÍÅ‘å63ŒÂ‚È‚Ì‚ÅA‚±‚ê~63‚æ‚è’·‚¢qÕ‚ÍŒÃ‚¢•û‚©‚çÁ‚¦‚é
-        float carveEdgeNoise = 0.35f;   // ŒŠ‚Ì‰‚ğ‚¿‚¬‚ê‚½‚æ‚¤‚É—h‚ç‚·—Ê
+        // è‡ªæ©ŸãŒé›²ã‚’æ˜ã‚‹ç©´
+        float trailRadius = 14.0f;      // èˆªè·¡ã®ãƒˆãƒ³ãƒãƒ«ã®åŠå¾„ã€‚æ©Ÿä½“ã®å¤§ãã•ã¨ã‚«ãƒ¡ãƒ©ã®ãšã‚Œã‚’è¦†ã†å¤ªã•
+        float sightRadius = 6.0f;       // ã‚«ãƒ¡ãƒ©ã‹ã‚‰è‡ªæ©Ÿã¾ã§ã‚’æ˜ã‚‹åŠå¾„ã€‚æ—‹å›ä¸­ã«ã‚«ãƒ¡ãƒ©ãŒèˆªè·¡ã‹ã‚‰å¤–ã‚Œã¦ã‚‚æ©Ÿä½“ãŒéš ã‚Œãªã„
+        float recoverTime = 8.0f;       // æ˜ã£ãŸé›²ãŒå…ƒã«æˆ»ã‚‹ã¾ã§ã®ç§’æ•°
+        float trailSpacing = 5.0f;      // èˆªè·¡ã‚’è¨˜éŒ²ã™ã‚‹é–“éš”(ãƒ¯ãƒ¼ãƒ«ãƒ‰é•·)ã€‚ç‚¹ã¯æœ€å¤§63å€‹ãªã®ã§ã€ã“ã‚ŒÃ—63ã‚ˆã‚Šé•·ã„èˆªè·¡ã¯å¤ã„æ–¹ã‹ã‚‰æ¶ˆãˆã‚‹
+        float carveEdgeNoise = 0.35f;   // ç©´ã®ç¸ã‚’ã¡ãã‚ŒãŸã‚ˆã†ã«æºã‚‰ã™é‡
     };
     VolumeCloudSettings volumeCloud;
 
-    // VolumeCloudSettings‚ğGPU‚Ö‘—‚éŒ`BVolumeCloudPS.hlsl‚Æ•À‚Ñ‚ğ‡‚í‚¹‚é‚±‚Æ
+    // VolumeCloudSettingsã‚’GPUã¸é€ã‚‹å½¢ã€‚VolumeCloudPS.hlslã¨ä¸¦ã³ã‚’åˆã‚ã›ã‚‹ã“ã¨
     struct VolumeCloudBuffer
     {
         XMMATRIX invViewProj;
@@ -150,21 +151,28 @@ public:
         float horizonR, horizonG, horizonB, lightSteps;
         float zenithR, zenithG, zenithB, weatherAmount;
         float depthWidth, depthHeight, lightStepLength, emptySkipStride;
+        float resolutionScale, padding0, padding1, padding2;
     };
 
-    // ‰_‚ğŒ@‚éŒ`BƒQ[ƒ€‘¤(GameScene)‚ª–ˆƒtƒŒ[ƒ€‘g‚İ—§‚Ä‚Ä“n‚·B
-    // Renderer‚ÍƒV[ƒ“‚ğ‚Ü‚½‚¢‚Åg‚¢‰ñ‚·‚Ì‚ÅAqÕ‚»‚Ì‚à‚Ì‚Í‚±‚±‚É‚½‚¹‚È‚¢
+    // é›²ã‚’æ˜ã‚‹å½¢ã€‚ã‚²ãƒ¼ãƒ å´(GameScene)ãŒæ¯ãƒ•ãƒ¬ãƒ¼ãƒ çµ„ã¿ç«‹ã¦ã¦æ¸¡ã™ã€‚
+    // Rendererã¯ã‚·ãƒ¼ãƒ³ã‚’ã¾ãŸã„ã§ä½¿ã„å›ã™ã®ã§ã€èˆªè·¡ãã®ã‚‚ã®ã¯ã“ã“ã«æŒãŸã›ãªã„
     static constexpr int cloudTrailCapacity = 64;
     struct CloudCarveParams
     {
-        const DirectX::XMFLOAT4* trail = nullptr; // xyz = ˆÊ’uAw = ‹L˜^‚µ‚½BŒÃ‚¢‡
+        const DirectX::XMFLOAT4* trail = nullptr; // xyz = ä½ç½®ã€w = è¨˜éŒ²ã—ãŸæ™‚åˆ»ã€‚å¤ã„é †
         int   trailCount = 0;
-        DirectX::XMFLOAT3 sightStart = { 0.0f, 0.0f, 0.0f }; // ‹üŠm•Û‚ÌƒJƒvƒZƒ‹(ƒJƒƒ‰ ¨ ©‹@)
+        DirectX::XMFLOAT3 sightStart = { 0.0f, 0.0f, 0.0f }; // è¦–ç·šç¢ºä¿ã®ã‚«ãƒ—ã‚»ãƒ«(ã‚«ãƒ¡ãƒ© â†’ è‡ªæ©Ÿ)
         DirectX::XMFLOAT3 sightEnd = { 0.0f, 0.0f, 0.0f };
-        float sightStrength = 0.0f;               // 0‚Å‹üŠm•Û‚È‚µ
+        float sightStrength = 0.0f;               // 0ã§è¦–ç·šç¢ºä¿ãªã—
     };
 
-    // CloudCarveParams‚ÆVolumeCloudSettings‚ÌŒŠ‚Ìİ’è‚ğGPU‚Ö‘—‚éŒ`BVolumeCloudPS.hlsl‚Æ•À‚Ñ‚ğ‡‚í‚¹‚é‚±‚Æ
+    // CloudCarveParamsã¨VolumeCloudSettingsã®ç©´ã®è¨­å®šã‚’GPUã¸é€ã‚‹å½¢ã€‚VolumeCloudPS.hlslã¨ä¸¦ã³ã‚’åˆã‚ã›ã‚‹ã“ã¨
+    // CloudCompositePS.hlslã¨ä¸¦ã³ã‚’åˆã‚ã›ã‚‹ã“ã¨
+    struct CloudCompositeBuffer
+    {
+        float projA, projB, lowResWidth, lowResHeight;
+    };
+
     struct CloudCarveBuffer
     {
         DirectX::XMFLOAT4 trail[cloudTrailCapacity];
@@ -173,7 +181,7 @@ public:
         float trailRadius, sightRadius, recoverTime, carveEdgeNoise;
     };
 
-    // SeaWaveSettings‚ğGPU‚Ö‘—‚éŒ`BHLSL‘¤‚Æ•À‚Ñ‚ğ‡‚í‚¹‚é‚±‚Æ
+    // SeaWaveSettingsã‚’GPUã¸é€ã‚‹å½¢ã€‚HLSLå´ã¨ä¸¦ã³ã‚’åˆã‚ã›ã‚‹ã“ã¨
     struct SeaBuffer
     {
         float time, waveScale, waveHeight, waveSpeed;
@@ -181,10 +189,10 @@ public:
         float deepR, deepG, deepB, specularIntensity;
         float shallowR, shallowG, shallowB, foamIntensity;
         float detailFade, windAngle, crossAngle, sharpness;
-        float warpAmount, zenithR, zenithG, zenithB;   // ‹ó‚Ì“V’¸FB‰f‚è‚İ—p
-        float simStrength, simTileScale, simEnabled, simPadding; // ”g“®•û’ö®‚Ì”g–äƒeƒNƒXƒ`ƒƒ—p
+        float warpAmount, zenithR, zenithG, zenithB;   // ç©ºã®å¤©é ‚è‰²ã€‚æ˜ ã‚Šè¾¼ã¿ç”¨
+        float simStrength, simTileScale, simEnabled, simPadding; // æ³¢å‹•æ–¹ç¨‹å¼ã®æ³¢ç´‹ãƒ†ã‚¯ã‚¹ãƒãƒ£ç”¨
     };
-    // ã‚ÌBackgroundSettings‚ğGPU‚Ö‘—‚éŒ`BHLSL‘¤‚Æ•À‚Ñ‚ğ‡‚í‚¹‚é‚±‚Æ
+    // ä¸Šã®BackgroundSettingsã‚’GPUã¸é€ã‚‹å½¢ã€‚HLSLå´ã¨ä¸¦ã³ã‚’åˆã‚ã›ã‚‹ã“ã¨
     struct BackgroundBuffer
     {
         float uvScaleX, uvScaleY;
@@ -201,12 +209,12 @@ public:
         float colorR, colorG, colorB;
         float alpha;
     };
-    // SplashPS.hlsl‚Æ•À‚Ñ‚ğ‡‚í‚¹‚é‚±‚Æ
+    // SplashPS.hlslã¨ä¸¦ã³ã‚’åˆã‚ã›ã‚‹ã“ã¨
     struct SplashBuffer
     {
         float colorR, colorG, colorB;
         float alpha;
-        float seaLevel;      // ‚±‚ê‚æ‚è‰º‚ÌƒsƒNƒZƒ‹‚ÍÌ‚Ä‚é(ŠC‚Í[“x‚ğ‘‚©‚È‚¢‚½‚ß)
+        float seaLevel;      // ã“ã‚Œã‚ˆã‚Šä¸‹ã®ãƒ”ã‚¯ã‚»ãƒ«ã¯æ¨ã¦ã‚‹(æµ·ã¯æ·±åº¦ã‚’æ›¸ã‹ãªã„ãŸã‚)
         float padding[3];
     };
     struct ExhaustBuffer
@@ -217,33 +225,33 @@ public:
         float padding;
     };
 
-    // ƒGƒtƒFƒNƒg—pƒp[ƒeƒBƒNƒ‹1—±‚Ô‚ñ‚ÌGPUƒf[ƒ^BEffectVS.hlsl‚Ì“ü—Í‚Æ•À‚Ñ‚ğ‡‚í‚¹‚é‚±‚ÆB
-    // F‚Æ‘å‚«‚³‚Íõ–½‚É‡‚í‚¹‚ÄCPU‚Å•âŠÔÏ‚İ‚Ì’l‚ğ“ü‚ê‚é
+    // ã‚¨ãƒ•ã‚§ã‚¯ãƒˆç”¨ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«1ç²’ã¶ã‚“ã®GPUãƒ‡ãƒ¼ã‚¿ã€‚EffectVS.hlslã®å…¥åŠ›ã¨ä¸¦ã³ã‚’åˆã‚ã›ã‚‹ã“ã¨ã€‚
+    // è‰²ã¨å¤§ãã•ã¯å¯¿å‘½ã«åˆã‚ã›ã¦CPUã§è£œé–“æ¸ˆã¿ã®å€¤ã‚’å…¥ã‚Œã‚‹
     struct ParticleInstance
     {
         DirectX::XMFLOAT3 pos;
-        float size;                    // ”¼Œa
+        float size;                    // åŠå¾„
         DirectX::XMFLOAT4 color;
-        DirectX::XMFLOAT3 stretchDir;  // ³‹K‰»Ï‚İ‚Ì‘¬“x‚ÌŒü‚«
-        float stretchLength;           // 0‚È‚ç•’Ê‚Ìƒrƒ‹ƒ{[ƒh
-        float shape;                   // 0=Œõ 1=‰Š 2=‰Œ 3=‰Î‰Ô
-        float seed;                    // ƒmƒCƒY–Í—l‚ğ—±‚²‚Æ‚É‚¸‚ç‚·
-        float age;                     // õ–½‚Ìi‚İ‹ï‡ 0`1
-        float rotation;                // ƒrƒ‹ƒ{[ƒh‚Ì‰ñ“](rad)
+        DirectX::XMFLOAT3 stretchDir;  // æ­£è¦åŒ–æ¸ˆã¿ã®é€Ÿåº¦ã®å‘ã
+        float stretchLength;           // 0ãªã‚‰æ™®é€šã®ãƒ“ãƒ«ãƒœãƒ¼ãƒ‰
+        float shape;                   // 0=å…‰ 1=ç‚ 2=ç…™ 3=ç«èŠ±
+        float seed;                    // ãƒã‚¤ã‚ºæ¨¡æ§˜ã‚’ç²’ã”ã¨ã«ãšã‚‰ã™
+        float age;                     // å¯¿å‘½ã®é€²ã¿å…·åˆ 0ï½1
+        float rotation;                // ãƒ“ãƒ«ãƒœãƒ¼ãƒ‰ã®å›è»¢(rad)
     };
-    static constexpr UINT effectInstanceCapacity = 4096;   // 1ƒtƒŒ[ƒ€‚É•`‚¯‚é—±‚ÌãŒÀ
+    static constexpr UINT effectInstanceCapacity = 4096;   // 1ãƒ•ãƒ¬ãƒ¼ãƒ ã«æã‘ã‚‹ç²’ã®ä¸Šé™
 
-    // ƒ_ƒbƒVƒ…‚ÌƒY[ƒ€ƒuƒ‰[(‹ŒW’†ü)‚Ì’²®’lBImGui‚©‚çG‚ê‚é‚æ‚¤GameScene‚ª•Û‚·‚éB
-    // ”¼Œa‚Í‰æ–Ê‚Ì‚‚³‚ğ1‚Æ‚µ‚½’PˆÊ‚ÅA©‹@‚ÌƒXƒNƒŠ[ƒ“ˆÊ’u‚©‚ç‚Ì‹——£‚Å‘ª‚éB
+    // ãƒ€ãƒƒã‚·ãƒ¥æ™‚ã®ã‚ºãƒ¼ãƒ ãƒ–ãƒ©ãƒ¼(æ—§é›†ä¸­ç·š)ã®èª¿æ•´å€¤ã€‚ImGuiã‹ã‚‰è§¦ã‚Œã‚‹ã‚ˆã†GameSceneãŒä¿æŒã™ã‚‹ã€‚
+    // åŠå¾„ã¯ç”»é¢ã®é«˜ã•ã‚’1ã¨ã—ãŸå˜ä½ã§ã€è‡ªæ©Ÿã®ã‚¹ã‚¯ãƒªãƒ¼ãƒ³ä½ç½®ã‹ã‚‰ã®è·é›¢ã§æ¸¬ã‚‹ã€‚
     struct SpeedBlurSettings
     {
-        float innerRadius = 0.12f;   // ‚±‚±‚Ü‚Å‚ÍŠ®‘S‚É‘N–¾(©‹@‚ªŸø‚Ü‚È‚¢”ÍˆÍ)
-        float outerRadius = 0.55f;   // ‚±‚±‚Å‘SŠJB‚±‚ê‚æ‚èŠO‚Í‘SŠJ‚Ì‚Ü‚Ü
-        float strength = 0.25f;      // —¬‚ê‚é’·‚³B’†S‚©‚ç‚Ì‹——£‚É‘Î‚·‚éŠ„‡
-        float streakiness = 0.60f;   // 0=‰à‚Ì‚æ‚¤‚É‚Ú‚¯‚é, 1=–¾‚é‚¢‹Ø‚Æ‚µ‚Äc‚é
-        float maxIntensity = 1.0f;   // ƒu[ƒXƒgÅ‘å‚Ì‹­‚³
+        float innerRadius = 0.12f;   // ã“ã“ã¾ã§ã¯å®Œå…¨ã«é®®æ˜(è‡ªæ©ŸãŒæ»²ã¾ãªã„ç¯„å›²)
+        float outerRadius = 0.55f;   // ã“ã“ã§å…¨é–‹ã€‚ã“ã‚Œã‚ˆã‚Šå¤–ã¯å…¨é–‹ã®ã¾ã¾
+        float strength = 0.25f;      // æµã‚Œã‚‹é•·ã•ã€‚ä¸­å¿ƒã‹ã‚‰ã®è·é›¢ã«å¯¾ã™ã‚‹å‰²åˆ
+        float streakiness = 0.60f;   // 0=éœã®ã‚ˆã†ã«ã¼ã‘ã‚‹, 1=æ˜ã‚‹ã„ç­‹ã¨ã—ã¦æ®‹ã‚‹
+        float maxIntensity = 1.0f;   // ãƒ–ãƒ¼ã‚¹ãƒˆæœ€å¤§æ™‚ã®å¼·ã•
     };
-    // SpeedBlurSettings‚ğGPU‚Ö‘—‚éŒ`BHLSL‘¤‚Æ•À‚Ñ‚ğ‡‚í‚¹‚é‚±‚Æ
+    // SpeedBlurSettingsã‚’GPUã¸é€ã‚‹å½¢ã€‚HLSLå´ã¨ä¸¦ã³ã‚’åˆã‚ã›ã‚‹ã“ã¨
     struct SpeedBlurBuffer
     {
         float centerX, centerY, aspect, intensity;
@@ -254,16 +262,16 @@ public:
 
     bool Init(HWND hwnd, int width = 1280, int height = 720);
 
-    // ƒNƒ‰ƒCƒAƒ“ƒg—Ìˆæ‚ÌƒTƒCƒY‚ª•Ï‚í‚Á‚½‚Æ‚«‚ÉAƒXƒƒbƒvƒ`ƒF[ƒ“‚Æ[“xƒoƒbƒtƒ@‚ğì‚è’¼‚·B
-    // ‚±‚ê‚ğŒÄ‚Î‚È‚¢‚ÆƒoƒbƒNƒoƒbƒtƒ@‚Í¶¬‚ÌƒTƒCƒY‚Ì‚Ü‚Ü‚ÅA
-    // ImGui‚ÍÀƒTƒCƒY‚Ìƒrƒ…[ƒ|[ƒg‚É•`‚­‚½‚ßA‚Í‚İo‚µ‚½•”•ª(‰E‰º‚ÌƒŒ[ƒ_[“™)‚ªÁ‚¦‚éB
-    // •`‰æ’†‚ÉŒÄ‚Ô‚ÆRTV‚ª·‚µ‘Ö‚í‚Á‚ÄŠëŒ¯‚È‚Ì‚ÅAƒƒCƒ“ƒ‹[ƒv‚Ìæ“ª‚©‚çŒÄ‚Ô‚±‚ÆB
+    // ã‚¯ãƒ©ã‚¤ã‚¢ãƒ³ãƒˆé ˜åŸŸã®ã‚µã‚¤ã‚ºãŒå¤‰ã‚ã£ãŸã¨ãã«ã€ã‚¹ãƒ¯ãƒƒãƒ—ãƒã‚§ãƒ¼ãƒ³ã¨æ·±åº¦ãƒãƒƒãƒ•ã‚¡ã‚’ä½œã‚Šç›´ã™ã€‚
+    // ã“ã‚Œã‚’å‘¼ã°ãªã„ã¨ãƒãƒƒã‚¯ãƒãƒƒãƒ•ã‚¡ã¯ç”Ÿæˆæ™‚ã®ã‚µã‚¤ã‚ºã®ã¾ã¾ã§ã€
+    // ImGuiã¯å®Ÿã‚µã‚¤ã‚ºã®ãƒ“ãƒ¥ãƒ¼ãƒãƒ¼ãƒˆã«æããŸã‚ã€ã¯ã¿å‡ºã—ãŸéƒ¨åˆ†(å³ä¸‹ã®ãƒ¬ãƒ¼ãƒ€ãƒ¼ç­‰)ãŒæ¶ˆãˆã‚‹ã€‚
+    // æç”»ä¸­ã«å‘¼ã¶ã¨RTVãŒå·®ã—æ›¿ã‚ã£ã¦å±é™ºãªã®ã§ã€ãƒ¡ã‚¤ãƒ³ãƒ«ãƒ¼ãƒ—ã®å…ˆé ­ã‹ã‚‰å‘¼ã¶ã“ã¨ã€‚
     void Resize(int width, int height);
 
-    // Ë‰es—ñ—pBƒoƒbƒNƒoƒbƒtƒ@‚ÌÀƒTƒCƒY‚©‚ç‹‚ß‚é‚Ì‚ÅƒŠƒTƒCƒY‚É’Ç]‚·‚é
+    // å°„å½±è¡Œåˆ—ç”¨ã€‚ãƒãƒƒã‚¯ãƒãƒƒãƒ•ã‚¡ã®å®Ÿã‚µã‚¤ã‚ºã‹ã‚‰æ±‚ã‚ã‚‹ã®ã§ãƒªã‚µã‚¤ã‚ºã«è¿½å¾“ã™ã‚‹
     float GetAspect() const
     {
-        // Resize()‚ª0ƒTƒCƒY‚ğ’e‚¢‚Ä‚¢‚é‚Ì‚Å’Êí‚±‚±‚Í’Ê‚ç‚È‚¢‚ªA•ÛŒ¯‚Æ‚µ‚Ä’u‚­
+        // Resize()ãŒ0ã‚µã‚¤ã‚ºã‚’å¼¾ã„ã¦ã„ã‚‹ã®ã§é€šå¸¸ã“ã“ã¯é€šã‚‰ãªã„ãŒã€ä¿é™ºã¨ã—ã¦ç½®ã
         return (m_height > 0) ? static_cast<float>(m_width) / static_cast<float>(m_height)
                               : 16.0f / 9.0f;
     }
@@ -271,8 +279,8 @@ public:
     void Begin();
     void End();
 
-    // DrawTexturedMesh‚ÌuF‚Â‚«E‰ÁZ‡¬v”ÅB
-    // ‰Šê—p‚Å‚Í‚È‚¢‚Ì‚ÅA¡Œã‚ÌƒGƒtƒFƒNƒg‚àRenderer‚ğ‘¾‚ç‚¹‚¸‚É’Ç‰Á‚Å‚«‚éB
+    // DrawTexturedMeshã®ã€Œè‰²ã¤ããƒ»åŠ ç®—åˆæˆã€ç‰ˆã€‚
+    // ç‚å°‚ç”¨ã§ã¯ãªã„ã®ã§ã€ä»Šå¾Œã®ã‚¨ãƒ•ã‚§ã‚¯ãƒˆã‚‚Rendererã‚’å¤ªã‚‰ã›ãšã«è¿½åŠ ã§ãã‚‹ã€‚
     void LoadExhaustShader();
     void DrawTintedMesh(
         ID3D11Buffer* vertexBuffer,
@@ -290,10 +298,10 @@ public:
         UINT indexCount,
         ID3D11ShaderResourceView* texture,
         ID3D11SamplerState* sampler,
-        UINT startIndex = 0   // 1–{‚ÌIB‚Ìˆê•”‚¾‚¯‚ğ•`‚­‚Æ‚«(”j•Ğ‚È‚Ç)‚Ég‚¤
+        UINT startIndex = 0   // 1æœ¬ã®IBã®ä¸€éƒ¨ã ã‘ã‚’æãã¨ã(ç ´ç‰‡ãªã©)ã«ä½¿ã†
     );
 
-    // — –ÊƒJƒŠƒ“ƒO‚ÌØ‘ÖBŒú‚İ‚Ì‚È‚¢ƒƒbƒVƒ…‚ğ—¼–Ê‚©‚çŒ©‚¹‚½‚¢‚Æ‚«‚Éfalse‚É‚·‚é
+    // è£é¢ã‚«ãƒªãƒ³ã‚°ã®åˆ‡æ›¿ã€‚åšã¿ã®ãªã„ãƒ¡ãƒƒã‚·ãƒ¥ã‚’ä¸¡é¢ã‹ã‚‰è¦‹ã›ãŸã„ã¨ãã«falseã«ã™ã‚‹
     void SetBackfaceCulling(bool enable);
 
     void CreateSmokeMesh();
@@ -304,15 +312,15 @@ public:
         const DirectX::XMMATRIX& proj);
 
     void LoadSplashShader();
-    // ‰Œ‚Æ“¯‚¶”Â(smokeVertexBuffer)‚ğg‚¢‰ñ‚·B”ò–—‚¾‚¯‘¬“x•ûŒü‚Öˆø‚«L‚Î‚·
+    // ç…™ã¨åŒã˜æ¿(smokeVertexBuffer)ã‚’ä½¿ã„å›ã™ã€‚é£›æ²«ã ã‘é€Ÿåº¦æ–¹å‘ã¸å¼•ãä¼¸ã°ã™
     void DrawSplashParticles(
         const std::vector<SplashParticle>& particles,
         float seaLevel, float dropletStretch,
         const DirectX::XMMATRIX& view,
         const DirectX::XMMATRIX& proj);
 
-    // ƒGƒtƒFƒNƒg—pƒp[ƒeƒBƒNƒ‹Binstances‚ÍuƒAƒ‹ƒtƒ@‡¬‚Ì—±alphaCountŒÂ ¨ ‰ÁZ‡¬‚Ì—±additiveCountŒÂv‚Ì‡‚É•À‚×‚éB
-    // —±‚²‚Æ‚É•`‰æ–½—ß‚ğo‚³‚¸A‡¬•û–@‚²‚Æ‚ÉDrawInstanced‚ğ1‰ñ‚¸‚ÂŒÄ‚Ô
+    // ã‚¨ãƒ•ã‚§ã‚¯ãƒˆç”¨ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ã€‚instancesã¯ã€Œã‚¢ãƒ«ãƒ•ã‚¡åˆæˆã®ç²’alphaCountå€‹ â†’ åŠ ç®—åˆæˆã®ç²’additiveCountå€‹ã€ã®é †ã«ä¸¦ã¹ã‚‹ã€‚
+    // ç²’ã”ã¨ã«æç”»å‘½ä»¤ã‚’å‡ºã•ãšã€åˆæˆæ–¹æ³•ã”ã¨ã«DrawInstancedã‚’1å›ãšã¤å‘¼ã¶
     void LoadEffectShader();
     void DrawEffectParticles(
         const ParticleInstance* instances,
@@ -320,51 +328,53 @@ public:
         const DirectX::XMMATRIX& view,
         const DirectX::XMMATRIX& proj);
 
-    // s—ñ’è”ƒoƒbƒtƒ@
+    // è¡Œåˆ—å®šæ•°ãƒãƒƒãƒ•ã‚¡
     void SetMatrix(const MatrixBuffer& mb);
 
 
 
 
-    // ‹óEŠC‚Ì”ÂiSkyPlanesj
+    // ç©ºãƒ»æµ·ã®æ¿ï¼ˆSkyPlanesï¼‰
     void CreateSkyPlanes();
     bool LoadSkyTextures(const wchar_t* topPath, const wchar_t* bottomPath);
     void LoadBackgroundShader();
     void LoadSeaShader();
 
-    // ”g“®•û’ö®(WaveSim)‚Ì‚‚³ƒOƒŠƒbƒh‚ğGPU‚Ö“n‚·‚½‚ß‚ÌƒeƒNƒXƒ`ƒƒB
-    // –ˆƒtƒŒ[ƒ€CPU‚©‚ç‘‚«Š·‚¦‚é‚Ì‚Å“®“IƒeƒNƒXƒ`ƒƒ‚É‚µ‚Ä‚ ‚éB
+    // æ³¢å‹•æ–¹ç¨‹å¼(WaveSim)ã®é«˜ã•ã‚°ãƒªãƒƒãƒ‰ã‚’GPUã¸æ¸¡ã™ãŸã‚ã®ãƒ†ã‚¯ã‚¹ãƒãƒ£ã€‚
+    // æ¯ãƒ•ãƒ¬ãƒ¼ãƒ CPUã‹ã‚‰æ›¸ãæ›ãˆã‚‹ã®ã§å‹•çš„ãƒ†ã‚¯ã‚¹ãƒãƒ£ã«ã—ã¦ã‚ã‚‹ã€‚
     void CreateWaveTexture(int gridSize);
     void UploadWaveHeights(const float* heights, int gridSize, float tileSize);
     void LoadSkyShader();
-    // cameraPos‚ÍƒtƒŒƒlƒ‹(‹üŠp“x‚É‚æ‚éF‚ÌŠñ‚¹)‚ÌŒvZ‚Ég‚¤
+    // cameraPosã¯ãƒ•ãƒ¬ãƒãƒ«(è¦–ç·šè§’åº¦ã«ã‚ˆã‚‹è‰²ã®å¯„ã›)ã®è¨ˆç®—ã«ä½¿ã†
     void DrawSkyTop(const DirectX::XMFLOAT3& cameraPos);
-    // time‚Í”g‚ğ“®‚©‚·‚½‚ß‚ÌŒo‰ß•b
+    // timeã¯æ³¢ã‚’å‹•ã‹ã™ãŸã‚ã®çµŒéç§’
     void DrawSkyBottom(const DirectX::XMFLOAT3& cameraPos, float time);
 
     void CreateBulletMesh();
     void DrawBullet();
 
-    // ‹¤’ÊƒeƒNƒXƒ`ƒƒ“Ç‚İ‚İ
+    // å…±é€šãƒ†ã‚¯ã‚¹ãƒãƒ£èª­ã¿è¾¼ã¿
     bool LoadTexture(const wchar_t* path,
         ID3D11ShaderResourceView** outSRV,
         ID3D11SamplerState** outSampler);
 
-    // ‘S‰æ–ÊOŠpŒ`‚ÌVS‚ÆƒY[ƒ€ƒuƒ‰[‚ÌPS‚ğ‚Ü‚Æ‚ß‚Ä“Ç‚Ş
+    // å…¨ç”»é¢ä¸‰è§’å½¢ã®VSã¨ã‚ºãƒ¼ãƒ ãƒ–ãƒ©ãƒ¼ã®PSã‚’ã¾ã¨ã‚ã¦èª­ã‚€
     void LoadSpeedBlurShader();
-    // Begin()ˆÈ~ƒIƒtƒXƒNƒŠ[ƒ“‚Ö•`‚¢‚Ä‚¢‚½ƒV[ƒ“‚ğƒoƒbƒNƒoƒbƒtƒ@‚ÖˆÚ‚·B
-    // 3D‚Ì•`‰æ‚ªI‚í‚Á‚½’¼ŒãAHUD‚Ì‘O‚É1‰ñ‚¾‚¯ŒÄ‚ÔB
-    // (centerX, centerY)‚Í—¬‚ê‚Ì’†S‚Æ‚È‚é©‹@‚ÌƒXƒNƒŠ[ƒ“UVB
-    // intensity‚ª0‚È‚çƒuƒ‰[‚È‚µ‚ÅƒRƒs[‚·‚éB
+    // Begin()ä»¥é™ã‚ªãƒ•ã‚¹ã‚¯ãƒªãƒ¼ãƒ³ã¸æã„ã¦ã„ãŸã‚·ãƒ¼ãƒ³ã‚’ãƒãƒƒã‚¯ãƒãƒƒãƒ•ã‚¡ã¸ç§»ã™ã€‚
+    // 3Dã®æç”»ãŒçµ‚ã‚ã£ãŸç›´å¾Œã€HUDã®å‰ã«1å›ã ã‘å‘¼ã¶ã€‚
+    // (centerX, centerY)ã¯æµã‚Œã®ä¸­å¿ƒã¨ãªã‚‹è‡ªæ©Ÿã®ã‚¹ã‚¯ãƒªãƒ¼ãƒ³UVã€‚
+    // intensityãŒ0ãªã‚‰ãƒ–ãƒ©ãƒ¼ãªã—ã§ã‚³ãƒ”ãƒ¼ã™ã‚‹ã€‚
     void ResolveScene(float centerX, float centerY, float intensity, const SpeedBlurSettings& settings);
 
-    // Œú‚İ‚Ì‚ ‚é‰_BƒmƒCƒYƒeƒNƒXƒ`ƒƒ‚Ì¶¬‚à‚±‚±‚Ås‚¤
+    // åšã¿ã®ã‚ã‚‹é›²ã€‚ãƒã‚¤ã‚ºãƒ†ã‚¯ã‚¹ãƒãƒ£ã®ç”Ÿæˆã‚‚ã“ã“ã§è¡Œã†
     void LoadVolumeCloudShader();
-    // •s“§–¾•¨(‹@‘ÌE’e)‚ğ‚·‚×‚Ä•`‚¢‚½ŒãA”¼“§–¾(‰ŒE‰Š)‚Ì‘O‚É1‰ñŒÄ‚ÔB
-    // [“x‚ğ“Ç‚ñ‚Å‹@‘Ì‚æ‚è‰œ‚Ì‰_‚¾‚¯‚ğ•`‚­‚Ì‚ÅA•s“§–¾•¨‚æ‚èæ‚ÉŒÄ‚Ô‚Æ‰_‚ª‹@‘Ì‚ğ•¢‚Á‚Ä‚µ‚Ü‚¤
+    // ä¸é€æ˜ç‰©(æ©Ÿä½“ãƒ»å¼¾)ã‚’ã™ã¹ã¦æã„ãŸå¾Œã€åŠé€æ˜(ç…™ãƒ»ç‚)ã®å‰ã«1å›å‘¼ã¶ã€‚
+    // æ·±åº¦ã‚’èª­ã‚“ã§æ©Ÿä½“ã‚ˆã‚Šå¥¥ã®é›²ã ã‘ã‚’æãã®ã§ã€ä¸é€æ˜ç‰©ã‚ˆã‚Šå…ˆã«å‘¼ã¶ã¨é›²ãŒæ©Ÿä½“ã‚’è¦†ã£ã¦ã—ã¾ã†
     void DrawVolumetricClouds(const DirectX::XMMATRIX& view, const DirectX::XMMATRIX& proj,
                               const DirectX::XMFLOAT3& cameraPos, float time,
                               const CloudCarveParams& carve);
+    // ä»Šãƒ•ãƒ¬ãƒ¼ãƒ ã®é›²ã‚’1/4è§£åƒåº¦ã§æã„ãŸã‹(ãƒ‡ãƒãƒƒã‚°è¡¨ç¤ºç”¨)
+    bool IsCloudLowResolution() const { return cloudUseQuarter; }
 private:
     void LoadModelShader();
     void ApplyBackgroundSettings(const BackgroundSettings& settings, const DirectX::XMFLOAT3& cameraPos);
@@ -376,11 +386,16 @@ private:
     bool CreateSceneTarget();
     void ReleaseSceneTarget();
     void CreateCloudNoiseTextures();
-    bool sceneResolved = false;  // End()‚ÅResolveScene–¢ŒÄ‚Ño‚µ‚ğŒŸ’m‚µ‚ÄƒRƒs[‚·‚é‚½‚ß
-    void CreateCube();        // F•t‚«ƒLƒ…[ƒuiƒeƒXƒg—pj
+    // é›²ã®ä¸­ã«ã„ã‚‹ã‹ã‚’CPUã§åˆ¤å®šã—ã¦ã€é›²ã‚’æãè§£åƒåº¦ã‚’æ±ºã‚ã‚‹
+    void UpdateCloudResolution(const DirectX::XMFLOAT3& cameraPos, const DirectX::XMFLOAT3& forward, float time);
+    // VolumeCloudPSã®SampleDensity(ç¸ã‚’å‰Šã‚‰ãªã„ç‰ˆ)ã¨åŒã˜è¨ˆç®—ã‚’CPUã§è¡Œã†
+    float CloudDensityCpu(const DirectX::XMFLOAT3& p, float time) const;
+    float SampleCloudShapeCpu(float u, float v, float w) const;  // å½¢ã®ãƒã‚¤ã‚ºã‚’WRAPãƒ»ãƒˆãƒ©ã‚¤ãƒªãƒ‹ã‚¢ã§èª­ã‚€
+    bool sceneResolved = false;  // End()ã§ResolveSceneæœªå‘¼ã³å‡ºã—ã‚’æ¤œçŸ¥ã—ã¦ã‚³ãƒ”ãƒ¼ã™ã‚‹ãŸã‚
+    void CreateCube();        // è‰²ä»˜ãã‚­ãƒ¥ãƒ¼ãƒ–ï¼ˆãƒ†ã‚¹ãƒˆç”¨ï¼‰
     bool CreateStates();
     void SetViewport();
-    void LoadShader();        // Šî–{ƒJƒ‰[ƒVƒF[ƒ_
+    void LoadShader();        // åŸºæœ¬ã‚«ãƒ©ãƒ¼ã‚·ã‚§ãƒ¼ãƒ€
 
 
 private:
@@ -388,57 +403,57 @@ private:
     int m_height = 720;
 
 public:
-    // ‚’¼“¯ŠúBON‚Ì‚Ü‚Ü‚¾‚ÆFPS‚ªƒ‚ƒjƒ^‚ÌƒŠƒtƒŒƒbƒVƒ…ƒŒ[ƒg‚Å“ª‘Å‚¿‚É‚È‚èA
-    // ÀÛ‚Ìˆ—‘¬“x‚ª•ª‚©‚ç‚È‚¢BƒfƒoƒbƒOUI‚Ìu«”\vƒ^ƒu‚©‚çØ‚è‘Ö‚¦‚éB
+    // å‚ç›´åŒæœŸã€‚ONã®ã¾ã¾ã ã¨FPSãŒãƒ¢ãƒ‹ã‚¿ã®ãƒªãƒ•ãƒ¬ãƒƒã‚·ãƒ¥ãƒ¬ãƒ¼ãƒˆã§é ­æ‰“ã¡ã«ãªã‚Šã€
+    // å®Ÿéš›ã®å‡¦ç†é€Ÿåº¦ãŒåˆ†ã‹ã‚‰ãªã„ã€‚ãƒ‡ãƒãƒƒã‚°UIã®ã€Œæ€§èƒ½ã€ã‚¿ãƒ–ã‹ã‚‰åˆ‡ã‚Šæ›¿ãˆã‚‹ã€‚
     bool vsync = true;
 
-    // ƒfƒoƒCƒXŠÖ˜A
+    // ãƒ‡ãƒã‚¤ã‚¹é–¢é€£
     ID3D11Device* device = nullptr;
     ID3D11DeviceContext* context = nullptr;
     IDXGISwapChain* swapChain = nullptr;
 
-    // ƒŒƒ“ƒ_[ƒ^[ƒQƒbƒgE[“x
+    // ãƒ¬ãƒ³ãƒ€ãƒ¼ã‚¿ãƒ¼ã‚²ãƒƒãƒˆãƒ»æ·±åº¦
     ID3D11RenderTargetView* rtv = nullptr;
     ID3D11DepthStencilView* dsv = nullptr;
-    ID3D11ShaderResourceView* depthSRV = nullptr; // [“x‚ğƒVƒF[ƒ_[‚©‚ç“Ç‚Ş—p(‰_‚ª‹@‘Ì‚Ì‰œ‚ÅØ‚ê‚é‚æ‚¤‚É)
+    ID3D11ShaderResourceView* depthSRV = nullptr; // æ·±åº¦ã‚’ã‚·ã‚§ãƒ¼ãƒ€ãƒ¼ã‹ã‚‰èª­ã‚€ç”¨(é›²ãŒæ©Ÿä½“ã®å¥¥ã§åˆ‡ã‚Œã‚‹ã‚ˆã†ã«)
 
-    // ƒXƒe[ƒg
+    // ã‚¹ãƒ†ãƒ¼ãƒˆ
     ID3D11RasterizerState* rasterState = nullptr;
     ID3D11DepthStencilState* depthState = nullptr;
     ID3D11BlendState* blendState = nullptr;
 
-    // ƒLƒ…[ƒu—p
+    // ã‚­ãƒ¥ãƒ¼ãƒ–ç”¨
     ID3D11Buffer* vertexBuffer = nullptr;
     ID3D11Buffer* indexBuffer = nullptr;
     UINT indexCount = 0;
 
-    // Šî–{ƒJƒ‰[ƒVƒF[ƒ_
+    // åŸºæœ¬ã‚«ãƒ©ãƒ¼ã‚·ã‚§ãƒ¼ãƒ€
     ID3D11VertexShader* vertexShader = nullptr;
     ID3D11PixelShader* pixelShader = nullptr;
     ID3D11InputLayout* inputLayout = nullptr;
 
     ID3D11DepthStencilState* depthStateSky = nullptr;
 
-    ID3D11VertexShader* fullscreenVertexShader = nullptr; // SV_VertexID‚©‚ç‘S‰æ–ÊOŠpŒ`‚ğì‚éVS
-    ID3D11DepthStencilState* depthStateUI = nullptr; // [“x‚ğ–³‹‚·‚éUI/ƒI[ƒo[ƒŒƒC—p
-    // s—ñ’è”ƒoƒbƒtƒ@
+    ID3D11VertexShader* fullscreenVertexShader = nullptr; // SV_VertexIDã‹ã‚‰å…¨ç”»é¢ä¸‰è§’å½¢ã‚’ä½œã‚‹VS
+    ID3D11DepthStencilState* depthStateUI = nullptr; // æ·±åº¦ã‚’ç„¡è¦–ã™ã‚‹UI/ã‚ªãƒ¼ãƒãƒ¼ãƒ¬ã‚¤ç”¨
+    // è¡Œåˆ—å®šæ•°ãƒãƒƒãƒ•ã‚¡
     ID3D11Buffer* matrixBuffer = nullptr;
 
 
-    // ƒ‚ƒfƒ‹iƒeƒNƒXƒ`ƒƒ•t‚«j
+    // ãƒ¢ãƒ‡ãƒ«ï¼ˆãƒ†ã‚¯ã‚¹ãƒãƒ£ä»˜ãï¼‰
     ID3D11VertexShader* modelVertexShader = nullptr;
     ID3D11PixelShader* modelPixelShader = nullptr;
     ID3D11InputLayout* modelInputLayout = nullptr;
     
 
-    // ‹ó‚Ì”Â
+    // ç©ºã®æ¿
     ID3D11Buffer* skyTopVertexBuffer = nullptr;
     ID3D11Buffer* skyTopIndexBuffer = nullptr;
     UINT skyTopIndexCount = 0;
     ID3D11ShaderResourceView* skyTopTexture = nullptr;
     ID3D11SamplerState* skyTopSampler = nullptr;
 
-    // ŠC‚Ì”Â
+    // æµ·ã®æ¿
     ID3D11Buffer* skyBottomVertexBuffer = nullptr;
     ID3D11Buffer* skyBottomIndexBuffer = nullptr;
     UINT skyBottomIndexCount = 0;
@@ -447,51 +462,51 @@ public:
 
     ID3D11RasterizerState* rasterStateNoCull = nullptr;
 
-    //©‹@‚Ì”­Ë‚·‚é’e
+    //è‡ªæ©Ÿã®ç™ºå°„ã™ã‚‹å¼¾
     ID3D11Buffer* bulletVertexBuffer = nullptr;
     ID3D11Buffer* bulletIndexBuffer = nullptr;
     UINT bulletIndexCount = 0;
-    //ƒWƒFƒbƒg‚Ì‰Œ
+    //ã‚¸ã‚§ãƒƒãƒˆã®ç…™
     ID3D11Buffer* smokeVertexBuffer = nullptr;
     ID3D11Buffer* smokeIndexBuffer = nullptr;
     UINT smokeIndexCount = 0;
     ID3D11PixelShader* smokePixelShader = nullptr;
     ID3D11Buffer* smokeCB = nullptr;
 
-    // ’……‚Ì…‚µ‚Ô‚«(”Â‚Í‰Œ‚Æ‹¤—p)
+    // ç€æ°´ã®æ°´ã—ã¶ã(æ¿ã¯ç…™ã¨å…±ç”¨)
     ID3D11VertexShader* splashVertexShader = nullptr;
     ID3D11PixelShader*  splashPixelShader = nullptr;
     ID3D11Buffer*       splashCB = nullptr;
 
-    // ƒGƒtƒFƒNƒg—pƒp[ƒeƒBƒNƒ‹(ƒCƒ“ƒXƒ^ƒ“ƒVƒ“ƒO)
+    // ã‚¨ãƒ•ã‚§ã‚¯ãƒˆç”¨ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«(ã‚¤ãƒ³ã‚¹ã‚¿ãƒ³ã‚·ãƒ³ã‚°)
     ID3D11VertexShader* effectVertexShader = nullptr;
     ID3D11PixelShader*  effectPixelShader = nullptr;
     ID3D11InputLayout*  effectInputLayout = nullptr;
-    ID3D11Buffer*       effectInstanceBuffer = nullptr;  // “®“IB–ˆƒtƒŒ[ƒ€ParticleInstance‚ğ‹l‚ß’¼‚·
+    ID3D11Buffer*       effectInstanceBuffer = nullptr;  // å‹•çš„ã€‚æ¯ãƒ•ãƒ¬ãƒ¼ãƒ ParticleInstanceã‚’è©°ã‚ç›´ã™
     ID3D11Buffer*       effectCB = nullptr;
 
-    // ƒGƒ“ƒWƒ“•¬ËiExhaustCone—p‚ÌƒpƒCƒvƒ‰ƒCƒ“j
+    // ã‚¨ãƒ³ã‚¸ãƒ³å™´å°„ï¼ˆExhaustConeç”¨ã®ãƒ‘ã‚¤ãƒ—ãƒ©ã‚¤ãƒ³ï¼‰
     ID3D11PixelShader* exhaustPixelShader = nullptr;
     ID3D11Buffer* exhaustCB = nullptr;
 
-    // ‹óEŠC‚ğƒ[ƒ‹ƒhUV+ƒtƒŒƒlƒ‹‚Å•`‚­‚½‚ß‚ÌƒpƒCƒvƒ‰ƒCƒ“
+    // ç©ºãƒ»æµ·ã‚’ãƒ¯ãƒ¼ãƒ«ãƒ‰UV+ãƒ•ãƒ¬ãƒãƒ«ã§æããŸã‚ã®ãƒ‘ã‚¤ãƒ—ãƒ©ã‚¤ãƒ³
     ID3D11VertexShader* worldUVVertexShader = nullptr;
     ID3D11PixelShader* backgroundPixelShader = nullptr;
     ID3D11Buffer* backgroundCB = nullptr;
     ID3D11PixelShader* seaPixelShader = nullptr;
     ID3D11Buffer* seaCB = nullptr;
-    ID3D11Texture2D*          waveTexture = nullptr;   // R32_FLOATAWaveSim‚Ì‚‚³
+    ID3D11Texture2D*          waveTexture = nullptr;   // R32_FLOATã€WaveSimã®é«˜ã•
     ID3D11ShaderResourceView* waveSRV = nullptr;
     ID3D11SamplerState*       waveSampler = nullptr;
-    float                     waveTileSize = 600.0f;  // UploadWaveHeights‚Åó‚¯æ‚èAcbuffer‚Ö“n‚·
+    float                     waveTileSize = 600.0f;  // UploadWaveHeightsã§å—ã‘å–ã‚Šã€cbufferã¸æ¸¡ã™
     ID3D11PixelShader* skyPixelShader = nullptr;
     ID3D11Buffer* skyCB = nullptr;
 
     ID3D11BlendState* blendStateAdditive = nullptr;
 
-    ID3D11DepthStencilState* depthStateNoWrite = nullptr; // ”¼“§–¾ƒp[ƒeƒBƒNƒ‹—p
+    ID3D11DepthStencilState* depthStateNoWrite = nullptr; // åŠé€æ˜ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ç”¨
 
-    // ƒV[ƒ“‘S‘Ì‚Ì•`‰ææBƒGƒ“ƒWƒ“ƒuƒ‰[‚Å“Ç‚İ•Ô‚·‚Ì‚ÅSRV‚à‚Â
+    // ã‚·ãƒ¼ãƒ³å…¨ä½“ã®æç”»å…ˆã€‚ã‚¨ãƒ³ã‚¸ãƒ³ãƒ–ãƒ©ãƒ¼ã§èª­ã¿è¿”ã™ã®ã§SRVã‚‚æŒã¤
     ID3D11Texture2D* sceneTexture = nullptr;
     ID3D11RenderTargetView* sceneRTV = nullptr;
     ID3D11ShaderResourceView* sceneSRV = nullptr;
@@ -499,18 +514,36 @@ public:
     ID3D11PixelShader* speedBlurPixelShader = nullptr;
     ID3D11Buffer* speedBlurCB = nullptr;
 
-    // Œú‚İ‚Ì‚ ‚é‰_B”¼•ª‚Ì‰ğ‘œ“x‚ÌƒeƒNƒXƒ`ƒƒ‚Ö•`‚¢‚Ä‚©‚çƒV[ƒ“‚Öd‚Ë‚é
+    // åšã¿ã®ã‚ã‚‹é›²ã€‚åŠåˆ†ã®è§£åƒåº¦ã®ãƒ†ã‚¯ã‚¹ãƒãƒ£ã¸æã„ã¦ã‹ã‚‰ã‚·ãƒ¼ãƒ³ã¸é‡ã­ã‚‹
     ID3D11PixelShader* volumeCloudPixelShader = nullptr;
     ID3D11PixelShader* cloudCompositePixelShader = nullptr;
     ID3D11Buffer* volumeCloudCB = nullptr;
-    ID3D11Buffer* cloudCarveCB = nullptr;           // ©‹@‚ªŒ@‚éŒŠ(b1)
-    ID3D11Texture2D* cloudTexture = nullptr;        // rgb = ‰_‚ª‘«‚·ŒõAa = “§‰ß—¦
+    ID3D11Buffer* cloudCarveCB = nullptr;           // è‡ªæ©ŸãŒæ˜ã‚‹ç©´(b1)
+    ID3D11Texture2D* cloudTexture = nullptr;        // rgb = é›²ãŒè¶³ã™å…‰ã€a = é€éç‡
     ID3D11RenderTargetView* cloudRTV = nullptr;
     ID3D11ShaderResourceView* cloudSRV = nullptr;
     int cloudWidth = 0;
     int cloudHeight = 0;
-    ID3D11ShaderResourceView* cloudShapeSRV = nullptr;  // 3DƒmƒCƒYB‰_‚Ì‘å‚Ü‚©‚ÈŒ`
-    ID3D11ShaderResourceView* cloudDetailSRV = nullptr; // 3DƒmƒCƒYB‰‚ğí‚é×‚©‚¢–Í—l
-    ID3D11SamplerState* cloudNoiseSampler = nullptr;    // WRAPBƒ[ƒ‹ƒhÀ•W‚Å‚»‚Ì‚Ü‚ÜŒJ‚è•Ô‚µ“Ç‚Ş
-    ID3D11BlendState* blendStateCloud = nullptr;        // ƒV[ƒ“ * “§‰ß—¦ + ‰_‚ÌŒõ
+    // é›²ã®ç¸®å°ãƒ”ã‚¯ã‚»ãƒ«ã”ã¨ã«æ‹…å½“ã—ãŸå¥¥è¡Œã(R32_FLOAT)ã€‚åˆæˆã§æ©Ÿä½“ã®è¼ªéƒ­ã‚’è¦‹åˆ†ã‘ã‚‹ã®ã«ä½¿ã†
+    ID3D11Texture2D* cloudDepthTexture = nullptr;
+    ID3D11RenderTargetView* cloudDepthRTV = nullptr;
+    ID3D11ShaderResourceView* cloudDepthSRV = nullptr;
+    ID3D11Texture2D* cloudDepthTextureQuarter = nullptr;
+    ID3D11RenderTargetView* cloudDepthRTVQuarter = nullptr;
+    ID3D11ShaderResourceView* cloudDepthSRVQuarter = nullptr;
+    ID3D11Buffer* cloudCompositeCB = nullptr;
+    // é›²ã®ä¸­ã«ã„ã‚‹é–“ã«ä½¿ã†1/4è§£åƒåº¦ã®æç”»å…ˆ
+    ID3D11Texture2D* cloudTextureQuarter = nullptr;
+    ID3D11RenderTargetView* cloudRTVQuarter = nullptr;
+    ID3D11ShaderResourceView* cloudSRVQuarter = nullptr;
+    int cloudQuarterWidth = 0;
+    int cloudQuarterHeight = 0;
+    bool  cloudUseQuarter = false;   // ä»Š1/4è§£åƒåº¦ã§æã„ã¦ã„ã‚‹ã‹
+    float cloudInsideScore = 0.0f;   // é›²ã®ä¸­ã«ã„ã‚‹åº¦åˆã„(0ï½1)ã‚’å¹³æ»‘åŒ–ã—ãŸå€¤ã€‚ã¡ã‚‰ã¤ãé˜²æ­¢
+    std::vector<uint8_t> cloudShapeCpu; // å½¢ã®ãƒã‚¤ã‚ºã®CPUå´ã®å†™ã—ã€‚é›²ã®ä¸­ã«ã„ã‚‹ã‹ã®åˆ¤å®šã«ä½¿ã†
+    int cloudShapeSize = 0;
+    ID3D11ShaderResourceView* cloudShapeSRV = nullptr;  // 3Dãƒã‚¤ã‚ºã€‚é›²ã®å¤§ã¾ã‹ãªå½¢
+    ID3D11ShaderResourceView* cloudDetailSRV = nullptr; // 3Dãƒã‚¤ã‚ºã€‚ç¸ã‚’å‰Šã‚‹ç´°ã‹ã„æ¨¡æ§˜
+    ID3D11SamplerState* cloudNoiseSampler = nullptr;    // WRAPã€‚ãƒ¯ãƒ¼ãƒ«ãƒ‰åº§æ¨™ã§ãã®ã¾ã¾ç¹°ã‚Šè¿”ã—èª­ã‚€
+    ID3D11BlendState* blendStateCloud = nullptr;        // ã‚·ãƒ¼ãƒ³ * é€éç‡ + é›²ã®å…‰
 };

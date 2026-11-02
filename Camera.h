@@ -1,107 +1,109 @@
-#pragma once
+﻿#pragma once
 #include<DirectXMath.h>
 using namespace DirectX;
 
 class Camera
 {
 public:
-    XMFLOAT3 position;                   // �h����܂܂Ȃ��ʒu�B�Ǐ]�v�Z�̏�Ԃ����˂�
-    float distance = 16.0f;              // �蓮�Y�[��(Zoom())�ő��삷������
-    float heightOffset = 5.0f;           // �@�̂���ɂƂ鍂���B
-                                         // FollowTarget��ComputeFollowEye�̗�����������g���B
-                                         // �Е������ς���ƃ^�C�g������̌q�������邽�ߕϐ������Ă���B
-    float boostExtraDistance = 0.0f;     // �u�[�X�g���ɒǉ��ŗ���鋗���BFOV�����Ɉڍs�������ߊ����0
-    float boostSmoothSpeed = 8.0f;       // �����ω��̊��炩��
+    XMFLOAT3 position;                   // 揺れを含まない位置。追従計算の状態を兼ねる
+    float distance = 16.0f;              // 手動ズーム(Zoom())で操作する基準距離
+    float heightOffset = 5.0f;           // 機体より上にとる高さ。
+                                         // FollowTargetとComputeFollowEyeの両方がこれを使う。
+                                         // 片方だけ変えるとタイトルからの繋ぎが壊れるため変数化している。
+    float boostExtraDistance = 0.0f;     // ブースト中に追加で離れる距離。FOV方式に移行したため既定は0
+    float boostSmoothSpeed = 8.0f;       // 距離変化の滑らかさ
 
-    // ���@����ʒ������牽�x���ɉf����(�x)�B0�ŏ]���ǂ��蒆���B
-    // �����_���@�̂���ɂ��炵�Ď�������B����(m)�łȂ��p�x�Ŏ��̂́A
-    // �Y�[���⑬�x�ŋ������ς���Ă���ʏ�̈ʒu���ς��Ȃ��悤�ɂ��邽�߁B
-    // FollowTarget��ComputeFollowLookAt�̗�����������g���B
+    // 自機を画面中央から何度下に映すか(度)。0で従来どおり中央。
+    // 注視点を機体より上にずらして実現する。距離(m)でなく角度で持つのは、
+    // ズームや速度で距離が変わっても画面上の位置が変わらないようにするため。
+    // FollowTargetとComputeFollowLookAtの両方がこれを使う。
     float framingAngle = 8.0f;
 
 
-    // ���������i�O��j�̒Ǐ]�B���xv�ňړ������ v �� ���̒l �Ԃ�]���ɒx���̂ŁA
-    // ��������قǎ��R�ɗ����B���x�ɉ����������̈����͂����Ō��܂�B
+    // 距離方向（前後）の追従。速度vで移動すると v ÷ この値 ぶん余分に遅れるので、
+    // 加速するほど自然に離れる。速度に応じた距離の引きはここで決まる。
     float positionSmoothSpeed = 1.5f;
     float rotationSmoothSpeed = 1.2f;
 
-    // �������i����ŋ@�̂̐^���։�荞�����Ƃ��铮���j�����Ɍ����ݒ�B
-    // �f�b�h�]�[���͊p�x�Ŏ��B�����w�肾�ƁA�Y�[����u�[�X�g�ŋ������ς�邽�т�
-    // �������̍L�����ς���Ă��܂����߁B
-    float followDeadzoneAngle = 0.38f;  // ����𒴂�����������荞��(rad) �� 22�x
-    float maxFollowAngle = 0.80f;       // �^��납�痣��Ă悢���(rad) �� 46�x
-    float lateralFollowSpeed = 0.7f;    // ��荞�݂̑����B�������قǒu���Ă������
-    float idleFollowSpeed = 0.0f;       // �f�b�h�]�[�����ł̒Ǐ]�B0.0f�Ŋ��S�ɐÎ~
+    // 横方向（旋回で機体の真後ろへ回り込もうとする動き）だけに効く設定。
+    // デッドゾーンは角度で持つ。距離指定だと、ズームやブーストで距離が変わるたびに
+    // 見かけの広さが変わってしまうため。
+    float followDeadzoneAngle = 0.38f;  // これを超えた分だけ回り込む(rad) ≒ 22度
+    float maxFollowAngle = 0.80f;       // 真後ろから離れてよい上限(rad) ≒ 46度
+    float lateralFollowSpeed = 0.7f;    // 回り込みの速さ。小さいほど置いていかれる
+    float idleFollowSpeed = 0.0f;       // デッドゾーン内での追従。0.0fで完全に静止
 
-    // �x�ꂪ�傫���Ԃ�A���ꂷ���E�߂Â�������}����{��
+    // 遅れが大きいぶん、離れすぎ・近づきすぎを抑える倍率
     float minDistanceRatio = 0.6f;
     float maxDistanceRatio = 1.6f;
 
-    // ---- ��p(FOV) ----
-    // �����ň����̂ł͂Ȃ��A�����Y���L�p�ɂ��ăX�s�[�h�����o���B
-    // �L�p�قǉ�ʒ[�̌i�F�����������̂ŁA�����x�ȏ�ɑ���������B
-    float fovNormal = 45.0f;       // ���q���̏c��p(�x)�B�]���� XM_PIDIV4 �Ɠ���
-    float fovBoost = 58.0f;        // �u�[�X�g�ō������̏c��p(�x)
-    float fovSmoothSpeed = 3.0f;   // ��p�ω��̊��炩���B�����ς��܂Ŗ�0.23�b
-    float fovY = 45.0f;            // ���݂̏c��p(�x)�BUpdateFov�����t���[���X�V����
+    // ---- 画角(FOV) ----
+    // 距離で引くのではなく、レンズを広角にしてスピード感を出す。
+    // 広角ほど画面端の景色が速く流れるので、実速度以上に速く感じる。
+    float fovNormal = 45.0f;       // 巡航時の縦画角(度)。従来の XM_PIDIV4 と同じ
+    float fovBoost = 58.0f;        // ブースト最高速時の縦画角(度)
+    float fovSmoothSpeed = 3.0f;   // 画角変化の滑らかさ。半分変わるまで約0.23秒
+    float fovY = 45.0f;            // 現在の縦画角(度)。UpdateFovが毎フレーム更新する
 
-    // ---- ����m�F ----
-    // �@�̂̑O����ɌŒ�Œu���A�@�̉z���Ɍ�������B
-    // �����_���@�̂ł͂Ȃ�����ɒu���̂ŁA���@�͉�ʉ����ɉf��A�����ɒǂ��肪����B
-    float lookBackDistance = 16.0f;    // �@�̂̑O���ǂꂾ������邩
-    float lookBackHeight = 4.0f;       // �@�̂���ɂƂ鍂��
-    float lookBehindDistance = 30.0f;  // �@�̂̌���ǂ������邩
+    // ---- 後方確認 ----
+    // 機体の前方上に固定で置き、機体越しに後ろを見る。
+    // 注視点を機体ではなく後方に置くので、自機は画面下寄りに映り、中央に追っ手が来る。
+    float lookBackDistance = 16.0f;    // 機体の前方どれだけ離れるか
+    float lookBackHeight = 4.0f;       // 機体より上にとる高さ
+    float lookBehindDistance = 30.0f;  // 機体の後方どこを見るか
 
-    // ����UI�\���p�BFollowTarget�����t���[���X�V����ǂݎ���p�̒l
-    float debugCamDistance = 0.0f;    // �@�̂���J�����܂ł̎�����
-    float debugFollowAngle = 0.0f;    // �^���Ƃ̊p�x(rad)�BfollowDeadzoneAngle�Ɣ�r����
+    // 調整UI表示用。FollowTargetが毎フレーム更新する読み取り専用の値
+    float debugCamDistance = 0.0f;    // 機体からカメラまでの実距離
+    float debugFollowAngle = 0.0f;    // 真後ろとの角度(rad)。followDeadzoneAngleと比較する
 
     void FollowTarget(const XMFLOAT3& targetPos, XMVECTOR targetRotation, float dt, bool isBoosting,
                       bool lookBack = false);
     void Zoom(float delta);
 
-    // ����FollowTarget�ŒǏ]�̒x����̂āA��ʒu�֏u�Ԉړ�������
+    // 次のFollowTargetで追従の遅れを捨て、定位置へ瞬間移動させる
     void ResetFollow() { initialized = false; }
 
-    // speedRatio: 0=���q�ȉ�, 1=�u�[�X�g�ō����B�͈͊O�͓����ŃN�����v����
+    // speedRatio: 0=巡航以下, 1=ブースト最高速。範囲外は内部でクランプする
     void UpdateFov(float speedRatio, float dt);
+    // 速度に関係なく指定の画角へ寄せる。キルカメラで望遠寄りにするときに使う
+    void UpdateFovTo(float targetDeg, float dt);
     float GetFovRadians() const { return XMConvertToRadians(fovY); }
 
-    // ---- �J�����V�F�C�N ----
-    // �h��̓r���[��Ԃō��AGetViewMatrix�ōŌ�Ɉ�x�����|����B
-    // position�֏������ނƒǏ]�v�Z�ɍ�����AFollowTarget���ō���SetPose�̃t�F�[�Y�œr�؂�邽�߁B
-    // �r���[��ԂȂ�x����ɉ�ʉE�Ey����ɉ�ʏ�Ȃ̂ŁA����m�F���������悤�ɗh���B
-    float shakeMax = 1.6f;          // �����̏���B�A����e�ŗh�ꂷ���Ȃ��悤��
-    float shakeDecay = 3.2f;        // ���܂鑬���B�����ɂȂ�܂Ŗ�0.22�b
-    float shakeTranslate = 0.4f;    // ���s�ړ��̑傫��(m)
-    float shakeRotate = 0.01f;      // ��]�̑傫��(rad)�B���s�ړ��������Ɖ�ʂ�����邾���Ŏキ������
-    float shake = 0.0f;             // ���݂̋����B����UI�\���p
+    // ---- カメラシェイク ----
+    // 揺れはビュー空間で作り、GetViewMatrixで最後に一度だけ掛ける。
+    // positionへ書き込むと追従計算に混ざり、FollowTarget内で作るとSetPoseのフェーズで途切れるため。
+    // ビュー空間ならxが常に画面右・yが常に画面上なので、後方確認中も同じように揺れる。
+    float shakeMax = 1.6f;          // 強さの上限。連続被弾で揺れすぎないように
+    float shakeDecay = 3.2f;        // 収まる速さ。半分になるまで約0.22秒
+    float shakeTranslate = 0.4f;    // 平行移動の大きさ(m)
+    float shakeRotate = 0.01f;      // 回転の大きさ(rad)。平行移動だけだと画面がずれるだけで弱く見える
+    float shake = 0.0f;             // 現在の強さ。調整UI表示用
 
     void AddShake(float amount);
-    // �t�F�[�Y�Ɋ֌W�Ȃ����t���[���ĂԁB��e�Ɠ����t���[���ɔ��f���邽�߁A�t�F�[�Y�X�V�̌�ɒu��
+    // フェーズに関係なく毎フレーム呼ぶ。被弾と同じフレームに反映するため、フェーズ更新の後に置く
     void UpdateShake(float dt);
 
-    // �h�ꍞ�݂̃r���[�s��B�`��E���e�͕K������������
+    // 揺れ込みのビュー行列。描画・投影は必ずここから取る
     XMMATRIX GetViewMatrix() const;
 
-    // �^�C�g�����o�p�F�J�����ʒu�ƒ����_�𒼐ڎw�肷��B
-    // up���ȗ�����ƃ��[���h������BFollowTarget�͋@�̎p������up����邽�߁A
-    // ������֓n���r���ł͍��킹��up�𖾎����Čp���ڂ��o�Ȃ��悤�ɂ���B
+    // タイトル演出用：カメラ位置と注視点を直接指定する。
+    // upを省略するとワールド上方向。FollowTargetは機体姿勢からupを作るため、
+    // そちらへ渡す途中では合わせたupを明示して継ぎ目が出ないようにする。
     void SetPose(const XMFLOAT3& eye, const XMFLOAT3& lookAt,
                  const XMFLOAT3& up = { 0.0f, 1.0f, 0.0f });
 
-    // �Q�[�����̒Ǐ]�J���������������ʒu�iFollowTarget��desiredPos�Ɠ����v�Z�j�B
-    // �^�C�g������̈ړ���ɂ�����g�����ƂŁA�Q�[���J�n�̏u�ԂɃJ��������΂Ȃ��B
+    // ゲーム中の追従カメラが落ち着く位置（FollowTargetのdesiredPosと同じ計算）。
+    // タイトルからの移動先にこれを使うことで、ゲーム開始の瞬間にカメラが飛ばない。
     XMFLOAT3 ComputeFollowEye(const XMFLOAT3& targetPos, XMVECTOR targetRotation) const;
-    // �����������_�BframingAngle�Ԃ�@�̂��������̂ŁA�ړ��������ɍ��킹�Ȃ��ƊJ�n���ɉ�ʂ����˂�
+    // 同じく注視点。framingAngleぶん機体より上を見るので、移動先もこれに合わせないと開始時に画面が跳ねる
     XMFLOAT3 ComputeFollowLookAt(const XMFLOAT3& targetPos, XMVECTOR targetRotation) const;
 
 private:
-    XMMATRIX viewMatrix = XMMatrixIdentity();   // �h����܂܂Ȃ��r���[�s��
-    XMMATRIX shakeMatrix = XMMatrixIdentity();  // �r���[��Ԃł̗h��
+    XMMATRIX viewMatrix = XMMatrixIdentity();   // 揺れを含まないビュー行列
+    XMMATRIX shakeMatrix = XMMatrixIdentity();  // ビュー空間での揺れ
     float shakeTime = 0.0f;
-    XMVECTOR smoothedRotation = XMQuaternionIdentity(); // �J�������g�̒x����������
+    XMVECTOR smoothedRotation = XMQuaternionIdentity(); // カメラ自身の遅延した向き
     bool initialized = false;
     float currentBoostOffset = 0.0f;
-    bool wasLookingBack = false;  // ����m�F�𗣂����u�Ԃ����o����
+    bool wasLookingBack = false;  // 後方確認を離した瞬間を検出する
 };

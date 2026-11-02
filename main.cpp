@@ -1,4 +1,4 @@
-#include <Windows.h>
+ï»¿#include <Windows.h>
 #include "Window.h"
 #include "SceneManager.h"
 #include "Renderer.h"
@@ -25,7 +25,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow)
 
     renderer.LoadSkyTextures(L"Assets/Skybox/sky.png", L"Assets/Skybox/sea.png");
 
-    // š‚±‚±‚ÉImGui‰Šú‰»‚ğ’Ç‰Á(Renderer‰Šú‰»‚ÌŒãAƒƒCƒ“ƒ‹[ƒv‚Ì‘O)
+    // â˜…ã“ã“ã«ImGuiåˆæœŸåŒ–ã‚’è¿½åŠ (RendereråˆæœŸåŒ–ã®å¾Œã€ãƒ¡ã‚¤ãƒ³ãƒ«ãƒ¼ãƒ—ã®å‰)
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
@@ -34,18 +34,18 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow)
     ImFontConfig fontConfig;
     fontConfig.MergeMode = false;
     io.Fonts->AddFontFromFileTTF(
-        "C:\\Windows\\Fonts\\meiryo.ttc",   // Windows•W€‚Ì“ú–{ŒêƒtƒHƒ“ƒg
-        18.0f,                               // ƒtƒHƒ“ƒgƒTƒCƒY
+        "C:\\Windows\\Fonts\\meiryo.ttc",   // Windowsæ¨™æº–ã®æ—¥æœ¬èªãƒ•ã‚©ãƒ³ãƒˆ
+        18.0f,                               // ãƒ•ã‚©ãƒ³ãƒˆã‚µã‚¤ã‚º
         &fontConfig,
-        io.Fonts->GetGlyphRangesJapanese()   // “ú–{Œê•¶š”ÍˆÍ‚ğw’è
+        io.Fonts->GetGlyphRangesJapanese()   // æ—¥æœ¬èªæ–‡å­—ç¯„å›²ã‚’æŒ‡å®š
     );
     ImGui_ImplWin32_Init(window.GetHWND());
     ImGui_ImplDX11_Init(renderer.device, renderer.context);
 
-    // Œv‘ªŠí‚Ì‰Šú‰»BGPUŠÔ‚ÍƒfƒoƒCƒX‚Ìƒ^ƒCƒ€ƒXƒ^ƒ“ƒvƒNƒGƒŠ‚Å‘ª‚é‚Ì‚ÅA
-    // Renderer‰Šú‰»‚Ì‚ ‚Æ‚É“n‚·B
+    // è¨ˆæ¸¬å™¨ã®åˆæœŸåŒ–ã€‚GPUæ™‚é–“ã¯ãƒ‡ãƒã‚¤ã‚¹ã®ã‚¿ã‚¤ãƒ ã‚¹ã‚¿ãƒ³ãƒ—ã‚¯ã‚¨ãƒªã§æ¸¬ã‚‹ã®ã§ã€
+    // RendereråˆæœŸåŒ–ã®ã‚ã¨ã«æ¸¡ã™ã€‚
     Profiler::Get().Init(renderer.device, renderer.context);
-    Profiler::Get().vsyncFlag = &renderer.vsync;   // «”\ƒ^ƒu‚©‚çVSync‚ğØ‚è‘Ö‚¦‚ç‚ê‚é‚æ‚¤‚É‚·‚é
+    Profiler::Get().vsyncFlag = &renderer.vsync;   // æ€§èƒ½ã‚¿ãƒ–ã‹ã‚‰VSyncã‚’åˆ‡ã‚Šæ›¿ãˆã‚‰ã‚Œã‚‹ã‚ˆã†ã«ã™ã‚‹
 
     SceneManager sceneManager(renderer);
     window.BindSceneManager(&sceneManager);
@@ -54,14 +54,14 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow)
     {
         Profiler::Get().BeginFrame();
 
-        // ƒEƒBƒ“ƒhƒEƒTƒCƒY‚ª•Ï‚í‚Á‚Ä‚¢‚½‚çA•`‰æ–½—ß‚ğÏ‚Ş‘O‚ÉƒoƒbƒNƒoƒbƒtƒ@‚ğì‚è’¼‚·B
-        // •`‰æ’†‚ÉRTV‚ğ·‚µ‘Ö‚¦‚é‚ÆŠëŒ¯‚È‚Ì‚ÅA•K‚¸ƒ‹[ƒv‚Ìæ“ª‚Ås‚¤B
+        // ã‚¦ã‚£ãƒ³ãƒ‰ã‚¦ã‚µã‚¤ã‚ºãŒå¤‰ã‚ã£ã¦ã„ãŸã‚‰ã€æç”»å‘½ä»¤ã‚’ç©ã‚€å‰ã«ãƒãƒƒã‚¯ãƒãƒƒãƒ•ã‚¡ã‚’ä½œã‚Šç›´ã™ã€‚
+        // æç”»ä¸­ã«RTVã‚’å·®ã—æ›¿ãˆã‚‹ã¨å±é™ºãªã®ã§ã€å¿…ãšãƒ«ãƒ¼ãƒ—ã®å…ˆé ­ã§è¡Œã†ã€‚
         int newWidth = 0, newHeight = 0;
         if (window.ConsumePendingResize(newWidth, newHeight))
             renderer.Resize(newWidth, newHeight);
 
-        // dt‚ÍQueryPerformanceCounterŠî€BtimeGetTime‚Í•ª‰ğ”\‚ª1`16ms‚ ‚èA
-        // ƒtƒŒ[ƒ€ŠÔ‚ÌƒOƒ‰ƒt‚ªŠK’ió‚É‚È‚Á‚ÄÀ‘Ô‚ª“Ç‚ß‚È‚­‚È‚éB
+        // dtã¯QueryPerformanceCounteråŸºæº–ã€‚timeGetTimeã¯åˆ†è§£èƒ½ãŒ1ï½16msã‚ã‚Šã€
+        // ãƒ•ãƒ¬ãƒ¼ãƒ æ™‚é–“ã®ã‚°ãƒ©ãƒ•ãŒéšæ®µçŠ¶ã«ãªã£ã¦å®Ÿæ…‹ãŒèª­ã‚ãªããªã‚‹ã€‚
         float dt = Profiler::Get().GetLastFrameSeconds();
         if (dt > 0.1f) dt = 0.1f;
 
@@ -71,7 +71,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow)
         Profiler::Get().EndFrame();
     }
 
-    // šI—¹ˆ—(ƒƒCƒ“ƒ‹[ƒv‚ğ”²‚¯‚½Œã)
+    // â˜…çµ‚äº†å‡¦ç†(ãƒ¡ã‚¤ãƒ³ãƒ«ãƒ¼ãƒ—ã‚’æŠœã‘ãŸå¾Œ)
     Profiler::Get().Shutdown();
     ImGui_ImplDX11_Shutdown();
     ImGui_ImplWin32_Shutdown();

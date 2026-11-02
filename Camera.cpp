@@ -1,4 +1,4 @@
-#include "Camera.h"
+ï»¿#include "Camera.h"
 #include <algorithm>
 #include "Plane.h"
 
@@ -23,14 +23,14 @@ void Camera::UpdateShake(float dt)
         return;
     }
 
-    // üŠú‚ª®””ä‚É‚È‚ç‚È‚¢ü”g”‚ğ‘g‚İ‡‚í‚¹A“¯‚¶‹OÕ‚ğŒJ‚è•Ô‚³‚È‚¢‚æ‚¤‚É‚·‚éB
-    // —”‚ğg‚í‚È‚¢‚Ì‚ÅA“¯‚¶”í’e‚È‚ç“¯‚¶—h‚ê•û‚É‚È‚é
+    // å‘¨æœŸãŒæ•´æ•°æ¯”ã«ãªã‚‰ãªã„å‘¨æ³¢æ•°ã‚’çµ„ã¿åˆã‚ã›ã€åŒã˜è»Œè·¡ã‚’ç¹°ã‚Šè¿”ã•ãªã„ã‚ˆã†ã«ã™ã‚‹ã€‚
+    // ä¹±æ•°ã‚’ä½¿ã‚ãªã„ã®ã§ã€åŒã˜è¢«å¼¾ãªã‚‰åŒã˜æºã‚Œæ–¹ã«ãªã‚‹
     const float ox = sinf(shakeTime * 33.7f) * shake * shakeTranslate;
     const float oy = sinf(shakeTime * 47.3f) * shake * shakeTranslate;
     const float pitch = sinf(shakeTime * 41.9f + 0.7f) * shake * shakeRotate;
     const float yaw   = sinf(shakeTime * 29.3f + 1.9f) * shake * shakeRotate;
 
-    // ‹“_‚ğ(ox, oy)‚¾‚¯‚¸‚ç‚· = ¢ŠE‚ğ‹tŒü‚«‚É‚¸‚ç‚·
+    // è¦–ç‚¹ã‚’(ox, oy)ã ã‘ãšã‚‰ã™ = ä¸–ç•Œã‚’é€†å‘ãã«ãšã‚‰ã™
     shakeMatrix = XMMatrixTranslation(-ox, -oy, 0.0f) *
                   XMMatrixRotationRollPitchYaw(pitch, yaw, 0.0f);
 }
@@ -40,10 +40,10 @@ void Camera::FollowTarget(const XMFLOAT3& targetPos, XMVECTOR targetRotation, fl
 {
     XMVECTOR tpos = XMLoadFloat3(&targetPos);
 
-    // --- Œã•ûŠm”F ---
-    // ‰º‚Ì’Ç]ˆ—‚ÍuŒã‚ë‚©‚ç’Ç‚¢‚©‚¯‚év‘O’ñ‚È‚Ì‚Å’Ê‚³‚È‚¢B
-    // ‘O•û‚É’u‚­‚Æ‹——£‚Ì’x‚ê‚ª‹t‚ÉŒø‚¢‚Ä‹@‘Ì‚É‹l‚ßŠñ‚ç‚êA
-    // ^Œã‚ë‚Æ‚ÌŠp“x‚à180“x‚É‚È‚Á‚ÄmaxFollowAngle‚Ì•â³‚ª”j’]‚·‚é‚½‚ßB
+    // --- å¾Œæ–¹ç¢ºèª ---
+    // ä¸‹ã®è¿½å¾“å‡¦ç†ã¯ã€Œå¾Œã‚ã‹ã‚‰è¿½ã„ã‹ã‘ã‚‹ã€å‰æãªã®ã§é€šã•ãªã„ã€‚
+    // å‰æ–¹ã«ç½®ãã¨è·é›¢ã®é…ã‚ŒãŒé€†ã«åŠ¹ã„ã¦æ©Ÿä½“ã«è©°ã‚å¯„ã‚‰ã‚Œã€
+    // çœŸå¾Œã‚ã¨ã®è§’åº¦ã‚‚180åº¦ã«ãªã£ã¦maxFollowAngleã®è£œæ­£ãŒç ´ç¶»ã™ã‚‹ãŸã‚ã€‚
     if (lookBack)
     {
         XMVECTOR eye = tpos + XMVector3Rotate(
@@ -51,7 +51,7 @@ void Camera::FollowTarget(const XMFLOAT3& targetPos, XMVECTOR targetRotation, fl
         XMVECTOR lookAt = tpos + XMVector3Rotate(
             XMVectorSet(0.0f, 0.0f, -lookBehindDistance, 0.0f), targetRotation);
 
-        // up‚Í‘O•ûƒJƒƒ‰‚Æ“¯‚¶‚­ƒ[ƒ‹‚ğŠÜ‚Ü‚È‚¢‘€cp¨‚©‚çì‚é
+        // upã¯å‰æ–¹ã‚«ãƒ¡ãƒ©ã¨åŒã˜ããƒ­ãƒ¼ãƒ«ã‚’å«ã¾ãªã„æ“ç¸¦å§¿å‹¢ã‹ã‚‰ä½œã‚‹
         float rotT = 1.0f - expf(-rotationSmoothSpeed * dt);
         smoothedRotation = XMQuaternionNormalize(
             XMQuaternionSlerp(smoothedRotation, targetRotation, rotT));
@@ -63,14 +63,14 @@ void Camera::FollowTarget(const XMFLOAT3& targetPos, XMVECTOR targetRotation, fl
         return;
     }
 
-    // —£‚µ‚½uŠÔ‚ÍA‘O•û‚É‚¢‚½ˆÊ’u‚©‚ç’Ç]‚Å–ß‚ë‚¤‚Æ‚·‚é‚Æ‹@‘Ì‚ğ‚·‚è”²‚¯‚é‚Ì‚Å’èˆÊ’u‚Ö”ò‚Î‚·
+    // é›¢ã—ãŸç¬é–“ã¯ã€å‰æ–¹ã«ã„ãŸä½ç½®ã‹ã‚‰è¿½å¾“ã§æˆ»ã‚ã†ã¨ã™ã‚‹ã¨æ©Ÿä½“ã‚’ã™ã‚ŠæŠœã‘ã‚‹ã®ã§å®šä½ç½®ã¸é£›ã°ã™
     if (wasLookingBack)
     {
         ResetFollow();
         wasLookingBack = false;
     }
 
-    // --- ƒu[ƒXƒg‚Ì’Ç‰Á‹——£‚ğŠŠ‚ç‚©‚É•âŠÔ ---
+    // --- ãƒ–ãƒ¼ã‚¹ãƒˆæ™‚ã®è¿½åŠ è·é›¢ã‚’æ»‘ã‚‰ã‹ã«è£œé–“ ---
     float targetBoostOffset = isBoosting ? boostExtraDistance : 0.0f;
     float boostT = 1.0f - expf(-boostSmoothSpeed * dt);
     currentBoostOffset += (targetBoostOffset - currentBoostOffset) * boostT;
@@ -90,10 +90,10 @@ void Camera::FollowTarget(const XMFLOAT3& targetPos, XMVECTOR targetRotation, fl
 
     XMVECTOR currentPos = XMLoadFloat3(&position);
 
-    // šu‹——£v‚Æu•ûŒüv‚ğ•ÊX‚Éˆµ‚¤B
-    //   Œë·ƒxƒNƒgƒ‹‚ğ²‚É“Š‰e‚µ‚Ä‹——£·‚Æ‚İ‚È‚·‚Ì‚ÍŒë‚è‚ÅA
-    //   Šp“x‚ª‚Â‚¢‚Ä‚¢‚éŠÔ‚¸‚Á‚Æ•‰‚Ì’l‚É‚È‚èAƒJƒƒ‰‚ğ‹@‘Ì‚Öˆø‚«Šñ‚¹‚Ä‚µ‚Ü‚¤B
-    //   idot(desiredPos - currentPos, camDir) = D(cosƒÆ - 1) … 0j
+    // â˜…ã€Œè·é›¢ã€ã¨ã€Œæ–¹å‘ã€ã‚’åˆ¥ã€…ã«æ‰±ã†ã€‚
+    //   èª¤å·®ãƒ™ã‚¯ãƒˆãƒ«ã‚’è»¸ã«æŠ•å½±ã—ã¦è·é›¢å·®ã¨ã¿ãªã™ã®ã¯èª¤ã‚Šã§ã€
+    //   è§’åº¦ãŒã¤ã„ã¦ã„ã‚‹é–“ãšã£ã¨è² ã®å€¤ã«ãªã‚Šã€ã‚«ãƒ¡ãƒ©ã‚’æ©Ÿä½“ã¸å¼•ãå¯„ã›ã¦ã—ã¾ã†ã€‚
+    //   ï¼ˆdot(desiredPos - currentPos, camDir) = D(cosÎ¸ - 1) â‰¦ 0ï¼‰
     XMVECTOR toCam = currentPos - tpos;
     float currentDist = XMVectorGetX(XMVector3Length(toCam));
 
@@ -104,14 +104,14 @@ void Camera::FollowTarget(const XMFLOAT3& targetPos, XMVECTOR targetRotation, fl
                         ? XMVector3Normalize(toCam)
                         : desiredDir;
 
-    // --- ‹——£Fí‚É’Ç]‚·‚é ---
-    // ‹@‘Ì‚ª‘Oi‚µ‚ÄŠJ‚¢‚½•ª‚ª‚±‚±‚ÉŒ»‚ê‚é‚Ì‚ÅAƒu[ƒXƒg‚Ìˆø‚«‚ÍˆÛ‚³‚ê‚éB
+    // --- è·é›¢ï¼šå¸¸ã«è¿½å¾“ã™ã‚‹ ---
+    // æ©Ÿä½“ãŒå‰é€²ã—ã¦é–‹ã„ãŸåˆ†ãŒã“ã“ã«ç¾ã‚Œã‚‹ã®ã§ã€ãƒ–ãƒ¼ã‚¹ãƒˆæ™‚ã®å¼•ãã¯ç¶­æŒã•ã‚Œã‚‹ã€‚
     float distT = 1.0f - expf(-positionSmoothSpeed * dt);
     float newDist = currentDist + (desiredDist - currentDist) * distT;
     newDist = (std::max)(desiredDist * minDistanceRatio,
               (std::min)(desiredDist * maxDistanceRatio, newDist));
 
-    // --- •ûŒüFƒfƒbƒhƒ][ƒ“‚ğ’´‚¦‚½Šp“x‚Ô‚ñ‚¾‚¯‰ñ‚è‚Ş ---
+    // --- æ–¹å‘ï¼šãƒ‡ãƒƒãƒ‰ã‚¾ãƒ¼ãƒ³ã‚’è¶…ãˆãŸè§’åº¦ã¶ã‚“ã ã‘å›ã‚Šè¾¼ã‚€ ---
     float cosA = XMVectorGetX(XMVector3Dot(currentDir, desiredDir));
     cosA = (std::max)(-1.0f, (std::min)(1.0f, cosA));
     float angle = acosf(cosA);
@@ -121,14 +121,14 @@ void Camera::FollowTarget(const XMFLOAT3& targetPos, XMVECTOR targetRotation, fl
         ? (angle - followDeadzoneAngle) * (1.0f - expf(-lateralFollowSpeed * dt))
         : angle * (1.0f - expf(-idleFollowSpeed * dt));
 
-    // š^Œã‚ë‚©‚ç—£‚ê‚Ä‚æ‚¢Šp“x‚ÌãŒÀB^ã‚â‘O•û‚Ö‚Ì‰ñ‚è‚İ‚ğ\‘¢“I‚É–h‚®
+    // â˜…çœŸå¾Œã‚ã‹ã‚‰é›¢ã‚Œã¦ã‚ˆã„è§’åº¦ã®ä¸Šé™ã€‚çœŸä¸Šã‚„å‰æ–¹ã¸ã®å›ã‚Šè¾¼ã¿ã‚’æ§‹é€ çš„ã«é˜²ã
     float over = angle - rotateBy - maxFollowAngle;
     if (over > 0.0f) rotateBy += over;
 
     XMVECTOR newDir = currentDir;
     if (angle > 1e-5f && rotateBy > 1e-5f)
     {
-        // Weapon‚Ìƒz[ƒ~ƒ“ƒO‚Æ“¯‚¶è–@B‰ñ“]²‚Ì•„†‚ğŠÔˆá‚¦‚é—]’n‚ª‚È‚¢
+        // Weaponã®ãƒ›ãƒ¼ãƒŸãƒ³ã‚°ã¨åŒã˜æ‰‹æ³•ã€‚å›è»¢è»¸ã®ç¬¦å·ã‚’é–“é•ãˆã‚‹ä½™åœ°ãŒãªã„
         float t = (std::min)(1.0f, rotateBy / angle);
         newDir = XMVector3Normalize(XMVectorLerp(currentDir, desiredDir, t));
     }
@@ -144,7 +144,7 @@ void Camera::FollowTarget(const XMFLOAT3& targetPos, XMVECTOR targetRotation, fl
 
     XMVECTOR up = XMVector3Rotate(XMVectorSet(0, 1, 0, 0), smoothedRotation);
 
-    // ’‹“_‚ğ‰æ–Ê‚Ìã•ûŒü‚Ö‚¸‚ç‚µA©‹@‚ğframingAngle‚Ô‚ñ‰æ–Ê‰º‚É‰f‚·
+    // æ³¨è¦–ç‚¹ã‚’ç”»é¢ã®ä¸Šæ–¹å‘ã¸ãšã‚‰ã—ã€è‡ªæ©Ÿã‚’framingAngleã¶ã‚“ç”»é¢ä¸‹ã«æ˜ ã™
     float lift = newDist * tanf(XMConvertToRadians(framingAngle));
     viewMatrix = XMMatrixLookAtLH(newPos, tpos + up * lift, up);
 }
@@ -160,7 +160,7 @@ void Camera::SetPose(const XMFLOAT3& eye, const XMFLOAT3& lookAt, const XMFLOAT3
 
 XMFLOAT3 Camera::ComputeFollowEye(const XMFLOAT3& targetPos, XMVECTOR targetRotation) const
 {
-    // FollowTarget‚ÌdesiredPos‚Æ“¯‚¶®Bƒu[ƒXƒg•ª‚ÍŠÜ‚ß‚È‚¢iŠJn‚Í•K‚¸0‚Ì‚½‚ßj
+    // FollowTargetã®desiredPosã¨åŒã˜å¼ã€‚ãƒ–ãƒ¼ã‚¹ãƒˆåˆ†ã¯å«ã‚ãªã„ï¼ˆé–‹å§‹æ™‚ã¯å¿…ãš0ã®ãŸã‚ï¼‰
     XMVECTOR offsetLocal = XMVectorSet(0.0f, heightOffset, -distance, 0.0f);
     XMVECTOR offset = XMVector3Rotate(offsetLocal, targetRotation);
     XMVECTOR eye = XMLoadFloat3(&targetPos) + offset;
@@ -172,7 +172,7 @@ XMFLOAT3 Camera::ComputeFollowEye(const XMFLOAT3& targetPos, XMVECTOR targetRota
 
 XMFLOAT3 Camera::ComputeFollowLookAt(const XMFLOAT3& targetPos, XMVECTOR targetRotation) const
 {
-    // FollowTarget‚Ì’‹“_‚Æ“¯‚¶®BŠJn‚ÍƒJƒƒ‰‚ª’èˆÊ’u‚É‚¢‚é‚Ì‚ÅA‹——£‚ÍƒIƒtƒZƒbƒg‚Ì’·‚³‚»‚Ì‚à‚Ì
+    // FollowTargetã®æ³¨è¦–ç‚¹ã¨åŒã˜å¼ã€‚é–‹å§‹æ™‚ã¯ã‚«ãƒ¡ãƒ©ãŒå®šä½ç½®ã«ã„ã‚‹ã®ã§ã€è·é›¢ã¯ã‚ªãƒ•ã‚»ãƒƒãƒˆã®é•·ã•ãã®ã‚‚ã®
     float dist = sqrtf(distance * distance + heightOffset * heightOffset);
     float lift = dist * tanf(XMConvertToRadians(framingAngle));
     XMVECTOR up = XMVector3Rotate(XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f), targetRotation);
@@ -195,4 +195,10 @@ void Camera::UpdateFov(float speedRatio, float dt)
     float targetFov = fovNormal + (fovBoost - fovNormal) * speedRatio;
     float t = 1.0f - expf(-fovSmoothSpeed * dt);
     fovY += (targetFov - fovY) * t;
+}
+
+void Camera::UpdateFovTo(float targetDeg, float dt)
+{
+    float t = 1.0f - expf(-fovSmoothSpeed * dt);
+    fovY += (targetDeg - fovY) * t;
 }

@@ -1,49 +1,49 @@
-#pragma once
+ï»¿#pragma once
 #include <d3d11.h>
 
-// ƒtƒŒ[ƒ€ŠÔEFPSE‹æŠÔ‚²‚Æ‚ÌCPUŠÔEGPUŠÔ‚ğ‚Ü‚Æ‚ß‚Ä‘ª‚éŒv‘ªŠíB
+// ãƒ•ãƒ¬ãƒ¼ãƒ æ™‚é–“ãƒ»FPSãƒ»åŒºé–“ã”ã¨ã®CPUæ™‚é–“ãƒ»GPUæ™‚é–“ã‚’ã¾ã¨ã‚ã¦æ¸¬ã‚‹è¨ˆæ¸¬å™¨ã€‚
 //
-// g‚¢•û:
-//   main.cpp   ... ƒ‹[ƒvæ“ª‚Å BeginFrame()APresentŒã‚É EndFrame()
-//   ‘ª‚è‚½‚¢Š ... PROFILE_SCOPE(u8"–¼‘O"); ‚ÅˆÍ‚Ş(ƒXƒR[ƒv‚ğ”²‚¯‚é‚Æ©“®‚Å~‚Ü‚é)
+// ä½¿ã„æ–¹:
+//   main.cpp   ... ãƒ«ãƒ¼ãƒ—å…ˆé ­ã§ BeginFrame()ã€Presentå¾Œã« EndFrame()
+//   æ¸¬ã‚ŠãŸã„æ‰€ ... PROFILE_SCOPE(u8"åå‰"); ã§å›²ã‚€(ã‚¹ã‚³ãƒ¼ãƒ—ã‚’æŠœã‘ã‚‹ã¨è‡ªå‹•ã§æ­¢ã¾ã‚‹)
 //
-// ‹æŠÔ‚Íu“ü‚êq‚Ì“à‘¤‚àŠÜ‚ß‚½ŠÔ(inclusive)v‚Å‹L˜^‚·‚éB
-// “¯‚¶–¼‘O‚ğ1ƒtƒŒ[ƒ€‚É‰½“xŒÄ‚ñ‚Å‚à‡Z‚³‚êAŒÄ‚Ño‚µ‰ñ”‚à”‚¦‚éB
+// åŒºé–“ã¯ã€Œå…¥ã‚Œå­ã®å†…å´ã‚‚å«ã‚ãŸæ™‚é–“(inclusive)ã€ã§è¨˜éŒ²ã™ã‚‹ã€‚
+// åŒã˜åå‰ã‚’1ãƒ•ãƒ¬ãƒ¼ãƒ ã«ä½•åº¦å‘¼ã‚“ã§ã‚‚åˆç®—ã•ã‚Œã€å‘¼ã³å‡ºã—å›æ•°ã‚‚æ•°ãˆã‚‹ã€‚
 class Profiler
 {
 public:
     static Profiler& Get();
 
-    static constexpr int kMaxSections = 32;   // “o˜^‚Å‚«‚é‹æŠÔ‚Ì”
-    static constexpr int kHistory = 240;      // ƒOƒ‰ƒt‚Ì—š—ğB60fps‚Å–ñ4•b‚Ô‚ñ
-    static constexpr int kMaxDepth = 16;      // “ü‚êq‚Ì[‚³ãŒÀ
+    static constexpr int kMaxSections = 32;   // ç™»éŒ²ã§ãã‚‹åŒºé–“ã®æ•°
+    static constexpr int kHistory = 240;      // ã‚°ãƒ©ãƒ•ã®å±¥æ­´ã€‚60fpsã§ç´„4ç§’ã¶ã‚“
+    static constexpr int kMaxDepth = 16;      // å…¥ã‚Œå­ã®æ·±ã•ä¸Šé™
 
-    // Present‘Ò‚¿‚¾‚¯‚ÍuCPU‚ª“­‚¢‚Ä‚¢‚éŠÔv‚©‚ç·‚µˆø‚«‚½‚¢‚Ì‚ÅA
-    // –¼‘O‚ğŒˆ‚ß‘Å‚¿‚É‚µ‚Ä“Á•Êˆµ‚¢‚·‚é
-    static constexpr const char* kPresentSection = u8"Present(VSync‘Ò‚¿)";
+    // Presentå¾…ã¡ã ã‘ã¯ã€ŒCPUãŒåƒã„ã¦ã„ã‚‹æ™‚é–“ã€ã‹ã‚‰å·®ã—å¼•ããŸã„ã®ã§ã€
+    // åå‰ã‚’æ±ºã‚æ‰“ã¡ã«ã—ã¦ç‰¹åˆ¥æ‰±ã„ã™ã‚‹
+    static constexpr const char* kPresentSection = u8"Present(VSyncå¾…ã¡)";
 
-    // GPUŒv‘ª—p‚ÌƒNƒGƒŠ‚ğì‚éBdevice‚ªnullptr‚È‚çGPUŒv‘ª‚¾‚¯–³Œø‚É‚È‚é
+    // GPUè¨ˆæ¸¬ç”¨ã®ã‚¯ã‚¨ãƒªã‚’ä½œã‚‹ã€‚deviceãŒnullptrãªã‚‰GPUè¨ˆæ¸¬ã ã‘ç„¡åŠ¹ã«ãªã‚‹
     void Init(ID3D11Device* device, ID3D11DeviceContext* context);
     void Shutdown();
 
-    void BeginFrame();   // ƒtƒŒ[ƒ€ŠJnB‘O‰ñ‚ÌBeginFrame‚©‚ç‚ÌŒo‰ß‚ğ1ƒtƒŒ[ƒ€‚Æ‚µ‚Äˆµ‚¤
-    void EndFrame();     // ƒtƒŒ[ƒ€I—¹BGPUƒNƒGƒŠ‚Ì‰ñû‚à‚±‚±‚Ås‚¤
+    void BeginFrame();   // ãƒ•ãƒ¬ãƒ¼ãƒ é–‹å§‹ã€‚å‰å›ã®BeginFrameã‹ã‚‰ã®çµŒéã‚’1ãƒ•ãƒ¬ãƒ¼ãƒ ã¨ã—ã¦æ‰±ã†
+    void EndFrame();     // ãƒ•ãƒ¬ãƒ¼ãƒ çµ‚äº†ã€‚GPUã‚¯ã‚¨ãƒªã®å›åã‚‚ã“ã“ã§è¡Œã†
 
-    // •`‰æ–½—ß‚ğÏ‚İn‚ß‚é‘O‚ÆAPresent‚Ì’¼‘O‚ÅŒÄ‚Ô
+    // æç”»å‘½ä»¤ã‚’ç©ã¿å§‹ã‚ã‚‹å‰ã¨ã€Presentã®ç›´å‰ã§å‘¼ã¶
     void BeginGPU();
     void EndGPU();
 
     void PushSection(const char* name);
     void PopSection();
 
-    void DrawImGui();    // Œv‘ªŒ‹‰Ê‚ğImGui‚Éo‚·(Begin/End‚ÍŒÄ‚Î‚È‚¢Bƒ^ƒu‚Ì’†g‚Æ‚µ‚Äg‚¤)
+    void DrawImGui();    // è¨ˆæ¸¬çµæœã‚’ImGuiã«å‡ºã™(Begin/Endã¯å‘¼ã°ãªã„ã€‚ã‚¿ãƒ–ã®ä¸­èº«ã¨ã—ã¦ä½¿ã†)
 
-    // ’¼‹ßƒtƒŒ[ƒ€‚Ì•b”Bmain.cpp‚Ìdt‚Æ‚µ‚Äg‚¦‚é(QueryPerformanceCounter¸“x)
+    // ç›´è¿‘ãƒ•ãƒ¬ãƒ¼ãƒ ã®ç§’æ•°ã€‚main.cppã®dtã¨ã—ã¦ä½¿ãˆã‚‹(QueryPerformanceCounterç²¾åº¦)
     float GetLastFrameSeconds() const { return lastFrameSeconds; }
 
-    bool  enabled = true;         // ÀÛ‚ÉŒv‘ª‚µ‚Ä‚¢‚é‚©(ƒtƒŒ[ƒ€‹«ŠE‚Å‚Ì‚İXV)
-    bool  enabledRequest = true;  // UI‚©‚ç‚Ì—v‹BŸ‚ÌBeginFrame‚Å”½‰f‚³‚ê‚é
-    bool* vsyncFlag = nullptr;    // Renderer‚ÌVSyncƒtƒ‰ƒO‚ğw‚·‚ÆUI‚©‚çØ‚è‘Ö‚¦‚ç‚ê‚é
+    bool  enabled = true;         // å®Ÿéš›ã«è¨ˆæ¸¬ã—ã¦ã„ã‚‹ã‹(ãƒ•ãƒ¬ãƒ¼ãƒ å¢ƒç•Œã§ã®ã¿æ›´æ–°)
+    bool  enabledRequest = true;  // UIã‹ã‚‰ã®è¦æ±‚ã€‚æ¬¡ã®BeginFrameã§åæ˜ ã•ã‚Œã‚‹
+    bool* vsyncFlag = nullptr;    // Rendererã®VSyncãƒ•ãƒ©ã‚°ã‚’æŒ‡ã™ã¨UIã‹ã‚‰åˆ‡ã‚Šæ›¿ãˆã‚‰ã‚Œã‚‹
 
 private:
     Profiler() = default;
@@ -51,8 +51,8 @@ private:
     struct Section
     {
         char   name[32] = {};
-        double msThisFrame = 0.0;   // ‚±‚ÌƒtƒŒ[ƒ€‚Ì‡Œv
-        double msSmoothed = 0.0;    // •\¦—p‚É•½ŠŠ‰»‚µ‚½’l
+        double msThisFrame = 0.0;   // ã“ã®ãƒ•ãƒ¬ãƒ¼ãƒ ã®åˆè¨ˆ
+        double msSmoothed = 0.0;    // è¡¨ç¤ºç”¨ã«å¹³æ»‘åŒ–ã—ãŸå€¤
         int    calls = 0;
     };
 
@@ -70,13 +70,13 @@ private:
     double      secondsPerCount = 0.0;
     float       lastFrameSeconds = 0.0f;
 
-    float       history[kHistory] = {};   // ƒtƒŒ[ƒ€ŠÔ(ms)‚Ì—š—ğ
+    float       history[kHistory] = {};   // ãƒ•ãƒ¬ãƒ¼ãƒ æ™‚é–“(ms)ã®å±¥æ­´
     int         historyPos = 0;
     int         historyFilled = 0;
-    bool        paused = false;           // ƒOƒ‰ƒt‚ğ~‚ß‚Ä“Ç‚İ‚½‚¢‚Æ‚«
+    bool        paused = false;           // ã‚°ãƒ©ãƒ•ã‚’æ­¢ã‚ã¦èª­ã¿ãŸã„ã¨ã
 
-    // ---- GPUŒv‘ª(ƒ^ƒCƒ€ƒXƒ^ƒ“ƒvƒNƒGƒŠ) ----
-    // GPU‚Í”ƒtƒŒ[ƒ€’x‚ê‚ÄŒ‹‰Ê‚ªo‚é‚Ì‚ÅA3ƒtƒŒ[ƒ€‚Ô‚ñ‚ğ‚¿‰ñ‚µ‚Ä‘Ò‚¿‚ğì‚ç‚È‚¢
+    // ---- GPUè¨ˆæ¸¬(ã‚¿ã‚¤ãƒ ã‚¹ã‚¿ãƒ³ãƒ—ã‚¯ã‚¨ãƒª) ----
+    // GPUã¯æ•°ãƒ•ãƒ¬ãƒ¼ãƒ é…ã‚Œã¦çµæœãŒå‡ºã‚‹ã®ã§ã€3ãƒ•ãƒ¬ãƒ¼ãƒ ã¶ã‚“ã‚’æŒã¡å›ã—ã¦å¾…ã¡ã‚’ä½œã‚‰ãªã„
     static constexpr int kQueryFrames = 3;
     ID3D11Device*        device = nullptr;
     ID3D11DeviceContext* context = nullptr;
@@ -89,7 +89,7 @@ private:
     bool                 gpuValid = false;
 };
 
-// ƒXƒR[ƒv‚ğ”²‚¯‚½‚ç©“®‚ÅŒv‘ª‚ğ•Â‚¶‚é•â•ƒNƒ‰ƒX
+// ã‚¹ã‚³ãƒ¼ãƒ—ã‚’æŠœã‘ãŸã‚‰è‡ªå‹•ã§è¨ˆæ¸¬ã‚’é–‰ã˜ã‚‹è£œåŠ©ã‚¯ãƒ©ã‚¹
 struct ProfileScopeGuard
 {
     explicit ProfileScopeGuard(const char* name) { Profiler::Get().PushSection(name); }
@@ -99,9 +99,9 @@ struct ProfileScopeGuard
 #define PROFILE_CONCAT_INNER(a, b) a##b
 #define PROFILE_CONCAT(a, b) PROFILE_CONCAT_INNER(a, b)
 
-// ƒXƒR[ƒv‘S‘Ì‚ğ‘ª‚é‚Æ‚«
+// ã‚¹ã‚³ãƒ¼ãƒ—å…¨ä½“ã‚’æ¸¬ã‚‹ã¨ã
 #define PROFILE_SCOPE(name) ProfileScopeGuard PROFILE_CONCAT(profileScope_, __LINE__)(name)
 
-// Šù‘¶ƒR[ƒh‚ğ{}‚ÅˆÍ‚İ’¼‚µ‚½‚­‚È‚¢‚Æ‚«B•K‚¸‘Î‚Å‘‚­
+// æ—¢å­˜ã‚³ãƒ¼ãƒ‰ã‚’{}ã§å›²ã¿ç›´ã—ãŸããªã„ã¨ãã€‚å¿…ãšå¯¾ã§æ›¸ã
 #define PROFILE_BEGIN(name) Profiler::Get().PushSection(name)
 #define PROFILE_END()       Profiler::Get().PopSection()

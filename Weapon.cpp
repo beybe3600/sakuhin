@@ -1,4 +1,4 @@
-#include "Weapon.h"
+ï»¿#include "Weapon.h"
 #include <algorithm>
 
 void Weapon::Update(float dt, bool triggerHeld, const std::vector<XMFLOAT3>& origins,
@@ -30,10 +30,10 @@ void Weapon::Fire(const std::vector<XMFLOAT3>& origins, XMVECTOR forwardDir)
     {
         Bullet b;
         b.position = origin;
-        b.prevPosition = origin;   // Œ‚‚Á‚½’¼Œã‚Ì”»’è‚ªeŒû‚©‚çL‚Ñ‚È‚¢‚æ‚¤‚É
+        b.prevPosition = origin;   // æ’ƒã£ãŸç›´å¾Œã®åˆ¤å®šãŒéŠƒå£ã‹ã‚‰ä¼¸ã³ãªã„ã‚ˆã†ã«
         b.velocity = { dir.x * bulletSpeed, dir.y * bulletSpeed, dir.z * bulletSpeed };
         b.lifeTime = 0.0f;
-        b.damage = bulletDamage; // ’Ç‰Á
+        b.damage = bulletDamage; // è¿½åŠ 
         bullets.push_back(b);
     }
 }
@@ -46,7 +46,7 @@ void Weapon::UpdateMovement(float dt, const std::vector<Enemy>& enemies)
         XMVECTOR velV = XMLoadFloat3(&b.velocity);
         float speed = XMVectorGetX(XMVector3Length(velV));
 
-        // --- ŒŸ’m”ÍˆÍ“à‚ÅÅ‚à‹ß‚¢“G‚ğ’T‚· ---
+        // --- æ¤œçŸ¥ç¯„å›²å†…ã§æœ€ã‚‚è¿‘ã„æ•µã‚’æ¢ã™ ---
         const Enemy* target = nullptr;
         float nearestDistSq = homingRadius * homingRadius;
 
@@ -65,7 +65,7 @@ void Weapon::UpdateMovement(float dt, const std::vector<Enemy>& enemies)
             }
         }
 
-        // --- ƒ^[ƒQƒbƒg‚ª‚¢‚ê‚ÎAis•ûŒü‚ğ­‚µ‚¾‚¯‹È‚°‚é ---
+        // --- ã‚¿ãƒ¼ã‚²ãƒƒãƒˆãŒã„ã‚Œã°ã€é€²è¡Œæ–¹å‘ã‚’å°‘ã—ã ã‘æ›²ã’ã‚‹ ---
         if (target && speed > 0.0001f)
         {
             XMVECTOR targetPos = XMLoadFloat3(&target->position);
@@ -89,11 +89,11 @@ void Weapon::UpdateMovement(float dt, const std::vector<Enemy>& enemies)
                 newDir = currentDir;
             }
 
-            velV = newDir * speed; // ‘¬‚³‚Í•Ï‚¦‚¸AŒü‚«‚¾‚¯XV
+            velV = newDir * speed; // é€Ÿã•ã¯å¤‰ãˆãšã€å‘ãã ã‘æ›´æ–°
             XMStoreFloat3(&b.velocity, velV);
         }
 
-        // --- ˆÚ“® ---
+        // --- ç§»å‹• ---
         b.prevPosition = b.position;
         b.position.x += b.velocity.x * dt;
         b.position.y += b.velocity.y * dt;

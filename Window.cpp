@@ -1,4 +1,4 @@
-#include "Window.h"
+ï»¿#include "Window.h"
 #include <windowsx.h>
 #include "SceneManager.h"
 #include "imgui.h"
@@ -70,9 +70,9 @@ LRESULT CALLBACK Window::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         window = reinterpret_cast<Window*>(GetWindowLongPtr(hwnd, GWLP_USERDATA));
     }
 
-    // WM_SIZE ‚Í SceneManager ‚ðƒoƒCƒ“ƒh‚·‚é‘O(ƒEƒBƒ“ƒhƒE¶¬’†)‚É‚à”ò‚ñ‚Å‚­‚é‚Ì‚ÅA
-    // ‰º‚Ì sceneManager •K{‚ÌƒuƒƒbƒN‚Æ‚Í•ª‚¯‚Äˆ—‚·‚éB
-    // Å¬‰»‚Í 0x0 ‚Å—ˆ‚é‚½‚ß–³Ž‹‚·‚éBŽÀÛ‚ÌƒŠƒTƒCƒY‚ÍƒƒCƒ“ƒ‹[ƒv‘¤‚Ås‚¤B
+    // WM_SIZE ã¯ SceneManager ã‚’ãƒã‚¤ãƒ³ãƒ‰ã™ã‚‹å‰(ã‚¦ã‚£ãƒ³ãƒ‰ã‚¦ç”Ÿæˆä¸­)ã«ã‚‚é£›ã‚“ã§ãã‚‹ã®ã§ã€
+    // ä¸‹ã® sceneManager å¿…é ˆã®ãƒ–ãƒ­ãƒƒã‚¯ã¨ã¯åˆ†ã‘ã¦å‡¦ç†ã™ã‚‹ã€‚
+    // æœ€å°åŒ–ã¯ 0x0 ã§æ¥ã‚‹ãŸã‚ç„¡è¦–ã™ã‚‹ã€‚å®Ÿéš›ã®ãƒªã‚µã‚¤ã‚ºã¯ãƒ¡ã‚¤ãƒ³ãƒ«ãƒ¼ãƒ—å´ã§è¡Œã†ã€‚
     if (window && msg == WM_SIZE && wParam != SIZE_MINIMIZED)
     {
         window->pendingWidth = LOWORD(lParam);
