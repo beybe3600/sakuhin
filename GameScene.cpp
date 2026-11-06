@@ -1431,6 +1431,55 @@ void GameScene::EnterResult(ResultKind kind)
 
     // Enterを押しっぱなしでも即タイトルへ戻らないようにする
     prevEnterState = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
+
+    if (kind == ResultKind::Clear)
+    {
+        // 飛び立ちの準備。進路の水平方向と、そこから見て横の方向を求める
+        const ClearFlyOffParams& p = clearFlyOffParams;
+        XMFLOAT3 fwd;
+        XMStoreFloat3(&fwd, XMVector3Rotate(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), plane.GetRotation()));
+        float hx = fwd.x, hz = fwd.z;
+        const float hl = sqrtf(hx * hx + hz * hz);
+        if (hl > 1e-4f) { hx /= hl; hz /= hl; } else { hx = 0.0f; hz = 1.0f; }
+
+        // 右向き。今カメラがいる側へ置いて、キルカメラからの移動を小さくする
+        float rx = hz, rz = -hx;
+        if ((eye.x - center.x) * rx + (eye.z - center.z) * rz < 0.0f) { rx = -rx; rz = -rz; }
+
+        clearFlyOff.speed = (std::max)(plane.GetCurrentSpeed(), plane.baseSpeed);
+        clearFlyOff.eyeStart = eye;
+        clearFlyOff.eye = { center.x + rx * p.sideDistance,
+                            (std::max)(center.y + p.eyeHeight, seaLevel + 3.0f),
+                            center.z + rz * p.sideDistance };
+        // 注視点はキルカメラが見ていた残骸から始め、機体へ寄せていく
+        clearFlyOff.lookAt = killCam.pos;
+    }
+}
+
+// クリア後。自機はまっすぐ加速して飛び去り、カメラは横の固定位置からそれを映す。
+// 注視点は機体に遅れて追うので、速くなるほど機体が画面の端へ抜けていく
+void GameScene::UpdateClearFlyOff(float dt)
+{
+    const ClearFlyOffParams& p = clearFlyOffParams;
+
+    clearFlyOff.speed = (std::min)(p.maxSpeed, clearFlyOff.speed + p.accel * dt);
+    plane.UpdateFlyOff(dt, clearFlyOff.speed);
+    exhaust.Update(dt, 1.0f);   // 噴射炎を全開にする
+
+    const XMFLOAT3 pp = plane.GetPosition();
+    const float follow = 1.0f - expf(-p.lookSmooth * dt);
+    clearFlyOff.lookAt.x += (pp.x - clearFlyOff.lookAt.x) * follow;
+    clearFlyOff.lookAt.y += (pp.y - clearFlyOff.lookAt.y) * follow;
+    clearFlyOff.lookAt.z += (pp.z - clearFlyOff.lookAt.z) * follow;
+
+    // キルカメラの位置から横位置へなめらかに寄せる
+    float t = (std::min)(1.0f, resultTimer / p.blendDuration);
+    const float ease = t * t * (3.0f - 2.0f * t);
+    XMFLOAT3 eye;
+    eye.x = clearFlyOff.eyeStart.x + (clearFlyOff.eye.x - clearFlyOff.eyeStart.x) * ease;
+    eye.y = clearFlyOff.eyeStart.y + (clearFlyOff.eye.y - clearFlyOff.eyeStart.y) * ease;
+    eye.z = clearFlyOff.eyeStart.z + (clearFlyOff.eye.z - clearFlyOff.eyeStart.z) * ease;
+    camera.SetPose(eye, clearFlyOff.lookAt);
 }
 
 void GameScene::GetResultCameraPose(float radius, float height,
@@ -1458,6 +1507,13 @@ void GameScene::UpdateResult(float dt)
     //   止めると空中で固まったまま残り続ける。
     UpdateSmokeParticles(dt);
 
+    if (resultKind == ResultKind::Clear)
+    {
+        // クリアは飛び立ち。機体もカメラもここで動かす(周回はしない)
+        UpdateClearFlyOff(dt);
+    }
+    else
+    {
     // 決着後はスロットルを戻し、炎を通常サイズへ縮める
     exhaust.Update(dt, 0.0f);
 
@@ -1479,6 +1535,7 @@ void GameScene::UpdateResult(float dt)
     up.z = resultStartUp.z + (0.0f - resultStartUp.z) * ease;
 
     camera.SetPose(eye, lookAt, up);
+    }
 
     // 文字はカメラが寄り始めてから浮かび上がらせる
     resultTextAlpha = (std::min)(1.0f, resultTimer / resultTextFadeIn);

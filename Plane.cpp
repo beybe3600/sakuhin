@@ -265,6 +265,30 @@ void Plane::UpdateAutoPilot(float dt, float scale)
     isBoosting = false; // タイトル中は炎・煙・集中線を出さない
 }
 
+void Plane::UpdateFlyOff(float dt, float speed)
+{
+    // 旋回は止めたまま、機首の上下と傾きだけを水平へ戻す
+    pitch += (0.0f - pitch) * (1.0f - expf(-2.0f * dt));
+    tiltRoll += (0.0f - tiltRoll) * (1.0f - expf(-tiltSmooth * dt));
+
+    UpdateOrientation(dt);
+
+    XMMATRIX rotMat = XMMatrixRotationQuaternion(currentRotation);
+    XMVECTOR forwardV = XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat);
+    XMFLOAT3 forward;
+    XMStoreFloat3(&forward, forwardV);
+
+    position.x += forward.x * speed * dt;
+    position.y += forward.y * speed * dt;
+    position.z += forward.z * speed * dt;
+    if (position.y < minAltitude) position.y = minAltitude;
+
+    velocity = { forward.x * speed, forward.y * speed, forward.z * speed };
+
+    isBoosting = false;   // 炎は排気コーンの出力で出す。集中線・煙はプレイ中だけ
+    speedLineIntensity = (std::max)(speedLineIntensity - dt * 3.0f, 0.0f);
+}
+
 void Plane::UpdateFalling(float dt)
 {
     isBoosting = false;

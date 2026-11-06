@@ -154,6 +154,11 @@ private:
     KillCamState  killCam;
     float worldTimeScale = 1.0f;
 
+    // クリア画面の飛び立ち。EnterResult(Clear)で初期化する
+    ClearFlyOffParams clearFlyOffParams;
+    ClearFlyOffState  clearFlyOff;
+    void UpdateClearFlyOff(float dt);
+
     Phase phase = Phase::Title;
     bool  prevEnterState = false;
     float titleElapsed = 0.0f;      // PRESS ENTERの明滅用

@@ -27,6 +27,11 @@ public:
     // cameraRotationは撃墜された瞬間の値のまま動かさない(回すと画面ごと回ってしまう)。
     // 高度制限もかけないので、海面に届いたかどうかはGameSceneが判定する。
     void UpdateFalling(float dt);
+
+    // クリア後の飛び立ち。操縦は効かず、旋回をやめて今向いている方向へspeed(m/s)でまっすぐ進む。
+    // 機首は水平へ、傾きは0へなめらかに戻す。ここで姿勢を作り直すので、
+    // 撃墜時に急降下していても海へ突っ込まずに水平飛行へ移る。
+    void UpdateFlyOff(float dt, float speed);
     bool IsBoosting() const { return isBoosting; }
     XMFLOAT3 GetPosition() const { return position; }
     XMVECTOR GetRotation() const { return currentRotation; }
