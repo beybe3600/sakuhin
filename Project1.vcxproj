@@ -183,6 +183,8 @@
     <ClInclude Include="imgui\imstb_textedit.h" />
     <ClInclude Include="imgui\imstb_truetype.h" />
     <ClInclude Include="Missile.h" />
+    <ClInclude Include="MissileTypes.h" />
+    <ClInclude Include="Dodge.h" />
     <ClInclude Include="WaveSim.h" />
     <ClInclude Include="Model.h" />
     <ClInclude Include="ModelLoader.h" />

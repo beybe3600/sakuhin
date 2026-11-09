@@ -33,6 +33,9 @@ public:
     // 撃墜時に急降下していても海へ突っ込まずに水平飛行へ移る。
     void UpdateFlyOff(float dt, float speed);
     bool IsBoosting() const { return isBoosting; }
+    bool  IsRolling() const { return isRolling; }
+    float GetRollCooldownRemaining() const { return rollCooldownTimer; }
+    void  ResetRollCooldown() { rollCooldownTimer = 0.0f; }
     XMFLOAT3 GetPosition() const { return position; }
     XMVECTOR GetRotation() const { return currentRotation; }
     XMVECTOR GetCameraRotation() const { return cameraRotation; }
@@ -79,10 +82,12 @@ public:
 
     // ---- バレルロール ----
     float rollDuration = 0.6f;
+    float rollCooldown = 1.5f;   // ロールを始めてから、次に出せるまで(世界時間)
 
     // ---- 高度制限 ----
     float minAltitude = -120.0f; // 安全用の下限。海面(-100)より下に置き、墜落の判定はGameSceneが行う
-    float maxAltitude = 90.0f;  // 突き抜けられない上限
+    float maxAltitude = 90.0f;      // ここから上は危険空域。入れるがHPが減る(判定はGameScene)
+    float hardMaxAltitude = 150.0f; // 念のための天井。雲の上面(130)より上に置く
 
     // ---- タイトル用の自動操縦 ----
     float autoPilotSpeed = 8.0f;     // タイトル中の飛行速度
@@ -135,6 +140,7 @@ private:
     float rollTimer = 0.0f;
     float rollAngle = 0.0f;
     bool prevSpaceDown = false;
+    float rollCooldownTimer = 0.0f;
 
     float speedLineIntensity = 0.0f;
     float speedLineTime = 0.0f;

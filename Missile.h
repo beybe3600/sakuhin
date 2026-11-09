@@ -2,6 +2,7 @@
 #include <DirectXMath.h>
 #include <vector>
 #include "Enemy.h"
+#include "MissileTypes.h"
 using namespace DirectX;
 
 // ロックオンの進み具合。ミサイルを選んでいる間だけ進む。
@@ -12,24 +13,6 @@ enum class LockState
     None,       // 対象なし
     Acquiring,  // 対象を捉えている最中。progressが溜まっていく
     Locked      // 完了。撃てば追尾する
-};
-
-// 飛翔中のミサイル1発ぶん。
-// Bulletと分けているのは、追尾対象と誘導の有無という状態を持つため。
-struct Missile
-{
-    XMFLOAT3 position = { 0.0f, 0.0f, 0.0f };
-    XMFLOAT3 velocity = { 0.0f, 0.0f, 0.0f };
-    // 前フレームの位置。当たり判定と煙の軌跡はこことpositionを結んだ線分で扱う
-    XMFLOAT3 prevPosition = { 0.0f, 0.0f, 0.0f };
-
-    // enemiesの添字。-1なら無誘導で直進する。
-    // enemiesはInit()以外で要素が動かない(eraseされず、撃破はisDestroyedフラグ)ので、
-    // 添字で持っても壊れない。
-    int targetIndex = -1;
-
-    float lifeTime = 0.0f;
-    int damage = 5;
 };
 
 // ロックオンと、撃ったミサイルの管理。

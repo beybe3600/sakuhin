@@ -15,12 +15,14 @@ void Enemy::UpdateAI(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& player
     if (isDestroyed)
     {
         UpdateBullets(dt);
+        UpdateMissiles(dt, playerPos, playerVel);   // 撃墜後も飛び続ける
         return;
     }
 
     // クールダウンは状態に関係なく進める。
     // Attack中だけ減らすと、Searchを挟んだときに間隔が狂う
     if (fireCooldown > 0.0f) fireCooldown -= dt;
+    if (missileCooldown > 0.0f) missileCooldown -= dt;
 
     XMVECTOR pos = XMLoadFloat3(&position);
     XMVECTOR ppos = XMLoadFloat3(&playerPos);
@@ -73,6 +75,7 @@ void Enemy::UpdateAI(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& player
     }
 
     UpdateBullets(dt);
+    UpdateMissiles(dt, playerPos, playerVel);
 }
 
 void Enemy::EnterAttack()
@@ -231,6 +234,12 @@ XMFLOAT3 Enemy::PredictPlayerPos(const XMFLOAT3& playerPos, const XMFLOAT3& play
 
 void Enemy::TryFire(const XMFLOAT3& aimPoint, float distToPlayer)
 {
+    if (weapon == EnemyWeapon::Missile)
+    {
+        TryFireMissile(aimPoint, distToPlayer);
+        return;
+    }
+
     if (distToPlayer > fireRange) return;
     if (fireCooldown > 0.0f) return;
     if (shotsFiredThisPass >= shotsPerPass) return;
@@ -329,6 +338,57 @@ void Enemy::UpdateBullets(float dt)
         std::remove_if(bullets.begin(), bullets.end(),
             [this](const Bullet& b) { return b.lifeTime >= bulletLifeTime; }),
         bullets.end()
+    );
+}
+
+void Enemy::TryFireMissile(const XMFLOAT3& aimPoint, float distToPlayer)
+{
+    if (distToPlayer > fireRange) return;
+    if (missileCooldown > 0.0f) return;
+    if (shotsFiredThisPass >= shotsPerPass) return;
+    if ((int)missiles.size() >= missileMaxInFlight) return;
+
+    XMVECTOR pos = XMLoadFloat3(&position);
+    XMVECTOR toAim = XMLoadFloat3(&aimPoint) - pos;
+    float len = XMVectorGetX(XMVector3Length(toAim));
+    if (len < 0.0001f) return;
+
+    // 機首が自機の方を向いているときだけ撃つ(機銃と同じ理由)
+    XMVECTOR forward = XMVector3Rotate(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), rotation);
+    if (XMVectorGetX(XMVector3Dot(forward, toAim / len)) < cosf(missileFireHalfAngle)) return;
+
+    missileCooldown = missileInterval;
+    shotsFiredThisPass++;
+
+    Missile m;
+    XMStoreFloat3(&m.position, pos + forward * 2.0f);
+    m.prevPosition = m.position;
+    XMStoreFloat3(&m.velocity, forward * missileSpeed);   // 機首方向へ撃ち出し、あとは誘導で曲がる
+    m.damage = missileDamage;
+    m.targetsPlayer = true;
+    missiles.push_back(m);
+}
+
+void Enemy::UpdateMissiles(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& playerVel)
+{
+    for (auto& m : missiles)
+    {
+        if (m.targetsPlayer && !m.evaded)
+        {
+            HomeMissile(m, playerPos, playerVel, missileSpeed, missileNavConstant, missileMaxLateralAccel, dt);
+        }
+
+        m.prevPosition = m.position;
+        m.position.x += m.velocity.x * dt;
+        m.position.y += m.velocity.y * dt;
+        m.position.z += m.velocity.z * dt;
+        m.lifeTime += dt;
+    }
+
+    missiles.erase(
+        std::remove_if(missiles.begin(), missiles.end(),
+            [this](const Missile& m) { return m.lifeTime >= missileLifeTime; }),
+        missiles.end()
     );
 }
 

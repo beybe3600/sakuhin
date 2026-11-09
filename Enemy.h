@@ -3,6 +3,7 @@
 #include <vector>
 #include <algorithm>
 #include "Bullet.h"
+#include "MissileTypes.h"
 using namespace DirectX;
 
 enum class EnemyState
@@ -19,6 +20,13 @@ enum class AttackPhase
 {
     Engage,
     Breakaway
+};
+
+// 敵の主武器。ミサイルの敵は機銃を撃たない
+enum class EnemyWeapon
+{
+    Gun,
+    Missile
 };
 
 class Enemy
@@ -62,36 +70,51 @@ public:
 
     // ===== 索敵 =====
     EnemyState state = EnemyState::Patrol;
-    float sightRadius = 20.0f;      // 未捕捉時の索敵距離
-    float loseSightRadius = 55.0f;  // 捕捉後はここまで粘る
-    float sightHalfAngle = XM_PIDIV4;
-    float memoryDuration = 4.0f;    // 見失ってから追い続ける秒数(Search)
+    float sightRadius = 70.0f;      // 未捕捉時の索敵距離
+    float loseSightRadius = 120.0f; // 捕捉後はここまで粘る
+    float sightHalfAngle = 1.2217f; // 約70度
+    float memoryDuration = 6.0f;    // 見失ってから追い続ける秒数(Search)
 
     // ===== 戦闘機動 =====
     // 速度・旋回とも自機(ブースト42 / 旋回1.6)より必ず低く保つこと。
     // ここを上回ると「振り切れない・追いつけない」不利な張り付きが起きる。
-    float combatSpeed = 30.0f;      // 追尾中の速度。自機の巡航(12)より速く、ブースト(42)より遅い
-    float combatTurnRate = 1.1f;    // 追尾中の旋回レート上限(rad/s)
+    float combatSpeed = 38.0f;      // 追尾中の速度。自機の巡航(12)より速く、ブースト(42)より遅い
+    float combatTurnRate = 1.35f;   // 追尾中の旋回レート上限(rad/s)
 
-    int   shotsPerPass = 3;         // 1回の攻撃パスで撃つ弾数。撃ち切ったら離脱する
+    int   shotsPerPass = 6;         // 1回の攻撃パスで撃つ弾数。撃ち切ったら離脱する
     float engageTimeout = 6.0f;     // 撃ち切れなくてもこの秒数で離脱へ移る
     float breakawayRange = 14.0f;   // これより近づいたら撃ち切る前でも離脱
-    float breakawayDuration = 1.6f; // 最低限この秒数は離脱を続ける
+    float breakawayDuration = 1.0f; // 最低限この秒数は離脱を続ける
     float breakawaySpeedMul = 1.4f; // 離脱中だけ加速して距離を作る
     float repositionDist = 35.0f;   // ここまで離れたら再突入
-    float repositionTimeout = 5.0f; // 離れられなくても最終的に再突入させる保険
+    float repositionTimeout = 2.5f; // 離れられなくても最終的に再突入させる保険
 
-    float fireRange = 45.0f;
-    float fireHalfAngle = 0.2094f;  // 約12度。機首が捉えているときだけ撃つ
+    float fireRange = 75.0f;
+    float fireHalfAngle = 0.2618f;  // 約15度。機首が捉えているときだけ撃つ
     float leadFactor = 1.0f;        // 偏差射撃の強さ。0で直射
 
     // ===== 攻撃用の弾 =====
     std::vector<Bullet> bullets;
     float fireCooldown = 0.0f;
-    float fireInterval = 0.45f;   // 1パス内の連射間隔
+    float fireInterval = 0.2f;    // 1パス内の連射間隔
     float bulletSpeed = 70.0f;
     float bulletLifeTime = 4.0f;
     int bulletDamage = 1;
+
+    // ===== ミサイル(weapon == Missile のとき) =====
+    // 機銃と同じく1パスにshotsPerPass発まで。fireRange内で機首が向いたら撃つ
+    EnemyWeapon weapon = EnemyWeapon::Gun;
+    std::vector<Missile> missiles;
+    float missileCooldown = 0.0f;
+    float missileInterval = 3.0f;          // 発射間隔
+    int   missileMaxInFlight = 1;          // 飛翔中の上限。重なって回避が成立しなくなるのを防ぐ
+    float missileSpeed = 45.0f;            // 自機のブースト(42)をわずかに上回る
+    float missileLifeTime = 8.0f;
+    int   missileDamage = 3;
+    float missileNavConstant = 3.0f;
+    float missileMaxLateralAccel = 120.0f; // 自機のミサイル(260)より鈍く、曲がりきれず外れうる
+    float missileProximityFuse = 3.0f;
+    float missileFireHalfAngle = 0.5236f;  // 30度。誘導で曲がるので、機銃より広く構える
 
     void Update(float dt);
     void UpdateAI(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& playerVel);
@@ -144,6 +167,8 @@ private:
     void UpdateCombat(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& playerVel);
     void UpdateSearch(float dt);
     void UpdateBullets(float dt);
+    void UpdateMissiles(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& playerVel);
+    void TryFireMissile(const XMFLOAT3& aimPoint, float distToPlayer);
     void EnterAttack();
     void EnterPatrol();
     XMFLOAT3 PredictPlayerPos(const XMFLOAT3& playerPos, const XMFLOAT3& playerVel, float dist) const;

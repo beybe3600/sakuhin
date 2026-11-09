@@ -26,11 +26,14 @@ void Plane::OnMouseMove(int x, int y)
 
 void Plane::UpdateBarrelRoll(float dt)
 {
+    if (rollCooldownTimer > 0.0f) rollCooldownTimer -= dt;
+
     bool spaceDown = (GetAsyncKeyState(VK_SPACE) & 0x8000) != 0;
-    if (spaceDown && !prevSpaceDown && !isRolling)
+    if (spaceDown && !prevSpaceDown && !isRolling && rollCooldownTimer <= 0.0f)
     {
         isRolling = true;
         rollTimer = 0.0f;
+        rollCooldownTimer = rollCooldown;
 
         // 押した瞬間の傾き方向に合わせて回転方向を決定
         const float deadzone = 0.05f; // ほぼ水平とみなす範囲
@@ -212,9 +215,10 @@ void Plane::UpdateMovement(float dt)
     {
         position.y = minAltitude;
     }
-    else if (position.y > maxAltitude)
+    else if (position.y > hardMaxAltitude)
     {
-        position.y = maxAltitude;
+        // maxAltitudeより上は危険空域として通す。ここは突き抜け防止の最後の壁
+        position.y = hardMaxAltitude;
     }
 
     // --- 速度ベクトルを保存 ---

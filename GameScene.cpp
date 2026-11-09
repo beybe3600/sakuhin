@@ -59,6 +59,11 @@ void GameScene::Init()
 
     firstEngineUpdate = true;
 
+    ceilingTimer = 0.0f;
+    ceilingDanger = 0.0f;
+    damageFlash = 0.0f;
+    ResetDodge();
+
     if (playerModel.LoadFromFile(renderer, "Assets/StarSparrow/StarSparrow01.obj"))
     {
         playerModel.LoadTexture(renderer, L"Assets/StarSparrow/Textures/StarSparrow_Blue.png");
@@ -105,6 +110,12 @@ void GameScene::Init()
     e2.patrolRadiusXZ = 90.0f;
     e2.patrolRadiusY = 25.0f;
     e2.speed = 40.0f;
+    // ミサイル型: 遠くから1発撃っては離脱する。射程と索敵が短いと撃つ前に近づきすぎる
+    e2.weapon = EnemyWeapon::Missile;
+    e2.shotsPerPass = 1;
+    e2.fireRange = 120.0f;
+    e2.sightRadius = 130.0f;
+    e2.loseSightRadius = 170.0f;
     enemies.push_back(e2);
 
     // ★空・海・炎テクスチャはWinMain側でRenderer初期化直後に1回だけ読み込むので、ここでは何もしない
@@ -188,8 +199,19 @@ void GameScene::DrawPlaneDebugUI()
     ImGui::DragFloat(u8"バンク旋回の効き", &plane.bankTurnRate, 0.05f, 0.0f, 10.0f);
     ImGui::SetItemTooltip(u8"傾けたときに機首が回り込む強さ。旋回角速度 = この値 × sin(傾き)");
 
+    ImGui::SeparatorText(u8"時間(確認用)");
+    ImGui::SliderFloat(u8"世界の速さ", &debugWorldTimeScale, 0.05f, 1.0f);
+    ImGui::SetItemTooltip(u8"プレイ中の世界(自機・敵・弾)の速さ。1.0が通常");
+
+    ImGui::SeparatorText(u8"ミサイル回避");
+    ImGui::Text(u8"状態: %d  着弾まで: %.2f  速さ: %.2f", (int)dodge.phase, dodge.tti, dodge.scale);
+    ImGui::DragFloat(u8"警報(着弾の何秒前)", &dodgeParams.alertTime, 0.05f, 0.1f, 10.0f);
+    ImGui::DragFloat(u8"スロー(着弾の何秒前)", &dodgeParams.slowTime, 0.02f, 0.1f, 5.0f);
+    ImGui::DragFloat(u8"スロー中の速さ", &dodgeParams.slowScale, 0.01f, 0.05f, 1.0f);
+
     ImGui::SeparatorText(u8"バレルロール(Space)");
     ImGui::DragFloat(u8"1回転にかかる時間", &plane.rollDuration, 0.01f, 0.1f, 3.0f);
+    ImGui::DragFloat(u8"ロールのクールダウン", &plane.rollCooldown, 0.05f, 0.0f, 10.0f);
 
     ImGui::SeparatorText(u8"撃墜");
     ImGui::DragFloat(u8"落下の重力", &plane.fallGravity, 0.5f, 0.0f, 100.0f);
@@ -204,6 +226,14 @@ void GameScene::DrawPlaneDebugUI()
     ImGui::SeparatorText(u8"高度制限");
     ImGui::DragFloat(u8"最低高度", &plane.minAltitude, 0.5f, -300.0f, 0.0f);
     ImGui::DragFloat(u8"最高高度", &plane.maxAltitude, 0.5f, 0.0f, 300.0f);
+    ImGui::SetItemTooltip(u8"ここから上は危険空域。入れるがHPが減っていく");
+    ImGui::DragFloat(u8"絶対上限", &plane.hardMaxAltitude, 0.5f, 0.0f, 400.0f);
+    ImGui::SetItemTooltip(u8"これより上へは行けない。最高高度より上に置くこと");
+    ImGui::DragFloat(u8"危険度が最大になる深さ", &ceilingRampHeight, 0.5f, 1.0f, 200.0f);
+    ImGui::DragFloat(u8"ダメージ間隔(浅い)", &ceilingIntervalSlow, 0.05f, 0.1f, 10.0f);
+    ImGui::DragFloat(u8"ダメージ間隔(深い)", &ceilingIntervalFast, 0.05f, 0.1f, 10.0f);
+    ImGui::DragFloat(u8"ダメージ時の揺れ", &shakeOnCeilingDamage, 0.05f, 0.0f, 2.0f);
+    ImGui::Text(u8"HP: %d / %d   危険度: %.2f", plane.GetHP(), plane.maxHp, ceilingDanger);
 
     ImGui::SeparatorText(u8"タイトルの自動操縦");
     ImGui::DragFloat(u8"自動操縦の速度", &plane.autoPilotSpeed, 0.5f, 0.0f, 100.0f);
@@ -221,8 +251,15 @@ void GameScene::DrawPlaneDebugUI()
         plane.tiltSmooth = 6.0f;
         plane.bankTurnRate = 1.6f;
         plane.rollDuration = 0.6f;
+        debugWorldTimeScale = 1.0f;
+        plane.rollCooldown = 1.5f;
         plane.minAltitude = -120.0f;
         plane.maxAltitude = 90.0f;
+        plane.hardMaxAltitude = 150.0f;
+        ceilingRampHeight = 40.0f;
+        ceilingIntervalSlow = 1.5f;
+        ceilingIntervalFast = 0.4f;
+        shakeOnCeilingDamage = 0.3f;
         plane.autoPilotSpeed = 8.0f;
         plane.autoPilotYawRate = 0.35f;
         plane.fallGravity = 25.0f;
@@ -281,6 +318,17 @@ void GameScene::DrawDebugUI()
             ImGui::DragInt(u8"1パスの弾数", &e.shotsPerPass, 0.1f, 1, 20);
             ImGui::SetItemTooltip(u8"これだけ撃ったら必ず離脱する");
             ImGui::DragFloat(u8"連射間隔", &e.fireInterval, 0.01f, 0.05f, 3.0f);
+            int weaponIdx = (int)e.weapon;
+            if (ImGui::Combo(u8"武器", &weaponIdx, u8"機銃\0ミサイル\0"))
+                e.weapon = (EnemyWeapon)weaponIdx;
+            if (e.weapon == EnemyWeapon::Missile)
+            {
+                ImGui::DragFloat(u8"ミサイル間隔", &e.missileInterval, 0.1f, 0.5f, 30.0f);
+                ImGui::DragFloat(u8"ミサイル速度", &e.missileSpeed, 0.5f, 10.0f, 200.0f);
+                ImGui::DragInt(u8"ミサイル威力", &e.missileDamage, 0.1f, 1, 10);
+                ImGui::DragFloat(u8"ミサイル横G上限", &e.missileMaxLateralAccel, 1.0f, 10.0f, 500.0f);
+                ImGui::DragFloat(u8"ミサイル信管半径", &e.missileProximityFuse, 0.1f, 0.0f, 20.0f);
+            }
             ImGui::DragFloat(u8"接敵の時間切れ", &e.engageTimeout, 0.1f, 0.5f, 30.0f);
             ImGui::SetItemTooltip(u8"撃てないまま張り付くのを防ぐ保険");
             ImGui::DragFloat(u8"離脱に入る距離", &e.breakawayRange, 0.5f, 0.0f, 100.0f);
@@ -1005,6 +1053,129 @@ void GameScene::DrawWeaponHud()
     ImGui::PopStyleColor();
 }
 
+// 危険空域の警告とHPゲージ。BackgroundDrawListに描くので透明ウィンドウはいらず、
+// ImGuiのウィンドウ(レーダー・デバッグ)より奥、3Dより手前に出る
+void GameScene::DrawCeilingWarning()
+{
+    ImGuiIO& io = ImGui::GetIO();
+    const float time = (float)ImGui::GetTime();   // 点滅用。スローの影響を受けない実時間
+    damageFlash = (std::max)(0.0f, damageFlash - io.DeltaTime * 3.0f);
+
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    const ImVec2 sz = io.DisplaySize;
+
+    // ---- 画面端の赤み: 危険度×点滅 + ダメージの瞬間のフラッシュ ----
+    const float pulse = 0.75f + 0.25f * sinf(time * 8.0f);
+    const float a = (std::min)(ceilingDanger * pulse * 0.6f + damageFlash * 0.5f, 1.0f);
+    if (a > 0.01f)
+    {
+        const ImU32 red = IM_COL32(220, 20, 20, (int)(a * 255.0f));
+        const ImU32 clr = IM_COL32(220, 20, 20, 0);
+        const float w = sz.x * 0.18f;
+        const float h = sz.y * 0.22f;
+        // 色の並びは 左上・右上・右下・左下。外側を赤、内側を透明にする
+        dl->AddRectFilledMultiColor(ImVec2(0.0f, 0.0f),       ImVec2(sz.x, h),    red, red, clr, clr); // 上
+        dl->AddRectFilledMultiColor(ImVec2(0.0f, sz.y - h),   ImVec2(sz.x, sz.y), clr, clr, red, red); // 下
+        dl->AddRectFilledMultiColor(ImVec2(0.0f, 0.0f),       ImVec2(w, sz.y),    red, clr, clr, red); // 左
+        dl->AddRectFilledMultiColor(ImVec2(sz.x - w, 0.0f),   ImVec2(sz.x, sz.y), clr, red, red, clr); // 右
+    }
+
+    // ---- 警告文字。危険空域にいる間だけ点滅させる ----
+    if (ceilingDanger > 0.05f && fmodf(time, 0.6f) < 0.4f)
+    {
+        const char* text = u8"高度警告  降下せよ";
+        const float fontSize = 30.0f;
+        const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, text);
+        dl->AddText(ImGui::GetFont(), fontSize, ImVec2((sz.x - ts.x) * 0.5f, sz.y * 0.25f),
+                    IM_COL32(255, 60, 50, 255), text);
+    }
+
+    // ---- HPゲージ。武器表示(左下)の上に並べる ----
+    const float hudMargin = 24.0f;
+    const float x = hudMargin;
+    const float y = sz.y - hudMargin - 24.0f * 2.0f - 22.0f;
+    dl->AddText(ImVec2(x, y - 4.0f), IM_COL32(200, 200, 200, 200), "HP");
+    for (int i = 0; i < plane.maxHp; i++)
+    {
+        const bool alive = i < plane.GetHP();
+        // 減った瞬間は残りのマスも赤く光らせ、どこが減ったか目で追えるようにする
+        ImU32 col = alive ? IM_COL32(90, 255, 170, 230) : IM_COL32(120, 40, 40, 160);
+        if (alive && damageFlash > 0.0f)
+            col = IM_COL32(255, (int)(255 - 200 * damageFlash), (int)(170 - 130 * damageFlash), 230);
+        const float bx = x + 32.0f + i * 22.0f;
+        dl->AddRectFilled(ImVec2(bx, y), ImVec2(bx + 18.0f, y + 10.0f), col);
+    }
+}
+
+void GameScene::DrawDodgeHud(const XMMATRIX& view)
+{
+    ImGuiIO& io = ImGui::GetIO();
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    const ImVec2 sz = io.DisplaySize;
+    const float time = (float)ImGui::GetTime();   // 点滅は実時間
+    ImFont* font = ImGui::GetFont();
+
+    if (dodge.phase == DodgePhase::Idle) return;
+    const bool slow = (dodge.phase == DodgePhase::Slow);
+
+    // 画面端の赤み
+    const float pulse = 0.6f + 0.4f * sinf(time * (slow ? 14.0f : 8.0f));
+    const float a = (slow ? 0.55f : 0.3f) * pulse;
+    const ImU32 red = IM_COL32(220, 20, 20, (int)(a * 255.0f));
+    const ImU32 clr = IM_COL32(220, 20, 20, 0);
+    const float w = sz.x * 0.16f, h = sz.y * 0.2f;
+    dl->AddRectFilledMultiColor(ImVec2(0, 0),         ImVec2(sz.x, h),    red, red, clr, clr);
+    dl->AddRectFilledMultiColor(ImVec2(0, sz.y - h),  ImVec2(sz.x, sz.y), clr, clr, red, red);
+    dl->AddRectFilledMultiColor(ImVec2(0, 0),         ImVec2(w, sz.y),    red, clr, clr, red);
+    dl->AddRectFilledMultiColor(ImVec2(sz.x - w, 0),  ImVec2(sz.x, sz.y), clr, red, red, clr);
+
+    // ミサイルの方向。画面中心の周りの円周上に三角を出す(真後ろでも同じ処理で出る)
+    {
+        const XMFLOAT3 tp = { dodge.threatPos[0], dodge.threatPos[1], dodge.threatPos[2] };
+        const XMVECTOR v = XMVector3TransformCoord(XMLoadFloat3(&tp), view);
+        const float ang = atan2f(XMVectorGetX(v), XMVectorGetY(v));   // 上が0、右が正
+        const ImVec2 dir(sinf(ang), -cosf(ang));
+        const ImVec2 perp(-dir.y, dir.x);
+        const ImVec2 c(sz.x * 0.5f, sz.y * 0.5f);
+        const float R = (std::min)(sz.x, sz.y) * 0.32f;
+        const ImVec2 tip(c.x + dir.x * R, c.y + dir.y * R);
+        dl->AddTriangleFilled(
+            ImVec2(tip.x + dir.x * 18.0f, tip.y + dir.y * 18.0f),
+            ImVec2(tip.x - dir.x * 10.0f + perp.x * 12.0f, tip.y - dir.y * 10.0f + perp.y * 12.0f),
+            ImVec2(tip.x - dir.x * 10.0f - perp.x * 12.0f, tip.y - dir.y * 10.0f - perp.y * 12.0f),
+            IM_COL32(255, 70, 50, 240));
+    }
+
+    if (!slow)
+    {
+        if (fmodf(time, 0.5f) < 0.35f)
+        {
+            const char* text = u8"ミサイル警報";
+            const float fs = 30.0f;
+            const ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, text);
+            dl->AddText(font, fs, ImVec2((sz.x - ts.x) * 0.5f, sz.y * 0.2f), IM_COL32(255, 60, 50, 255), text);
+        }
+        return;
+    }
+
+    // ---- スロー中: 押すタイミングでSPACEだけを出す ----
+    const bool rolling = plane.IsRolling();
+    const bool inZone  = dodge.tti <= plane.rollDuration;   // 今押せば、着弾の瞬間にロールが続いている
+    const float cd     = plane.GetRollCooldownRemaining();
+    const float cx = sz.x * 0.5f, top = sz.y * 0.6f;
+
+    if (inZone && !rolling)
+    {
+        // クールダウンが残っていて押せないときは灰色にする
+        const ImU32 keyCol = (cd > 0.0f) ? IM_COL32(150, 150, 150, 220)
+                                         : IM_COL32(255, 230, 80, 255);
+        dl->AddRectFilled(ImVec2(cx - 70.0f, top), ImVec2(cx + 70.0f, top + 52.0f), IM_COL32(20, 20, 20, 190), 6.0f);
+        dl->AddRect(ImVec2(cx - 70.0f, top), ImVec2(cx + 70.0f, top + 52.0f), keyCol, 6.0f, 0, 3.0f);
+        const ImVec2 ks = font->CalcTextSizeA(30.0f, FLT_MAX, 0.0f, "SPACE");
+        dl->AddText(font, 30.0f, ImVec2(cx - ks.x * 0.5f, top + 11.0f), keyCol, "SPACE");
+    }
+}
+
 void GameScene::DrawOverlayText(const char* mainText, const char* subText,
                                 float alpha, float r, float g, float b)
 {
@@ -1232,7 +1403,9 @@ bool GameScene::CheckClearCondition() const
 void GameScene::Update(float dt)
 {
     // キルカメラ中だけ世界を遅くする。カメラ・シェイクは実時間のdtのまま
-    worldTimeScale = (phase == Phase::KillCam) ? KillCamTimeScale(killCamParams, killCam.timer) : 1.0f;
+    worldTimeScale = (phase == Phase::KillCam) ? KillCamTimeScale(killCamParams, killCam.timer)
+                   : (phase == Phase::Playing) ? debugWorldTimeScale * dodge.scale
+                   : 1.0f;
     const float wdt = dt * worldTimeScale;
 
     sceneTime += wdt;
@@ -1324,7 +1497,11 @@ void GameScene::ClearProjectiles()
     weapon.Clear();
     missiles.Clear();
     for (auto& e : enemies)
+    {
         e.bullets.clear();
+        e.missiles.clear();
+    }
+    ResetDodge();   // 飛翔体が無くなるので、警報とスローも解除する
 }
 
 bool GameScene::IsPlaneVisible() const
@@ -1702,6 +1879,11 @@ void GameScene::UpdateTransition(float dt)
         titleTextAlpha = 0.0f;
         // Enterを押しっぱなしでもゲーム側が誤反応しないよう、状態を引き継ぐ
         prevEnterState = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
+        // 前のプレイで危険空域にいたまま終わっても、赤が残った状態で始まらないように
+        ceilingTimer = 0.0f;
+        ceilingDanger = 0.0f;
+        damageFlash = 0.0f;
+        ResetDodge();
         phase = Phase::Playing;
     }
 }
@@ -1885,6 +2067,60 @@ void GameScene::ResolveCollisions()
             ++i;
         }
     }
+
+    // ---- 敵ミサイル：海面 → 自機(近接信管) ----
+    for (int ei = 0; ei < (int)enemies.size(); ei++)
+    {
+        auto& enemyMissiles = enemies[ei].missiles;
+        for (size_t i = 0; i < enemyMissiles.size(); )
+        {
+            Missile& m = enemyMissiles[i];
+            float t = 0.0f;
+
+            if (CrossesSea(m.prevPosition, m.position, seaLevel, t))
+            {
+                HitEvent ev{ HitEvent::Kind::EnemyMissileHitSea };
+                ev.pos = LerpPoint(m.prevPosition, m.position, t);
+                ev.dir = DirectionOf(m.velocity);
+                hitEvents.push_back(ev);
+                enemyMissiles.erase(enemyMissiles.begin() + i);
+                continue;
+            }
+
+            if (m.evaded) { ++i; continue; }   // 通過済み。起爆しない
+
+            if (SegmentVsSphere(m.prevPosition, m.position, planePos,
+                                plane.hitRadius + enemies[ei].missileProximityFuse, t))
+            {
+                if (plane.IsRolling())
+                {
+                    // ロール中に起爆距離へ入った: 回避。追尾を切り、短い寿命で消す
+                    m.evaded = true;
+                    m.lifeTime = (std::max)(m.lifeTime, enemies[ei].missileLifeTime - 2.0f);
+                    HitEvent ev{ HitEvent::Kind::EnemyMissileEvaded };
+                    ev.pos = LerpPoint(m.prevPosition, m.position, t);
+                    ev.dir = DirectionOf(m.velocity);
+                    ev.enemyIndex = ei;
+                    hitEvents.push_back(ev);
+                    ++i;
+                    continue;
+                }
+
+                HitEvent ev{ HitEvent::Kind::EnemyMissileHitPlayer };
+                ev.pos = LerpPoint(m.prevPosition, m.position, t);
+                ev.dir = DirectionOf(m.velocity);
+                ev.vel = plane.GetVelocity();
+                ev.enemyIndex = ei;   // 撃ってきた敵
+                hitEvents.push_back(ev);
+
+                plane.TakeDamage(m.damage);
+                enemyMissiles.erase(enemyMissiles.begin() + i);
+                continue;
+            }
+
+            ++i;
+        }
+    }
 }
 
 // 撃墜された瞬間を拾う。TakeDamageの戻り値ではなく状態の変化で見るので、
@@ -1955,6 +2191,39 @@ bool GameScene::CheckPlaneHitSea()
     return true;
 }
 
+// 上限高度より上の危険空域にいる間、深さに応じた間隔でHPを1ずつ削る。
+// HPが0になった場合は通常の死亡経路(DetectPlayerKill→Falling)にそのまま流す
+void GameScene::UpdateCeilingDamage(float dt)
+{
+    const float over = plane.GetPosition().y - plane.maxAltitude;
+    const float ramp = (std::max)(ceilingRampHeight, 0.001f);
+    const float depth = (std::min)((std::max)(over / ramp, 0.0f), 1.0f);
+
+    // 赤の濃さは急に切り替えず追従させる。境界を越えた瞬間から少し赤くして気づかせる
+    const float target = (over > 0.0f) ? 0.35f + 0.65f * depth : 0.0f;
+    ceilingDanger += (target - ceilingDanger) * (1.0f - expf(-6.0f * dt));
+
+    if (over <= 0.0f)
+    {
+        ceilingTimer = 0.0f;   // 出たら間隔はやり直し。出入りを繰り返しても即ダメージにはしない
+        return;
+    }
+
+    const float interval = ceilingIntervalSlow + (ceilingIntervalFast - ceilingIntervalSlow) * depth;
+    ceilingTimer += dt;
+    if (ceilingTimer >= interval && !plane.IsDead())
+    {
+        ceilingTimer -= interval;
+        plane.TakeDamage(1);
+
+        HitEvent ev{ HitEvent::Kind::PlayerCeilingDamage };
+        ev.pos = plane.GetPosition();
+        ev.vel = plane.GetVelocity();
+        ev.dir = DirectionOf(ev.vel);
+        hitEvents.push_back(ev);
+    }
+}
+
 // 今フレームの出来事に見た目を付ける
 void GameScene::HandleHitEvents()
 {
@@ -1998,9 +2267,21 @@ void GameScene::HandleHitEvents()
             effects.SpawnExplosion(pos, vel, effects.crashExplosionScale);
             break;
         }
+        case HitEvent::Kind::EnemyMissileEvaded:
+            dodge.successTimer = dodgeParams.successTextTime;
+            break;
+        case HitEvent::Kind::EnemyMissileHitSea: SpawnSplash(ev.pos, splashMissileScale); break;
+        case HitEvent::Kind::EnemyMissileHitPlayer:
+            effects.SpawnImpact(ev.pos, ev.dir, ev.vel, effects.missileImpactScale, true);
+            camera.AddShake(shakeOnPlayerHit);
+            break;
         case HitEvent::Kind::PlayerHit:
             // 1フレームに複数発当たっても、上限(shakeMax)があるので揺れすぎない
             camera.AddShake(shakeOnPlayerHit);
+            break;
+        case HitEvent::Kind::PlayerCeilingDamage:
+            camera.AddShake(shakeOnCeilingDamage);
+            damageFlash = 1.0f;
             break;
         default:
             break;
@@ -2008,11 +2289,81 @@ void GameScene::HandleHitEvents()
     }
 }
 
+// 敵ミサイルのうち、最も早く起爆距離に入るものの着弾までの時間(世界時間)。無ければ巨大値
+float GameScene::FindMissileThreat(XMFLOAT3& outPos) const
+{
+    const XMFLOAT3 planePos = plane.GetPosition();
+    const XMFLOAT3 planeVel = plane.GetVelocity();
+    float best = 1.0e9f;
+
+    for (const Enemy& e : enemies)
+    {
+        for (const Missile& m : e.missiles)
+        {
+            if (!m.targetsPlayer || m.evaded) continue;
+
+            const XMVECTOR rel = XMLoadFloat3(&m.position) - XMLoadFloat3(&planePos);
+            const float dist = XMVectorGetX(XMVector3Length(rel));
+            if (dist < 0.001f) { outPos = m.position; return 0.0f; }
+
+            // 近づく速さ。離れていく(または横切る)ミサイルは脅威にしない
+            const XMVECTOR relVel = XMLoadFloat3(&m.velocity) - XMLoadFloat3(&planeVel);
+            const float closing = -XMVectorGetX(XMVector3Dot(relVel, rel / dist));
+            if (closing <= 1.0f) continue;
+
+            const float tti = (std::max)(0.0f, dist - (plane.hitRadius + e.missileProximityFuse)) / closing;
+            if (tti < best)
+            {
+                best = tti;
+                outPos = m.position;
+            }
+        }
+    }
+    return best;
+}
+
+// dtは実時間。警報・スローの状態を決め、世界の速さ(dodge.scale)を滑らかに動かす
+void GameScene::UpdateDodge(float dt)
+{
+    const DodgeParams& p = dodgeParams;
+    XMFLOAT3 threatPos = { 0.0f, 0.0f, 0.0f };
+    const float tti = FindMissileThreat(threatPos);
+
+    const DodgePhase prev = dodge.phase;
+    DodgePhase next;
+    // Slowを抜けるときだけ余裕を持たせ、境界で入り直しを繰り返さない
+    if (tti <= p.slowTime || (prev == DodgePhase::Slow && tti <= p.slowTime * 1.5f)) next = DodgePhase::Slow;
+    else if (tti <= p.alertTime)                                                      next = DodgePhase::Alert;
+    else                                                                              next = DodgePhase::Idle;
+
+    // スローに入る時点でクールダウンが残っていたら、回避の機会を奪わないよう回復させる
+    if (next == DodgePhase::Slow && prev != DodgePhase::Slow && !plane.IsRolling())
+        plane.ResetRollCooldown();
+
+    dodge.phase = next;
+    dodge.tti = tti;
+    dodge.threatPos[0] = threatPos.x;
+    dodge.threatPos[1] = threatPos.y;
+    dodge.threatPos[2] = threatPos.z;
+
+    const float target = (next == DodgePhase::Slow) ? p.slowScale : 1.0f;
+    const float duration = (target < dodge.scale) ? p.slowIn : p.slowOut;
+    const float rate = (1.0f - p.slowScale) / (std::max)(duration, 0.01f);
+    dodge.scale = MoveToward(dodge.scale, target, rate * dt);
+
+    dodge.successTimer = (std::max)(0.0f, dodge.successTimer - dt);
+}
+
+void GameScene::ResetDodge()
+{
+    dodge = DodgeState{};
+}
+
 // ミサイルの尾部(ノズル)がこのフレームに動いた線分に沿って煙を出す
 void GameScene::EmitMissileTrails()
 {
     const float tailOffset = missileLength * 0.5f;   // 位置はモデルの中心なので、全長の半分だけ後ろへずらす
-    for (const Missile& m : missiles.GetMissiles())
+    auto emit = [&](const Missile& m)
     {
         XMFLOAT3 dir;
         XMStoreFloat3(&dir, XMVector3Normalize(XMLoadFloat3(&m.velocity)));
@@ -2023,7 +2374,10 @@ void GameScene::EmitMissileTrails()
                               m.position.y - dir.y * tailOffset,
                               m.position.z - dir.z * tailOffset };
         effects.EmitMissileTrail(from, to, m.velocity);
-    }
+    };
+    for (const Missile& m : missiles.GetMissiles()) emit(m);
+    for (const Enemy& e : enemies)
+        for (const Missile& m : e.missiles) emit(m);
 }
 
 void GameScene::DrawEffectDebugUI()
@@ -2107,8 +2461,11 @@ void GameScene::DrawEffectDebugUI()
 
 void GameScene::UpdatePlaying(float dt)
 {
+    // 世界側(自機・敵・弾・煙)はスロー時に遅くなる。カメラ・FOVは実時間のdtのまま
+    const float wdt = dt * worldTimeScale;
+
     PROFILE_BEGIN(u8"自機・カメラ");
-    plane.Update(dt);
+    plane.Update(wdt);
     // 右クリックを押している間だけ後方確認。調整モード中はマウスをUIに使うので無効
     const bool lookBack = !adjustMode && (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
     camera.FollowTarget(plane.GetPosition(), plane.GetCameraRotation(), dt, plane.IsBoosting(), lookBack);
@@ -2155,16 +2512,16 @@ void GameScene::UpdatePlaying(float dt)
     }
 
     PROFILE_BEGIN(u8"武器");
-    weapon.Update(dt, firing, gunWorldPositions, forwardV, enemies);
+    weapon.Update(wdt, firing, gunWorldPositions, forwardV, enemies);
 
     // 飛翔中のミサイルは、選択中かどうかに関わらず進める。
     // ここを分岐の中に入れると、武器を切り替えた瞬間に空中で静止する
-    missiles.UpdateMissiles(dt, enemies);
+    missiles.UpdateMissiles(wdt, enemies);
 
     // ロックが進むのはミサイルを選んでいる間だけ
     if (currentWeapon == WeaponType::Missile)
     {
-        missiles.UpdateLockOn(dt, planePos, forwardV, enemies);
+        missiles.UpdateLockOn(wdt, planePos, forwardV, enemies);
         missiles.TryFire(triggerPressed, missileWorldPositions, forwardV);
     }
     PROFILE_END();
@@ -2180,11 +2537,11 @@ void GameScene::UpdatePlaying(float dt)
     }
 
     XMFLOAT3 planeVel = { 0.0f, 0.0f, 0.0f };
-    if (!firstPlaneUpdate && dt > 0.0001f)
+    if (!firstPlaneUpdate && wdt > 0.0001f)
     {
-        planeVel.x = (planePos.x - prevPlanePos.x) / dt;
-        planeVel.y = (planePos.y - prevPlanePos.y) / dt;
-        planeVel.z = (planePos.z - prevPlanePos.z) / dt;
+        planeVel.x = (planePos.x - prevPlanePos.x) / wdt;
+        planeVel.y = (planePos.y - prevPlanePos.y) / wdt;
+        planeVel.z = (planePos.z - prevPlanePos.z) / wdt;
     }
 
     if (plane.IsBoosting())
@@ -2250,7 +2607,7 @@ void GameScene::UpdatePlaying(float dt)
     PROFILE_BEGIN(u8"敵AI");
     for (auto& e : enemies)
     {
-        e.UpdateAI(dt, planePos, plane.GetVelocity());
+        e.UpdateAI(wdt, planePos, plane.GetVelocity());
     }
     PROFILE_END();
 
@@ -2262,21 +2619,26 @@ void GameScene::UpdatePlaying(float dt)
     hitEvents.clear();
     ResolveCollisions();
     const bool crashedIntoSea = CheckPlaneHitSea();
+    // hitEvents.clear()より後、DetectPlayerKillより前。HPが0になったフレームで死亡を拾うため
+    UpdateCeilingDamage(wdt);
     DetectEnemyKills();
     DetectPlayerKill();
     PROFILE_END();
 
     HandleHitEvents();
 
+    // 回避の状態は実時間dtで進める(スローで世界が遅くなっても、演出の長さは変わらない)
+    UpdateDodge(dt);
+
     prevPlanePos = planePos;
     firstPlaneUpdate = false;
 
     PROFILE_BEGIN(u8"煙パーティクル更新");
-    UpdateSmokeParticles(dt);
+    UpdateSmokeParticles(wdt);
     PROFILE_END();
 
     // 炎はパーティクルではなく1つの円錐メッシュ。長さだけを更新する
-    exhaust.Update(dt, plane.IsBoosting() ? 1.0f : 0.0f);
+    exhaust.Update(wdt, plane.IsBoosting() ? 1.0f : 0.0f);
 
 
     // シーンを切り替えず、同じ世界のままResultフェーズへ入る。
@@ -2466,7 +2828,7 @@ void GameScene::Render()
     }
 
     // ミサイル
-    for (const auto& m : missiles.GetMissiles())
+    auto drawMissile = [&](const Missile& m)
     {
         XMFLOAT3 dir;
         XMStoreFloat3(&dir, XMVector3Normalize(XMLoadFloat3(&m.velocity)));
@@ -2483,7 +2845,10 @@ void GameScene::Render()
         bm.proj = XMMatrixTranspose(proj);
 
         missileModel.Draw(renderer, bm);
-    }
+    };
+    for (const auto& m : missiles.GetMissiles()) drawMissile(m);
+    for (const auto& e : enemies)
+        for (const auto& m : e.missiles) drawMissile(m);
 
     // 翼下に吊ってあるミサイル。
     // 位置は状態として持たず、自機の姿勢からここで組み立てる。
@@ -2613,6 +2978,8 @@ void GameScene::Render()
         }
         radar.Draw(plane.GetPosition(), plane.GetRotation(), radarBlips);
         DrawWeaponHud();
+        DrawCeilingWarning();
+        DrawDodgeHud(camera.GetViewMatrix());
 
         // ロック枠はミサイルを選んでいる間だけ。常時出すと画面が散らかる
         if (currentWeapon == WeaponType::Missile)

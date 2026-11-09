@@ -13,8 +13,12 @@ struct HitEvent
         BulletHitSea,     // 自機弾が海面に落ちた
         MissileHitSea,    // ミサイルが海面に落ちた
         PlayerHit,        // 敵弾が自機に当たった
+        EnemyMissileHitPlayer,  // 敵ミサイルが自機に当たった(近接信管)
+        EnemyMissileEvaded,     // 敵ミサイルがロール中の自機を通過した(回避成功)
+        EnemyMissileHitSea,     // 敵ミサイルが海面に落ちた
         PlayerKilled,     // 自機のHPが0になった。原因(敵弾・墜落・デバッグ操作)は問わない
-        PlayerHitSea      // 自機が海面に突っ込んだ。撃墜後の落下でも、生きたまま突っ込んでも同じ
+        PlayerHitSea,     // 自機が海面に突っ込んだ。撃墜後の落下でも、生きたまま突っ込んでも同じ
+        PlayerCeilingDamage // 上限高度より上の危険空域でHPが1減った
     };
 
     Kind kind;

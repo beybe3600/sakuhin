@@ -126,36 +126,7 @@ void MissileLauncher::TryFire(bool triggerPressed, const std::vector<XMFLOAT3>& 
 
 void MissileLauncher::Home(Missile& m, const Enemy& target, float dt) const
 {
-    XMVECTOR pos = XMLoadFloat3(&m.position);
-    XMVECTOR vel = XMLoadFloat3(&m.velocity);
-    XMVECTOR targetPos = XMLoadFloat3(&target.position);
-    XMVECTOR targetVel = XMLoadFloat3(&target.velocity);
-
-    XMVECTOR toTarget = targetPos - pos;          // 視線ベクトル
-    XMVECTOR relativeVel = targetVel - vel;       // 相対速度
-    float distSq = XMVectorGetX(XMVector3LengthSq(toTarget));
-    if (distSq < 0.0001f) return;
-
-    // --- 比例航法 ---
-    // 視線の回転角速度に比例した横加速度をかける。
-    // 目標を「今いる場所」ではなく「向かっている先」へ追い込むので、
-    // 単純追尾のように後ろを追いかけ回さず滑らかに回り込む。
-    XMVECTOR losRate = XMVector3Cross(toTarget, relativeVel) / distSq;
-    XMVECTOR accel = XMVector3Cross(losRate, vel) * navConstant;
-
-    // 横加速度の上限がミサイルの旋回性能そのもの。
-    // 曲がりきれないと行き過ぎ、大きく回り込んでから再突入する
-    float accelLen = XMVectorGetX(XMVector3Length(accel));
-    if (accelLen > maxLateralAccel)
-    {
-        accel = accel * (maxLateralAccel / accelLen);
-    }
-
-    vel = vel + accel * dt;
-
-    // 横加速度なので本来speedは変わらない。数値誤差で速度が育つのを防ぐ
-    vel = XMVector3Normalize(vel) * missileSpeed;
-    XMStoreFloat3(&m.velocity, vel);
+    HomeMissile(m, target.position, target.velocity, missileSpeed, navConstant, maxLateralAccel, dt);
 }
 
 void MissileLauncher::UpdateMissiles(float dt, const std::vector<Enemy>& enemies)

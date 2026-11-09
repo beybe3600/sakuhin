@@ -6,8 +6,8 @@ class Camera
 {
 public:
     XMFLOAT3 position;                   // 揺れを含まない位置。追従計算の状態を兼ねる
-    float distance = 16.0f;              // 手動ズーム(Zoom())で操作する基準距離
-    float heightOffset = 5.0f;           // 機体より上にとる高さ。
+    float distance = 25.0f;              // 手動ズーム(Zoom())で操作する基準距離
+    float heightOffset = 10.0f;           // 機体より上にとる高さ。
                                          // FollowTargetとComputeFollowEyeの両方がこれを使う。
                                          // 片方だけ変えるとタイトルからの繋ぎが壊れるため変数化している。
     float boostExtraDistance = 0.0f;     // ブースト中に追加で離れる距離。FOV方式に移行したため既定は0

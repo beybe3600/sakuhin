@@ -11,6 +11,7 @@
 #include "ExhaustCone.h"
 #include "Radar.h"
 #include "Missile.h"
+#include "Dodge.h"
 #include "WaveSim.h"
 #include "HitEvent.h"
 #include "EffectSystem.h"
@@ -72,6 +73,7 @@ private:
     void DetectEnemyKills();
     void DetectPlayerKill();
     bool CheckPlaneHitSea();   // 自機が海面に届いたらPlayerHitSeaを記録してtrue
+    void UpdateCeilingDamage(float dt);   // 上限高度より上にいる間、一定間隔でHPを1ずつ削る
     void HandleHitEvents();
     int  FindFirstEnemyHit(const XMFLOAT3& p0, const XMFLOAT3& p1, float radius, float& outT) const;
 
@@ -81,6 +83,15 @@ private:
     // フェーズに関係なく更新するので、決着後も爆発や煙が最後まで残る
     EffectSystem effects;
     void EmitMissileTrails();
+
+    // ===== ミサイル回避 =====
+    // 敵ミサイルが迫ると警報、着弾の直前でスローになり、ロール中に起爆距離へ入ると回避になる
+    void UpdateDodge(float dt);                         // 実時間dt。警報・スローの状態と世界の速さを決める
+    float FindMissileThreat(XMFLOAT3& outPos) const;    // 最も近い敵ミサイルの着弾までの時間(世界時間)
+    void ResetDodge();
+    void DrawDodgeHud(const XMMATRIX& view);
+    DodgeParams dodgeParams;
+    DodgeState  dodge;
     void DrawEffectDebugUI();
 
     // ===== 着水の水しぶき =====
@@ -149,10 +160,12 @@ private:
 
     // ---- キルカメラ ----
     // 世界側(敵・爆発・煙・波)だけをスローにし、カメラとシェイクは実時間で動かす。
-    // worldTimeScaleはUpdateの冒頭で毎フレーム決め、KillCam以外では1
+    // worldTimeScaleはUpdateの冒頭で毎フレーム決める。KillCam中はその演出、Playing中はdebugWorldTimeScale、それ以外は1
     KillCamParams killCamParams;
     KillCamState  killCam;
     float worldTimeScale = 1.0f;
+    // 動作確認用。Playing中の世界の速さをデバッグUIから変える(回避スローの土台)
+    float debugWorldTimeScale = 1.0f;
 
     // クリア画面の飛び立ち。EnterResult(Clear)で初期化する
     ClearFlyOffParams clearFlyOffParams;
@@ -258,6 +271,16 @@ private:
     float shakeOnPlayerHit = 0.5f;     // 敵弾が当たった
     float shakeOnPlayerKilled = 1.2f;  // 撃墜された
     float shakeOnPlayerHitSea = 1.0f;  // 海面に突っ込んだ
+    float shakeOnCeilingDamage = 0.3f; // 危険空域でHPが減った
+
+    // ---- 上限高度より上の危険空域 ----
+    // 行き止まりにはせず入れるが、深く入るほど短い間隔でHPを1ずつ失う
+    float ceilingTimer  = 0.0f;   // 次のダメージまでの経過時間(世界時間)
+    float ceilingDanger = 0.0f;   // 0～1。画面端の赤の濃さ。急に切り替わらないよう追従させる
+    float damageFlash   = 0.0f;   // ダメージの瞬間に1にし、すぐ0へ戻す
+    float ceilingRampHeight   = 40.0f;  // 境界からこの高さ上で危険度が最大になる
+    float ceilingIntervalSlow = 1.5f;   // 境界付近のダメージ間隔(秒)
+    float ceilingIntervalFast = 0.4f;   // 最も深い所のダメージ間隔(秒)
     Plane plane;
     Weapon weapon;
     MissileLauncher missiles;
@@ -278,6 +301,7 @@ private:
 
     void UpdateWeaponInput();
     void DrawWeaponHud();
+    void DrawCeilingWarning();   // 危険空域の警告(画面端の赤・文字)とHPゲージ
     void DrawLockOnHud(const XMMATRIX& view, const XMMATRIX& proj);
 
     // ミサイルモデルをゲームの流儀へ直す部分。搭載中と飛翔中で共通
