@@ -50,7 +50,7 @@ void GameScene::Init()
     titleOrbitAngle = 0.0f;
     titleTextAlpha = 1.0f;
     titleFramingInitialized = false;
-    transitionTimer = 0.0f;
+    startIntro = {};
 
     resultKind = ResultKind::Clear;
     resultTimer = 0.0f;
@@ -90,6 +90,23 @@ void GameScene::Init()
     else
     {
         OutputDebugStringA("ミサイルモデルの読み込みに失敗しました\n");
+    }
+
+    // 海上の岩。モデルが読めなかったときは岩を置かない(見えない岩にぶつかることがないように)
+    rocks.seaLevel = seaLevel;
+    if (rockModel.LoadFromFile(renderer, rockModelPath, { rockSeaShapeName }, rockTextureUScale))
+    {
+        rockModel.LoadTexture(renderer, rockTexturePath);
+
+        // 当たり判定は岩1つずつの箱にする。群れ全体を1つの箱にすると、岩の間の海面でもぶつかってしまう
+        std::vector<RockField::Box> boxes;
+        for (const ObjPartBounds& part : rockModel.GetParts())
+            boxes.push_back({ part.min, part.max });
+        rocks.SetModel(rockModel.GetBoundsMin(), rockModel.GetBoundsMax(), boxes);
+    }
+    else
+    {
+        OutputDebugStringA("岩モデルの読み込みに失敗しました\n");
     }
 
     // 波動方程式の波紋。256x256で600ワールドのタイル(1マス約2.3ワールド)
@@ -139,9 +156,11 @@ void GameScene::DrawDebugWindow()
         if (ImGui::BeginTabItem(u8"カメラ"))   { DrawCameraDebugUI();     ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"噴射炎"))   { DrawExhaustDebugUI();    ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"疾走感"))   { DrawSpeedBlurDebugUI();  ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"ブルーム")) { DrawBloomDebugUI();      ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"レーダー")) { DrawRadarDebugUI();      ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"背景"))     { DrawBackgroundDebugUI(); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"波紋"))     { DrawWaveSimDebugUI();    ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem(u8"岩"))       { DrawRockDebugUI();       ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"水しぶき")) { DrawSplashDebugUI();     ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem(u8"エフェクト")) { DrawEffectDebugUI();   ImGui::EndTabItem(); }
         ImGui::EndTabBar();
@@ -190,6 +209,8 @@ void GameScene::DrawPlaneDebugUI()
     ImGui::SetItemTooltip(u8"マウスをどれだけ速く振っても、機首はこの角速度(rad/s)までしか回らない");
     ImGui::DragFloat(u8"入力の溜め上限", &plane.maxLookAhead, 0.02f, 0.0f, 3.0f);
     ImGui::SetItemTooltip(u8"機首が追いつく前に溜め込めるマウス入力の量(rad)");
+    ImGui::DragFloat(u8"マウス感度", &plane.mouseSensitivity, 0.0005f, 0.0005f, 0.05f, "%.4f");
+    ImGui::SetItemTooltip(u8"マウス1カウントあたりの回転(rad)。OSのマウス加速はかからない");
 
     ImGui::SeparatorText(u8"バンク(A/Dの傾き)");
     float tiltMaxDeg = XMConvertToDegrees(plane.tiltMax);
@@ -486,7 +507,8 @@ void GameScene::DrawExhaustDebugUI()
     ImGui::DragFloat(u8"伸縮の滑らかさ", &exhaust.lengthSmooth, 0.1f, 0.1f, 30.0f);
 
     ImGui::SeparatorText(u8"見た目");
-    ImGui::DragFloat(u8"明るさ", &exhaust.intensity, 0.05f, 0.0f, 8.0f);
+    ImGui::DragFloat(u8"明るさ", &exhaust.intensity, 0.1f, 0.0f, 40.0f);
+    ImGui::SetItemTooltip(u8"1を超えた分がブルームでにじむ。ノズルの目安は10〜30");
     ImGui::DragFloat(u8"ちらつきの強さ", &exhaust.flickerAmount, 0.01f, 0.0f, 1.0f);
     ImGui::DragFloat(u8"ちらつきの速さ", &exhaust.flickerSpeed, 0.5f, 0.0f, 120.0f);
     ImGui::ColorEdit3(u8"ノズル側の色", &exhaust.colorNear.x);
@@ -498,7 +520,7 @@ void GameScene::DrawExhaustDebugUI()
         exhaust.idleLength = 1.5f;
         exhaust.boostLength = 5.5f;
         exhaust.lengthSmooth = 8.0f;
-        exhaust.intensity = 1.0f;
+        exhaust.intensity = 10.0f;
         exhaust.flickerAmount = 0.08f;
         exhaust.flickerSpeed = 31.0f;
         exhaust.colorNear = { 0.6f, 0.8f, 1.0f };
@@ -506,20 +528,32 @@ void GameScene::DrawExhaustDebugUI()
     }
 }
 
+void GameScene::DrawBloomDebugUI()
+{
+    auto& b = renderer.bloom;
+    ImGui::DragFloat(u8"混合率", &b.strength, 0.005f, 0.0f, 0.3f);
+    ImGui::SetItemTooltip(u8"0でブルームなし。目安は0.02〜0.1");
+    ImGui::DragFloat(u8"にじみの広がり", &b.radius, 0.05f, 0.0f, 4.0f);
+    ImGui::DragFloat(u8"露出", &b.exposure, 0.01f, 0.1f, 4.0f);
+    ImGui::DragFloat(u8"白飛びの始まり", &b.shoulderStart, 0.01f, 0.0f, 0.99f);
+    ImGui::SetItemTooltip(u8"これより暗い色は今まで通り。超えた明るさを1.0へ滑らかに寄せる");
+    if (ImGui::Button(u8"既定値に戻す##bloom")) b = Renderer::BloomSettings{};
+}
+
 void GameScene::DrawCameraDebugUI()
 {
     ImGui::SeparatorText(u8"距離");
     ImGui::DragFloat(u8"平常時の距離", &camera.distance, 0.5f, 6.0f, 40.0f);
     ImGui::DragFloat(u8"高さ", &camera.heightOffset, 0.1f, 0.0f, 20.0f);
-    ImGui::DragFloat(u8"自機の映る位置(度)", &camera.framingAngle, 0.25f, -20.0f, 20.0f);
-    ImGui::SetItemTooltip(u8"自機を画面中央から何度下に映すか。0で中央");
+    ImGui::SetItemTooltip(u8"自機は atan(高さ/距離) だけ画面中央より下に映る");
+    ImGui::DragFloat(u8"レティクルの距離", &camera.aimDistance, 1.0f, 20.0f, 1000.0f);
+    ImGui::SetItemTooltip(u8"注視点を置く距離。画面中央がこの距離の照準点になる");
     ImGui::DragFloat(u8"ブースト時の追加距離", &camera.boostExtraDistance, 0.5f, 0.0f, 40.0f);
     ImGui::DragFloat(u8"距離変化の滑らかさ", &camera.boostSmoothSpeed, 0.1f, 0.1f, 20.0f);
 
     ImGui::SeparatorText(u8"追従");
     ImGui::DragFloat(u8"前後の追従", &camera.positionSmoothSpeed, 0.05f, 0.1f, 10.0f);
     ImGui::SetItemTooltip(u8"小さいほど遅れる。速度に応じた距離の引きはここで決まる");
-    ImGui::DragFloat(u8"upの追従", &camera.rotationSmoothSpeed, 0.05f, 0.1f, 10.0f);
 
     ImGui::SeparatorText(u8"画角(FOV)");
     ImGui::DragFloat(u8"巡航時の画角(度)", &camera.fovNormal, 0.5f, 20.0f, 100.0f);
@@ -531,6 +565,7 @@ void GameScene::DrawCameraDebugUI()
     ImGui::DragFloat(u8"後方確認の高さ", &camera.lookBackHeight, 0.1f, 0.0f, 20.0f);
     ImGui::DragFloat(u8"後方の注視距離", &camera.lookBehindDistance, 0.5f, 0.0f, 100.0f);
     ImGui::SetItemTooltip(u8"大きいほど自機が画面の下寄りになり、中央に追っ手が来る");
+    ImGui::DragFloat(u8"後方確認のupの追従", &camera.rotationSmoothSpeed, 0.05f, 0.1f, 10.0f);
 
     ImGui::SeparatorText(u8"被弾時の揺れ");
     ImGui::DragFloat(u8"被弾", &shakeOnPlayerHit, 0.05f, 0.0f, 2.0f);
@@ -544,22 +579,31 @@ void GameScene::DrawCameraDebugUI()
     ImGui::SameLine();
     ImGui::Text(u8"現在の強さ: %.2f", camera.shake);
 
-    ImGui::SeparatorText(u8"横方向のデッドゾーン");
     // 角度は度で見せる。内部はradなので入出力で変換する
-    float deadzoneDeg = XMConvertToDegrees(camera.followDeadzoneAngle);
-    if (ImGui::DragFloat(u8"デッドゾーン(度)", &deadzoneDeg, 0.5f, 0.0f, 80.0f))
-        camera.followDeadzoneAngle = XMConvertToRadians(deadzoneDeg);
-    ImGui::SetItemTooltip(u8"この角度までカメラは回り込まない");
+    auto dragDeg = [](const char* label, float* rad, float maxDeg, const char* tip)
+    {
+        float deg = XMConvertToDegrees(*rad);
+        if (ImGui::DragFloat(label, &deg, 0.5f, 0.0f, maxDeg))
+            *rad = XMConvertToRadians(deg);
+        ImGui::SetItemTooltip("%s", tip);
+    };
 
-    float maxAngleDeg = XMConvertToDegrees(camera.maxFollowAngle);
-    if (ImGui::DragFloat(u8"上限角度(度)", &maxAngleDeg, 0.5f, 5.0f, 170.0f))
-        camera.maxFollowAngle = XMConvertToRadians(maxAngleDeg);
-    ImGui::SetItemTooltip(u8"真後ろからこれ以上は離れられない。真上への回り込みを防ぐ");
+    ImGui::SeparatorText(u8"左右(デッドゾーン)");
+    dragDeg(u8"デッドゾーン(度)", &camera.yawDeadzone, 45.0f,
+            u8"この角度までは機体が画面内を左右に動き、カメラはゆっくりしか追わない");
+    ImGui::DragFloat(u8"超えた分を追う速さ", &camera.yawFollowSpeed, 0.05f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"中央へ戻る速さ", &camera.yawRecenterSpeed, 0.02f, 0.0f, 10.0f);
+    ImGui::SetItemTooltip(u8"デッドゾーン内でも、この速さで機体をレティクルの位置へ戻す。0で完全に静止");
+    dragDeg(u8"左右の遅れの上限(度)", &camera.yawMaxLag, 80.0f,
+            u8"画角から決まる上限と小さいほうが効く");
 
-    ImGui::DragFloat(u8"回り込みの速さ", &camera.lateralFollowSpeed, 0.05f, 0.0f, 10.0f);
-    ImGui::SetItemTooltip(u8"小さいほど置いていかれる");
-    ImGui::DragFloat(u8"範囲内の追従", &camera.idleFollowSpeed, 0.05f, 0.0f, 10.0f);
-    ImGui::SetItemTooltip(u8"0.0で完全に静止する");
+    ImGui::SeparatorText(u8"上下(ディレイ)");
+    ImGui::DragFloat(u8"上下を追う速さ", &camera.pitchFollowSpeed, 0.05f, 0.1f, 20.0f);
+    ImGui::SetItemTooltip(u8"小さいほど背中・おなかが長く見える");
+    dragDeg(u8"上下の遅れの上限(度)", &camera.pitchMaxLag, 60.0f,
+            u8"画角から決まる上限と小さいほうが効く");
+    ImGui::DragFloat(u8"画面端の余白(度)", &camera.screenMarginDeg, 0.25f, 0.0f, 20.0f);
+    ImGui::SetItemTooltip(u8"遅れても機体がこれ以上画面の端へ寄らない");
 
     ImGui::SeparatorText(u8"距離クランプ");
     ImGui::DragFloat(u8"最小倍率", &camera.minDistanceRatio, 0.01f, 0.1f, 1.0f);
@@ -568,39 +612,49 @@ void GameScene::DrawCameraDebugUI()
     ImGui::SeparatorText(u8"現在の状態");
     ImGui::Text(u8"実距離         : %.1f", camera.debugCamDistance);
     ImGui::Text(u8"現在の画角     : %.1f度", camera.fovY);
-    ImGui::Text(u8"真後ろとの角度 : %.1f度 / %.1f度",
-                XMConvertToDegrees(camera.debugFollowAngle),
-                XMConvertToDegrees(camera.followDeadzoneAngle));
-    if (camera.debugFollowAngle > camera.followDeadzoneAngle)
-        ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.2f, 1.0f), u8"→ 回り込み中");
+    ImGui::Text(u8"左右の遅れ     : %+.1f度 (デッドゾーン %.1f / 上限 %.1f)",
+                XMConvertToDegrees(camera.debugYawLag),
+                XMConvertToDegrees(camera.yawDeadzone),
+                XMConvertToDegrees(camera.debugYawLimit));
+    ImGui::Text(u8"上下の遅れ     : %+.1f度 (上げ側 %.1f / 下げ側 %.1f)",
+                XMConvertToDegrees(camera.debugPitchLag),
+                XMConvertToDegrees(camera.debugPitchUpLimit),
+                XMConvertToDegrees(camera.debugPitchDownLimit));
+    if (fabsf(camera.debugYawLag) > camera.yawDeadzone)
+        ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.2f, 1.0f), u8"→ 左右: 追従中");
     else
-        ImGui::TextColored(ImVec4(0.5f, 1.0f, 0.5f, 1.0f), u8"→ デッドゾーン内（静止）");
+        ImGui::TextColored(ImVec4(0.5f, 1.0f, 0.5f, 1.0f), u8"→ 左右: デッドゾーン内");
 
     if (ImGui::Button(u8"既定値に戻す"))
     {
-        camera.distance = 16.0f;
-        camera.heightOffset = 5.0f;
-        camera.framingAngle = 8.0f;
-        camera.boostExtraDistance = 0.0f;
-        camera.boostSmoothSpeed = 8.0f;
-        camera.positionSmoothSpeed = 1.5f;
-        camera.rotationSmoothSpeed = 1.2f;
-        camera.followDeadzoneAngle = 0.38f;
-        camera.maxFollowAngle = 0.80f;
-        camera.lateralFollowSpeed = 0.7f;
-        camera.idleFollowSpeed = 0.0f;
-        camera.minDistanceRatio = 0.6f;
-        camera.maxDistanceRatio = 1.6f;
-        camera.fovNormal = 45.0f;
-        camera.fovBoost = 58.0f;
-        camera.fovSmoothSpeed = 3.0f;
-        camera.lookBackDistance = 16.0f;
-        camera.lookBackHeight = 4.0f;
-        camera.lookBehindDistance = 30.0f;
-        camera.shakeMax = 1.6f;
-        camera.shakeDecay = 3.2f;
-        camera.shakeTranslate = 0.4f;
-        camera.shakeRotate = 0.01f;
+        // 既定値はCamera.hの初期値に一本化する。ここに数値を書くと2か所の管理になる
+        const Camera d{};
+        camera.distance = d.distance;
+        camera.heightOffset = d.heightOffset;
+        camera.aimDistance = d.aimDistance;
+        camera.boostExtraDistance = d.boostExtraDistance;
+        camera.boostSmoothSpeed = d.boostSmoothSpeed;
+        camera.positionSmoothSpeed = d.positionSmoothSpeed;
+        camera.rotationSmoothSpeed = d.rotationSmoothSpeed;
+        camera.yawDeadzone = d.yawDeadzone;
+        camera.yawFollowSpeed = d.yawFollowSpeed;
+        camera.yawRecenterSpeed = d.yawRecenterSpeed;
+        camera.yawMaxLag = d.yawMaxLag;
+        camera.pitchFollowSpeed = d.pitchFollowSpeed;
+        camera.pitchMaxLag = d.pitchMaxLag;
+        camera.screenMarginDeg = d.screenMarginDeg;
+        camera.minDistanceRatio = d.minDistanceRatio;
+        camera.maxDistanceRatio = d.maxDistanceRatio;
+        camera.fovNormal = d.fovNormal;
+        camera.fovBoost = d.fovBoost;
+        camera.fovSmoothSpeed = d.fovSmoothSpeed;
+        camera.lookBackDistance = d.lookBackDistance;
+        camera.lookBackHeight = d.lookBackHeight;
+        camera.lookBehindDistance = d.lookBehindDistance;
+        camera.shakeMax = d.shakeMax;
+        camera.shakeDecay = d.shakeDecay;
+        camera.shakeTranslate = d.shakeTranslate;
+        camera.shakeRotate = d.shakeRotate;
         shakeOnPlayerHit = 0.5f;
         shakeOnPlayerKilled = 1.2f;
         shakeOnPlayerHitSea = 1.0f;
@@ -786,6 +840,39 @@ void GameScene::UpdateWaveSim(float dt)
     {
         renderer.UploadWaveHeights(waveSim.Current().data(), waveSim.GridSize(), waveSim.tileSize);
     }
+}
+
+void GameScene::DrawRockDebugUI()
+{
+    if (!rockModel.IsReady())
+    {
+        ImGui::TextDisabled(u8"岩モデルが読み込まれていません(%s)", rockModelPath);
+        return;
+    }
+
+    ImGui::Checkbox(u8"岩を置く", &rocks.enabled);
+    ImGui::SetItemTooltip(u8"切ると描画も当たり判定も無くなる");
+    ImGui::Text(u8"描いている岩: %d 個", (int)visibleRocks.size());
+
+    ImGui::SeparatorText(u8"配置");
+    ImGui::DragFloat(u8"マスの大きさ", &rocks.cellSize, 1.0f, 40.0f, 600.0f);
+    ImGui::SetItemTooltip(u8"1マスに岩は最大1つ。小さいほど密に並ぶ");
+    ImGui::SliderFloat(u8"置く確率", &rocks.density, 0.0f, 1.0f);
+    int seed = (int)rocks.seed;
+    if (ImGui::InputInt(u8"乱数の種", &seed)) rocks.seed = (unsigned int)seed;
+    ImGui::DragFloat(u8"開始地点の空き", &rocks.clearRadius, 1.0f, 0.0f, 1000.0f);
+
+    ImGui::SeparatorText(u8"大きさ");
+    ImGui::DragFloat(u8"高さ(最小)", &rocks.heightMin, 0.5f, 1.0f, 300.0f);
+    ImGui::DragFloat(u8"高さ(最大)", &rocks.heightMax, 0.5f, 1.0f, 300.0f);
+    ImGui::DragFloat(u8"沈める深さ", &rocks.sinkDepth, 0.05f, 0.0f, 20.0f);
+    ImGui::SetItemTooltip(u8"海は深度を書かないので、深く沈めると海面下の部分が透けて見える");
+
+    ImGui::SeparatorText(u8"その他");
+    ImGui::DragFloat(u8"描く距離", &rocks.drawDistance, 5.0f, 100.0f, 1000.0f);
+    ImGui::SliderFloat(u8"当たり判定の細さ", &rocks.hitShrink, 0.3f, 1.0f);
+    ImGui::SetItemTooltip(u8"モデルの範囲の箱に対する横幅の割合。小さいほどすり抜けやすい");
+    ImGui::DragFloat(u8"ぶつかった時の揺れ", &shakeOnPlayerHitRock, 0.05f, 0.0f, 2.0f);
 }
 
 void GameScene::DrawWaveSimDebugUI()
@@ -1246,38 +1333,10 @@ void GameScene::UpdateSmokeParticles(float dt)
     );
 }
 
-void GameScene::SpawnSmokeParticles(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
-                                    const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir)
-{
-    // 炎より少ない数・遅い速度・長い寿命でふわっと広がる煙にする
-    for (int i = 0; i < smokeSpawnCount; i++)
-    {
-        SmokeParticle p;
-
-        // 炎と同じく、前フレーム位置との間に散らす
-        float u = (smokeSpawnCount > 1) ? (float)i / (float)(smokeSpawnCount - 1) : 1.0f;
-        p.pos = {
-            fromPos.x + (toPos.x - fromPos.x) * u,
-            fromPos.y + (toPos.y - fromPos.y) * u,
-            fromPos.z + (toPos.z - fromPos.z) * u
-        };
-
-        const float exhaustSpeed = 0.8f; // 炎より遅め
-        p.vel = {
-            planeVelocity.x * 0.3f + backwardDir.x * exhaustSpeed + (rand() % 100 - 50) * 0.01f,
-            planeVelocity.y * 0.3f + backwardDir.y * exhaustSpeed + (rand() % 100 - 50) * 0.01f + 0.3f, // わずかに上昇
-            planeVelocity.z * 0.3f + backwardDir.z * exhaustSpeed
-        };
-
-        p.life = p.maxLife = 0.8f; // 炎(0.3f)より長く残す
-        p.size = 0.35f;
-        smokeParticles.push_back(p);
-    }
-}
 void GameScene::SpawnWingVapor(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
                                const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir)
 {
-    // エンジン煙より細く・薄く・少なめに。後方へ真っ直ぐ流れる線状の蒸気にする
+    // 細く・薄く・少なめに。後方へ真っ直ぐ流れる線状の蒸気にする
     for (int i = 0; i < vaporSpawnCount; i++)
     {
         SmokeParticle p;
@@ -1420,6 +1479,10 @@ void GameScene::Update(float dt)
     // 押しっぱなしのままゲームに入ったときに「押した瞬間」と誤認する
     UpdateWeaponInput();
 
+    UpdateCursorClip();
+    // 横の画角から左右の遅れの上限を決めるので、ウィンドウの縦横比を渡しておく
+    camera.aspect = renderer.GetAspect();
+
     // プレイ外では画角を平常に戻す。ブースト中に撃墜されても広角のまま残らないように
     // キルカメラ中は逆に狭めて望遠寄りにし、爆発を大きく見せる
     if (phase == Phase::KillCam)      camera.UpdateFovTo(killCamParams.fov, dt);
@@ -1483,8 +1546,9 @@ float GameScene::GetCloudSightStrength() const
     case Phase::Transition:
     {
         // カメラが機体の後ろへ寄っていくのに合わせて効かせる。
-        // タイトルの離れたカメラから掘ると、雲に長い溝が見えてしまう
-        const float t = (std::min)(transitionTimer / transitionDuration, 1.0f);
+        // 離れたカメラから掘ると、雲に長い溝が見えてしまうので、それまでは0
+        if (startIntro.step != StartIntroState::Step::Settle) return 0.0f;
+        const float t = (std::min)(startIntro.timer / startIntroParams.settleTime, 1.0f);
         return t * t * (3.0f - 2.0f * t);
     }
     default:
@@ -1574,6 +1638,8 @@ void GameScene::UpdateKillCam(float dt)
         EnterResult(ResultKind::Clear);
         // ここまでのカメラのupは世界のupなので、Resultの周回への補間もそこから始める
         resultStartUp = { 0.0f, 1.0f, 0.0f };
+        // 注視点も同じく、キルカメラが見ていた残骸から始める
+        resultStartLookAt = killCam.pos;
     }
 }
 
@@ -1601,10 +1667,12 @@ void GameScene::EnterResult(ResultKind kind)
     resultStartRadius = sqrtf(dx * dx + dz * dz);
     resultStartHeight = eye.y - center.y;
 
-    // 追従カメラのupを覚えておき、周回カメラの(0,1,0)へ補間する
-    XMVECTOR upV = XMVector3Rotate(XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f),
-                                   plane.GetCameraRotation());
-    XMStoreFloat3(&resultStartUp, upV);
+    // 追従カメラのupと注視点を覚えておき、周回カメラの(0,1,0)と機体へ補間する。
+    // 追従カメラは遅れた自分の向きからupを作り、機体ではなくレティクルを見ているので、
+    // 機体の姿勢や位置から作り直すと入った瞬間に画面が跳ねる。
+    // (キルカメラ経由のときは、呼び出し元がこの後で上書きする)
+    resultStartUp = camera.GetFollowUp();
+    resultStartLookAt = camera.GetFollowLookAt();
 
     // Enterを押しっぱなしでも即タイトルへ戻らないようにする
     prevEnterState = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
@@ -1613,8 +1681,9 @@ void GameScene::EnterResult(ResultKind kind)
     {
         // 飛び立ちの準備。進路の水平方向と、そこから見て横の方向を求める
         const ClearFlyOffParams& p = clearFlyOffParams;
-        XMFLOAT3 fwd;
-        XMStoreFloat3(&fwd, XMVector3Rotate(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), plane.GetRotation()));
+        // 見た目の姿勢は目標の向きより遅れているので、直進に入ると少し曲がってから進む。
+        // 曲がり切った後の向きから取らないと、横に置くカメラとの距離がずれる
+        const XMFLOAT3 fwd = plane.GetFlyOffHeading();
         float hx = fwd.x, hz = fwd.z;
         const float hl = sqrtf(hx * hx + hz * hz);
         if (hl > 1e-4f) { hx /= hl; hz /= hl; } else { hx = 0.0f; hz = 1.0f; }
@@ -1662,7 +1731,8 @@ void GameScene::UpdateClearFlyOff(float dt)
 void GameScene::GetResultCameraPose(float radius, float height,
                                     XMFLOAT3& outEye, XMFLOAT3& outLookAt) const
 {
-    // 注視点は常に自機。開始時も追従カメラが自機を見ているので、補間が要らない。
+    // 注視点は自機。追従カメラはレティクルを見ているので、決着直後はUpdateResultが
+    // resultStartLookAtからここへ補間して寄せる
     XMFLOAT3 center = plane.GetPosition();
     outEye.x = center.x + sinf(resultOrbitAngle) * radius;
     outEye.y = center.y + height;
@@ -1705,6 +1775,9 @@ void GameScene::UpdateResult(float dt)
 
     XMFLOAT3 eye, lookAt;
     GetResultCameraPose(radius, height, eye, lookAt);
+    lookAt.x = resultStartLookAt.x + (lookAt.x - resultStartLookAt.x) * ease;
+    lookAt.y = resultStartLookAt.y + (lookAt.y - resultStartLookAt.y) * ease;
+    lookAt.z = resultStartLookAt.z + (lookAt.z - resultStartLookAt.z) * ease;
 
     XMFLOAT3 up;
     up.x = resultStartUp.x + (0.0f - resultStartUp.x) * ease;
@@ -1811,80 +1884,157 @@ void GameScene::UpdateTitle(float dt)
     bool enterHeld = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
     if (enterHeld && !prevEnterState)
     {
-        // 今のカメラ姿勢を起点として、ゲーム時の追従位置へ動かし始める
-        transitionStartEye = eye;
-        transitionStartLookAt = lookAt;
-        transitionTimer = 0.0f;
-        phase = Phase::Transition;
+        // 開始演出へ。カメラは待ち位置へカットで切り替える
+        EnterStartIntro(eye);
     }
     prevEnterState = enterHeld;
 }
 
+// 開始演出の準備。自機の進路の先にカメラの待ち位置を決める。
+// 自機はワープさせず、今の位置からそのまま走らせる
+void GameScene::EnterStartIntro(const XMFLOAT3& titleEye)
+{
+    const StartIntroParams& p = startIntroParams;
+    StartIntroState& s = startIntro;
+    s = {};
+
+    // 進路の水平方向。EnterResult(Clear)と同じ求め方。
+    // タイトルの旋回中は見た目の姿勢が約6度遅れているので、GetRotationから取ると
+    // 直進に入ってから曲がり切るぶん通過位置が横へずれる。曲がり切った後の向きを使う
+    const XMFLOAT3 fwd = plane.GetFlyOffHeading();
+    float hx = fwd.x, hz = fwd.z;
+    const float hl = sqrtf(hx * hx + hz * hz);
+    if (hl > 1e-4f) { hx /= hl; hz /= hl; } else { hx = 0.0f; hz = 1.0f; }
+
+    // 横はタイトルカメラがいた側を選ぶ。カットしても左右の向きが入れ替わらない
+    const XMFLOAT3 pp = plane.GetPosition();
+    float rx = hz, rz = -hx;
+    if ((titleEye.x - pp.x) * rx + (titleEye.z - pp.z) * rz < 0.0f) { rx = -rx; rz = -rz; }
+
+    s.dir = { hx, 0.0f, hz };
+    s.eye = { pp.x + hx * p.aheadDistance + rx * p.sideDistance,
+              (std::max)(pp.y + p.eyeHeight, seaLevel + 3.0f),
+              pp.z + hz * p.aheadDistance + rz * p.sideDistance };
+    s.step = StartIntroState::Step::Rush;
+    s.speed = p.rushSpeed;
+    // 戻し始める地点(カメラを通り過ぎてsettleAfter先)でちょうどidleSpeedになる減速度を決める。
+    // すれ違う瞬間はまだ速いので、通過の勢いが残る
+    const float remain = (std::max)(1.0f, p.aheadDistance + p.settleAfter);
+    s.decel = (std::max)(0.0f,
+        (p.rushSpeed * p.rushSpeed - plane.idleSpeed * plane.idleSpeed) / (2.0f * remain));
+
+    // 待ち位置へカットで切り替える。回り込む動きは入れない
+    camera.SetPose(s.eye, pp);
+
+    phase = Phase::Transition;
+}
+
+// 開始演出。Rush → Settle の順に進み、最後にPlayingへ渡す
 void GameScene::UpdateTransition(float dt)
 {
-    titleElapsed += dt;
-    transitionTimer += dt;
+    const StartIntroParams& p = startIntroParams;
+    StartIntroState& s = startIntro;
 
+    titleElapsed += dt;
+    s.timer += dt;
+    s.totalTimer += dt;
+
+    // 敵は巡回だけ。撃ってこない
     for (auto& e : enemies)
         e.Update(dt);
 
-    float t = transitionTimer / transitionDuration;
-    if (t > 1.0f) t = 1.0f;
-    float ease = t * t * (3.0f - 2.0f * t); // smoothstep：動き出しと止まりを柔らかくする
+    // 演出中にもう一度Enterを押したら、収まりの段階まで飛ばす。
+    // タイトルでの押しっぱなしはprevEnterStateが真のままなので反応しない
+    const bool enterHeld = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
+    const bool skip = enterHeld && !prevEnterState;
+    prevEnterState = enterHeld;
 
-    // カメラが定位置に着くのに合わせて自機を減速させる。
-    // これをしないと、ゲーム開始の瞬間に飛行中の機体が急停止して見える。
-    plane.UpdateAutoPilot(dt, 1.0f - ease);
+    // ---- 自機：クリアの飛び立ちと同じ直進。旋回をやめ、姿勢を水平へ戻す ----
+    s.speed = (std::max)(plane.idleSpeed, s.speed - s.decel * dt);
+    plane.UpdateFlyOff(dt, s.speed);
 
-    exhaust.Update(dt, 0.0f);
+    // 噴射炎は走り込みの勢いに合わせる。減速するにつれて縮む
+    float throttle = 0.0f;
+    if (s.step == StartIntroState::Step::Rush && p.rushSpeed > plane.idleSpeed)
+        throttle = (s.speed - plane.idleSpeed) / (p.rushSpeed - plane.idleSpeed);
+    exhaust.Update(dt, throttle);
 
-    // 移動先はゲーム開始時の追従カメラ位置そのもの。
-    // ここへ到達してからPlayingへ渡すので、切り替わってもカメラが飛ばない。
-    XMFLOAT3 planePos = plane.GetPosition();
-    XMFLOAT3 gameEye = camera.ComputeFollowEye(planePos, plane.GetCameraRotation());
-
-    XMFLOAT3 eye;
-    eye.x = transitionStartEye.x + (gameEye.x - transitionStartEye.x) * ease;
-    eye.y = transitionStartEye.y + (gameEye.y - transitionStartEye.y) * ease;
-    eye.z = transitionStartEye.z + (gameEye.z - transitionStartEye.z) * ease;
-
-    // 注視点もゲーム中の追従カメラと同じ点へ。機体そのものへ向けると、
-    // 開始の瞬間にframingAngleぶん画面が跳ねる
-    XMFLOAT3 gameLookAt = camera.ComputeFollowLookAt(planePos, plane.GetCameraRotation());
-
-    XMFLOAT3 lookAt;
-    lookAt.x = transitionStartLookAt.x + (gameLookAt.x - transitionStartLookAt.x) * ease;
-    lookAt.y = transitionStartLookAt.y + (gameLookAt.y - transitionStartLookAt.y) * ease;
-    lookAt.z = transitionStartLookAt.z + (gameLookAt.z - transitionStartLookAt.z) * ease;
-
-    // upもFollowTargetと同じ計算へ寄せる。
-    // タイトル側のupは(0,1,0)なので、そこからゲーム側のupへ補間する。
-    XMVECTOR gameUpV = XMVector3Rotate(XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f),
-                                       plane.GetCameraRotation());
-    XMFLOAT3 gameUp;
-    XMStoreFloat3(&gameUp, gameUpV);
-
-    XMFLOAT3 up;
-    up.x = 0.0f + (gameUp.x - 0.0f) * ease;
-    up.y = 1.0f + (gameUp.y - 1.0f) * ease;
-    up.z = 0.0f + (gameUp.z - 0.0f) * ease;
-
-    camera.SetPose(eye, lookAt, up);
-
-    // 文字はカメラ移動の前半で消す
-    titleTextAlpha = 1.0f - (std::min)(1.0f, t / 0.4f);
-
-    if (t >= 1.0f)
+    const XMFLOAT3 pp = plane.GetPosition();
+    auto lerp3 = [](const XMFLOAT3& a, const XMFLOAT3& b, float t)
     {
+        return XMFLOAT3{ a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t };
+    };
+    auto smooth = [](float t) { return t * t * (3.0f - 2.0f * t); };
+
+    XMFLOAT3 eye, lookAt;
+
+    switch (s.step)
+    {
+    case StartIntroState::Step::Rush:
+    {
+        // すれ違いカメラ(フライバイ)。位置は待ち位置に固定し、注視点は常に機体へ向ける。
+        // 遅らせて追うと、すれ違う瞬間の速い首振りに追いつけず見切れるため
+        eye = s.eye;
+        lookAt = pp;
+        camera.SetPose(eye, lookAt);
+        // カットした直後にタイトル文字を消す
+        titleTextAlpha = 1.0f - (std::min)(1.0f, s.timer / p.textFadeTime);
+        break;
+    }
+    case StartIntroState::Step::Settle:
+    {
+        // 機体が通り過ぎた後なので、カメラはもう機体の後ろ側にいる。そこから追従カメラへ寄せる。
+        // 移動先は止まった機体用の定位置ではなく、裏で動かしている実際の追従カメラ。
+        // 定位置へ寄せると、Playing開始後に速度ぶんの距離の遅れで後ろへずれ直してしまう
+        const float u = (std::min)(1.0f, s.timer / p.settleTime);
+        const float ease = smooth(u);
+
+        // 追従カメラを1フレーム進める。追従の状態はCameraの中でSetPoseと分けてあるので、退避は要らない
+        camera.FollowTarget(pp, plane.GetAimDirection(), dt, false);
+
+        eye = lerp3(s.settleEye, camera.GetFollowEye(), ease);
+        // 注視点は機体そのものから追従カメラの注視点(レティクル)へ。どちらも機体と一緒に動くので、自機が画面から外れない
+        lookAt = lerp3(pp, camera.GetFollowLookAt(), ease);
+        const XMFLOAT3 up = lerp3(XMFLOAT3{ 0.0f, 1.0f, 0.0f }, camera.GetFollowUp(), ease);
+
+        camera.SetPose(eye, lookAt, up);
         titleTextAlpha = 0.0f;
-        // Enterを押しっぱなしでもゲーム側が誤反応しないよう、状態を引き継ぐ
-        prevEnterState = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
-        // 前のプレイで危険空域にいたまま終わっても、赤が残った状態で始まらないように
-        ceilingTimer = 0.0f;
-        ceilingDanger = 0.0f;
-        damageFlash = 0.0f;
-        ResetDodge();
-        phase = Phase::Playing;
+
+        if (u >= 1.0f)
+        {
+            // Enterを押しっぱなしでもゲーム側が誤反応しないよう、状態を引き継ぐ
+            prevEnterState = enterHeld;
+            // 前のプレイで危険空域にいたまま終わっても、赤が残った状態で始まらないように
+            ceilingTimer = 0.0f;
+            ceilingDanger = 0.0f;
+            damageFlash = 0.0f;
+            ResetDodge();
+            // 画面のカメラは追従カメラと同じ姿勢になっているので、リセットせずにそのまま引き継ぐ。
+            // ResetFollowを呼ぶと、速度ぶんの距離の遅れを捨てた定位置へ飛んでしまう
+            phase = Phase::Playing;
+        }
+        return;
+    }
+    }
+
+    // ---- 収まりの段階へ ----
+    // 自機がカメラを通り過ぎてsettleAfterだけ離れたとき、スキップされたとき、時間切れのとき。
+    // alongは正ならカメラの手前、負なら通り過ぎた後
+    const float along = (s.eye.x - pp.x) * s.dir.x + (s.eye.z - pp.z) * s.dir.z;
+    const bool passed = (s.step == StartIntroState::Step::Rush) && along <= -p.settleAfter;
+    if (passed || skip || s.totalTimer >= p.maxTime)
+    {
+        s.step = StartIntroState::Step::Settle;
+        s.timer = 0.0f;
+        s.settleEye = eye;      // 今フレームの位置から寄せ始めるので視点が飛ばない
+
+        // 追従カメラを、自機が今の速さで直進してきた後の落ち着いた状態にしておく。
+        // 釣り合いの状態は式で求まるので、過去の飛行を回して作る必要はない。
+        // 減速中なので実際の距離はここから少しずつ縮むが、それは追従がそのまま吸収する
+        camera.SnapToSteadyState(pp, plane.GetAimDirection(), s.speed);
+        // 下準備で上書きした画面の姿勢を、今フレームの姿勢へ戻す
+        camera.SetPose(eye, lookAt);
+        titleTextAlpha = 0.0f;
     }
 }
 
@@ -1919,8 +2069,8 @@ void GameScene::UpdateWeaponInput()
     // 調整モードの切り替え。タイトル・リザルトではEnterが別の意味を持つのでプレイ中だけ
     if (KeyPressed(VK_RETURN) && phase == Phase::Playing)
     {
+        // 入力は相対移動量で、調整モード中の分はOnMouseDeltaで捨てているので、戻っても機首は飛ばない
         adjustMode = !adjustMode;
-        if (!adjustMode) plane.ResetMouse();
     }
 }
 
@@ -2191,6 +2341,26 @@ bool GameScene::CheckPlaneHitSea()
     return true;
 }
 
+// 自機のこのフレームの移動(prevPlanePos→現在位置)が岩に当たったか。
+// 海面と同じく、生きたままぶつかった場合もここでHPを0にし、撃墜と同じ死亡経路に乗せる
+bool GameScene::CheckPlaneHitRock()
+{
+    if (firstPlaneUpdate) return false;
+
+    const XMFLOAT3 cur = plane.GetPosition();
+    float t = 0.0f;
+    if (!rocks.IntersectSegment(prevPlanePos, cur, plane.hitRadius, t)) return false;
+
+    HitEvent ev{ HitEvent::Kind::PlayerHitRock };
+    ev.pos = LerpPoint(prevPlanePos, cur, t);
+    ev.vel = plane.GetVelocity();
+    ev.dir = DirectionOf(ev.vel);
+    hitEvents.push_back(ev);
+
+    if (!plane.IsDead()) plane.TakeDamage(plane.GetHP());
+    return true;
+}
+
 // 上限高度より上の危険空域にいる間、深さに応じた間隔でHPを1ずつ削る。
 // HPが0になった場合は通常の死亡経路(DetectPlayerKill→Falling)にそのまま流す
 void GameScene::UpdateCeilingDamage(float dt)
@@ -2265,6 +2435,13 @@ void GameScene::HandleHitEvents()
             XMFLOAT3 vel = ev.vel;
             vel.y = (std::max)(vel.y, 0.0f);
             effects.SpawnExplosion(pos, vel, effects.crashExplosionScale);
+            break;
+        }
+        case HitEvent::Kind::PlayerHitRock:
+        {
+            // 岩に当たった点で爆発させる。機体は岩で止まるので、勢いは引き継がない
+            camera.AddShake(shakeOnPlayerHitRock);
+            effects.SpawnExplosion(ev.pos, { 0.0f, 0.0f, 0.0f }, effects.crashExplosionScale);
             break;
         }
         case HitEvent::Kind::EnemyMissileEvaded:
@@ -2468,7 +2645,8 @@ void GameScene::UpdatePlaying(float dt)
     plane.Update(wdt);
     // 右クリックを押している間だけ後方確認。調整モード中はマウスをUIに使うので無効
     const bool lookBack = !adjustMode && (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
-    camera.FollowTarget(plane.GetPosition(), plane.GetCameraRotation(), dt, plane.IsBoosting(), lookBack);
+    // カメラは照準の向きだけを見る。入力がマウスでもコントローラーでも同じように動く
+    camera.FollowTarget(plane.GetPosition(), plane.GetAimDirection(), dt, plane.IsBoosting(), lookBack);
     // 巡航速度を0、ブースト速度を1として画角を決める。ImGuiで倍率1にしても0除算しないようガード
     const float boostSpeed = plane.baseSpeed * plane.boostMultiplier;
     const float speedRange = (std::max)(boostSpeed - plane.baseSpeed, 0.001f);
@@ -2526,16 +2704,6 @@ void GameScene::UpdatePlaying(float dt)
     }
     PROFILE_END();
 
-    XMFLOAT3 currentEnginePos[3];
-    for (int i = 0; i < 3; i++)
-    {
-        XMVECTOR localOffset = XMVectorSet(
-            engineOffsets[i].x, engineOffsets[i].y, engineOffsets[i].z, 0.0f);
-        XMVECTOR worldOffset = XMVector3Rotate(localOffset, plane.GetRotation());
-        XMVECTOR enginePosV = planePosV + worldOffset;
-        XMStoreFloat3(&currentEnginePos[i], enginePosV);
-    }
-
     XMFLOAT3 planeVel = { 0.0f, 0.0f, 0.0f };
     if (!firstPlaneUpdate && wdt > 0.0001f)
     {
@@ -2578,23 +2746,18 @@ void GameScene::UpdatePlaying(float dt)
         }
 
         // 初回は前フレーム位置が無いので、今の位置で埋めて補間を無効化する
+        // エンジンの煙は廃止した(噴射炎はHDRの発光とブルームで見せる)。翼端の水蒸気だけ出す
         if (firstEngineUpdate)
         {
-            for (int i = 0; i < 3; i++) prevEnginePos[i] = currentEnginePos[i];
             for (int i = 0; i < 2; i++) prevWingPos[i] = currentWingPos[i];
             firstEngineUpdate = false;
         }
 
-        for (int i = 0; i < 3; i++)
-        {
-            SpawnSmokeParticles(prevEnginePos[i], currentEnginePos[i], planeVel, backwardDir);
-        }
         for (int i = 0; i < 2; i++)
         {
             SpawnWingVapor(prevWingPos[i], currentWingPos[i], planeVel, backwardDir);
         }
 
-        for (int i = 0; i < 3; i++) prevEnginePos[i] = currentEnginePos[i];
         for (int i = 0; i < 2; i++) prevWingPos[i] = currentWingPos[i];
     }
     else
@@ -2619,6 +2782,8 @@ void GameScene::UpdatePlaying(float dt)
     hitEvents.clear();
     ResolveCollisions();
     const bool crashedIntoSea = CheckPlaneHitSea();
+    // 海面と同じフレームに岩にも当たった場合は、海面を優先して二重に爆発させない
+    const bool crashedIntoRock = !crashedIntoSea && CheckPlaneHitRock();
     // hitEvents.clear()より後、DetectPlayerKillより前。HPが0になったフレームで死亡を拾うため
     UpdateCeilingDamage(wdt);
     DetectEnemyKills();
@@ -2645,9 +2810,9 @@ void GameScene::UpdatePlaying(float dt)
     // これで決着時の自機の位置をカメラがそのまま周回できる。
     if (plane.IsDead())
     {
-        // 自分で海に突っ込んだときは落ちる過程が無いので、そのまま決着にする
-        if (crashedIntoSea) EnterResult(ResultKind::GameOver);
-        else                EnterFalling();
+        // 自分で海や岩に突っ込んだときは落ちる過程が無いので、そのまま決着にする
+        if (crashedIntoSea || crashedIntoRock) EnterResult(ResultKind::GameOver);
+        else                                   EnterFalling();
         return;
     }
     if (CheckClearCondition())
@@ -2663,8 +2828,9 @@ void GameScene::UpdateFalling(float dt)
     fallTimer += dt;
 
     plane.UpdateFalling(dt);
-    // 向きはPlaneが撃墜時の値で固定しているので、カメラは撃墜時の向きのまま後ろから追う
-    camera.FollowTarget(plane.GetPosition(), plane.GetCameraRotation(), dt, false);
+    // 照準の向きは撃墜時の値で止まっている(UpdateFallingは操縦を更新しない)ので、
+    // カメラは撃墜時の向きのまま後ろから追う
+    camera.FollowTarget(plane.GetPosition(), plane.GetAimDirection(), dt, false);
 
     // 敵は巡回だけ続けさせる(UpdateAIではないので撃ってこない)。Resultと同じ
     for (auto& e : enemies)
@@ -2677,15 +2843,18 @@ void GameScene::UpdateFalling(float dt)
 
     hitEvents.clear();
     const bool hitSea = CheckPlaneHitSea();
+    // 落下中に岩へ突っ込んでも決着にする
+    const bool hitRock = !hitSea && CheckPlaneHitRock();
     HandleHitEvents();
 
-    // 着水したフレームは線分が海面下まで伸びているので、煙を出さない(潜った煙が透けて見える)
-    if (!hitSea)
+    // 着水したフレームは線分が海面下まで伸びているので、煙を出さない(潜った煙が透けて見える)。
+    // 岩に当たったフレームも、線分が岩の中まで伸びているので出さない
+    if (!hitSea && !hitRock)
         effects.EmitBurningTrail(prevPlanePos, planePos, plane.GetVelocity());
 
     prevPlanePos = planePos;
 
-    if (hitSea || fallTimer >= fallMaxTime)
+    if (hitSea || hitRock || fallTimer >= fallMaxTime)
         EnterResult(ResultKind::GameOver);
 }
 
@@ -2766,6 +2935,31 @@ void GameScene::Render()
         emb.view = XMMatrixTranspose(camera.GetViewMatrix());
         emb.proj = XMMatrixTranspose(proj);
         enemyModel.Draw(renderer, emb);
+    }
+
+    // 海上の岩。カメラの周りだけ集め、カメラの後ろにある岩は描かない
+    if (rockModel.IsReady())
+    {
+        // このOBJは面の向き(頂点の並び順)が逆向きで、てっぺんの蓋だけ正しい向きと混ざっている。
+        // 裏面を省くと外側の面が消えて空洞に見えるので、岩だけ両面を描く。
+        // 中身の詰まった形なので、内側の面は手前の面に深度で隠れる
+        renderer.SetBackfaceCulling(false);
+        const XMMATRIX view = camera.GetViewMatrix();
+        rocks.Gather(camera.position, rocks.drawDistance, visibleRocks);
+        for (const RockInstance& r : visibleRocks)
+        {
+            // ビュー空間の奥行き(z)がマイナスならカメラの後ろ。岩(群れ)の大きさのぶん余裕を見る
+            const float viewZ = XMVectorGetZ(XMVector3TransformCoord(XMLoadFloat3(&r.pos), view));
+            const float reach = (std::max)(rocks.HorizontalRadius(r), rocks.heightMax);
+            if (viewZ < -reach) continue;
+
+            MatrixBuffer rmb;
+            rmb.world = XMMatrixTranspose(rocks.WorldMatrix(r));
+            rmb.view = XMMatrixTranspose(view);
+            rmb.proj = XMMatrixTranspose(proj);
+            rockModel.Draw(renderer, rmb);
+        }
+        renderer.SetBackfaceCulling(true);
     }
 
     // キルカメラ中は、最後に落ちた機体を残骸として描く
@@ -3021,16 +3215,38 @@ void GameScene::Render()
     PROFILE_END();
 }
 
-void GameScene::OnMouseMove(int x, int y)
+void GameScene::OnMouseDelta(int dx, int dy)
 {
-    // タイトル・カメラ移動中は機首を動かさない。
-    // Plane側のfirstMouseが立ったままなので、開始直後に視点が飛ぶこともない。
+    // タイトル・カメラ移動中・調整モード中は機首を動かさない。
+    // 相対移動量なので、その間の分を捨てても戻った瞬間に視点が飛ぶことはない
     if (phase != Phase::Playing || adjustMode) return;
 
-    plane.OnMouseMove(x, y);
+    plane.OnMouseDelta(dx, dy);
+}
+
+void GameScene::UpdateCursorClip()
+{
+    // 前面にいるときだけ閉じ込める。Alt+Tabなどで裏へ回ったら外す
+    const bool want = (phase == Phase::Playing) && !adjustMode;
+    HWND hwnd = GetActiveWindow();
+    if (want && hwnd)
+    {
+        // ウィンドウの移動・リサイズに追従するよう、毎フレーム今のクライアント領域で掛け直す
+        RECT rc;
+        GetClientRect(hwnd, &rc);
+        MapWindowPoints(hwnd, nullptr, reinterpret_cast<POINT*>(&rc), 2);
+        ClipCursor(&rc);
+        cursorClipped = true;
+    }
+    else if (cursorClipped)
+    {
+        ClipCursor(nullptr);
+        cursorClipped = false;
+    }
 }
 
 void GameScene::OnMouseWheel(int delta)
 {
-    camera.Zoom(delta > 0 ? 1.0f : -1.0f);
+    // カメラの距離はcamera.distanceで固定しているので、ホイールでは変えない
+    (void)delta;
 }

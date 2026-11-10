@@ -241,6 +241,12 @@
     <FxCompile Include="SpeedBlurPS.hlsl">
       <Filter>リソース ファイル</Filter>
     </FxCompile>
+    <FxCompile Include="BloomDownPS.hlsl">
+      <Filter>リソース ファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="BloomUpPS.hlsl">
+      <Filter>リソース ファイル</Filter>
+    </FxCompile>
     <FxCompile Include="VolumeCloudPS.hlsl">
       <Filter>リソース ファイル</Filter>
     </FxCompile>

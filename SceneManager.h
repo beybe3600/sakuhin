@@ -12,7 +12,7 @@ public:
     void Update(float dt);
     void Render();
 
-    void OnMouseMove(int x, int y);
+    void OnMouseDelta(int dx, int dy);
     void OnMouseWheel(int delta);
 
 private:

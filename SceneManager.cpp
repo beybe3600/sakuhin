@@ -45,9 +45,9 @@ void SceneManager::Render()
     if (currentScene) currentScene->Render();
 }
 
-void SceneManager::OnMouseMove(int x, int y)
+void SceneManager::OnMouseDelta(int dx, int dy)
 {
-    if (currentScene) currentScene->OnMouseMove(x, y);
+    if (currentScene) currentScene->OnMouseDelta(dx, dy);
 }
 
 void SceneManager::OnMouseWheel(int delta)

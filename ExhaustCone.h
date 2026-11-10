@@ -43,7 +43,8 @@ public:
     float lengthSmooth = 8.0f;    // 長さが変わる滑らかさ
     float flickerAmount = 0.08f;  // ちらつきの強さ
     float flickerSpeed = 31.0f;   // ちらつきの速さ
-    float intensity = 1.0f;       // 全体の明るさ
+    float intensity = 10.0f;      // 全体の明るさ。1を超えた分がHDRのブルームでにじむ
+    float fadeInLength = 1.0f;    // 長さがこれ未満のうちは暗くする。長さ0で平たい円盤が光るのを防ぐ
 
     XMFLOAT3 colorNear = { 0.6f, 0.8f, 1.0f };  // ノズル側（青白）
     XMFLOAT3 colorFar = { 1.0f, 0.45f, 0.1f };  // 先端側（オレンジ）

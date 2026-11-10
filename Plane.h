@@ -13,10 +13,16 @@ public:
     int maxHp = 5;
     float hitRadius = 1.0f;
 
-    void OnMouseMove(int x, int y);
-    // 調整モードから戻ったとき、カーソルを動かした分だけ機首が飛ぶのを防ぐ
-    void ResetMouse() { firstMouse = true; }
+    // マウスの相対移動量(Raw Inputのカウント)。mouseSensitivityを掛けてAddAimInputへ渡す
+    void OnMouseDelta(int dx, int dy);
+    // 機首の目標を回す入口(rad)。入力の種類に依存しない。
+    // コントローラーではスティック量 × 旋回速度 × dt をここへ渡せば、マウスと同じ制限(溜め・角速度)がかかる
+    void AddAimInput(float dYaw, float dPitch);
     void Update(float dt);
+
+    // クリア後・開始演出の直進(UpdateFlyOff)で最終的に向く水平方向。
+    // 見た目の姿勢は目標の向きより遅れているので、GetRotationから取ると曲がり切る前の向きになる
+    XMFLOAT3 GetFlyOffHeading() const { return { sinf(yaw), 0.0f, cosf(yaw) }; }
 
     // タイトル用の自動操縦。キーボードを一切読まないので、
     // タイトル中にShift/Space/WASDを押しても反応しない。
@@ -31,6 +37,7 @@ public:
     // クリア後の飛び立ち。操縦は効かず、旋回をやめて今向いている方向へspeed(m/s)でまっすぐ進む。
     // 機首は水平へ、傾きは0へなめらかに戻す。ここで姿勢を作り直すので、
     // 撃墜時に急降下していても海へ突っ込まずに水平飛行へ移る。
+    // ゲーム開始の演出(GameScene::UpdateTransition)でも、走り込みの直進に使う。
     void UpdateFlyOff(float dt, float speed);
     bool IsBoosting() const { return isBoosting; }
     bool  IsRolling() const { return isRolling; }
@@ -64,12 +71,13 @@ public:
     // 速度や旋回を変えたら Enemy 側も合わせて見直すこと。
 
     // ---- 移動 ----
-    float baseSpeed = 30.0f;        // W押しっぱなしの巡航速度
-    float idleSpeed = 20.0f;        // 未操作時に勝手に進む速度。W押下でbaseSpeedに切り替わる
+    float baseSpeed = 60.0f;        // W押しっぱなしの巡航速度
+    float idleSpeed = 50.0f;        // 未操作時に勝手に進む速度。W押下でbaseSpeedに切り替わる
     float boostMultiplier = 1.5f;   // Shift時の倍率。baseSpeedと合わせてブースト時 42.0
     float turnSmoothSpeed = 3.5f;   // 目標姿勢へ追従する速さ
 
     // ---- 視点移動の制限 ----
+    float mouseSensitivity = 0.009f; // マウス1カウントあたりの回転(rad)。Raw InputにはOSの加速がかからない
     float maxTurnRate = 1.6f;    // 旋回速度の上限(rad/s) ≒ 92度/秒
     float maxLookAhead = 0.6f;   // 入力を溜め込める量(rad) ≒ 34度
 
@@ -113,9 +121,6 @@ private:
     // マウス操作による機首の向き（旧Cameraから移動）
     float yaw = 0.0f;
     float pitch = 0.0f;
-    int lastMouseX = 0;
-    int lastMouseY = 0;
-    bool firstMouse = true;
     float rollDirection = 1.0f;
     XMVECTOR steeringRotation = XMQuaternionIdentity();
     std::vector<SmokeParticle> smokeParticles;

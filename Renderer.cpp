@@ -102,6 +102,10 @@ Renderer::~Renderer()
     if (speedBlurCB)          speedBlurCB->Release();
     if (speedBlurPixelShader) speedBlurPixelShader->Release();
     if (sceneSampler)          sceneSampler->Release();
+    if (bloomDownPixelShader)  bloomDownPixelShader->Release();
+    if (bloomUpPixelShader)    bloomUpPixelShader->Release();
+    if (bloomCB)               bloomCB->Release();
+    if (blendStateOne)         blendStateOne->Release();
     ReleaseSceneTarget();
 
     // RTV/DSV
@@ -129,7 +133,7 @@ void Renderer::Resize(int width, int height)
     context->OMSetRenderTargets(0, nullptr, nullptr);
     if (dsv) { dsv->Release(); dsv = nullptr; }
     if (rtv) { rtv->Release(); rtv = nullptr; }
-    // シーン用テクスチャはバックバッファと同じ大きさでないとCopyResourceできないので一緒に作り直す
+    // シーン用テクスチャとブルームは画面の大きさで作るので一緒に作り直す
     ReleaseSceneTarget();
 
     // 第1引数0 = バッファ枚数を維持、DXGI_FORMAT_UNKNOWN = 現在のフォーマットを維持。
@@ -182,6 +186,7 @@ bool Renderer::Init(HWND hwnd, int width, int height)
     LoadSeaShader();        // 海をテクスチャなしで描く用（波の生成 + 反射）
     LoadSkyShader();        // 空をテクスチャなしで描く用（グラデーション + 太陽）
     LoadSpeedBlurShader();  // 全画面三角形のVSもこの中で作る
+    LoadBloomShader();
     LoadVolumeCloudShader(); // 厚みのある雲。3Dノイズの生成もこの中で行う
 
     CreateCube();
@@ -771,7 +776,8 @@ bool Renderer::CreateSceneTarget()
     td.Height = m_height;
     td.MipLevels = 1;
     td.ArraySize = 1;
-    td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;   // CopyResourceできるようバックバッファと同じ形式
+    // 1.0を超える明るさを残す(HDR)。バックバッファへはResolveSceneでトーンマッピングして移す
+    td.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
     td.SampleDesc.Count = 1;
     td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
 
@@ -821,6 +827,27 @@ bool Renderer::CreateSceneTarget()
         device->CreateRenderTargetView(cloudDepthTextureQuarter, nullptr, &cloudDepthRTVQuarter);
         device->CreateShaderResourceView(cloudDepthTextureQuarter, nullptr, &cloudDepthSRVQuarter);
     }
+
+    // ブルームの縮小バッファ。1段でも作れなければブルームなしで動く
+    D3D11_TEXTURE2D_DESC btd = td;
+    int bw = m_width, bh = m_height;
+    bloomAvailable = true;
+    for (int i = 0; i < bloomMipCount; i++)
+    {
+        bw = (std::max)(1, (bw + 1) / 2);
+        bh = (std::max)(1, (bh + 1) / 2);
+        bloomWidth[i] = bw;
+        bloomHeight[i] = bh;
+        btd.Width = bw;
+        btd.Height = bh;
+        if (FAILED(device->CreateTexture2D(&btd, nullptr, &bloomTexture[i])) ||
+            FAILED(device->CreateRenderTargetView(bloomTexture[i], nullptr, &bloomRTV[i])) ||
+            FAILED(device->CreateShaderResourceView(bloomTexture[i], nullptr, &bloomSRV[i])))
+        {
+            bloomAvailable = false;
+            break;
+        }
+    }
     return true;
 }
 
@@ -841,6 +868,13 @@ void Renderer::ReleaseSceneTarget()
     if (cloudDepthSRVQuarter)     { cloudDepthSRVQuarter->Release();     cloudDepthSRVQuarter = nullptr; }
     if (cloudDepthRTVQuarter)     { cloudDepthRTVQuarter->Release();     cloudDepthRTVQuarter = nullptr; }
     if (cloudDepthTextureQuarter) { cloudDepthTextureQuarter->Release(); cloudDepthTextureQuarter = nullptr; }
+    for (int i = 0; i < bloomMipCount; i++)
+    {
+        if (bloomSRV[i])     { bloomSRV[i]->Release();     bloomSRV[i] = nullptr; }
+        if (bloomRTV[i])     { bloomRTV[i]->Release();     bloomRTV[i] = nullptr; }
+        if (bloomTexture[i]) { bloomTexture[i]->Release(); bloomTexture[i] = nullptr; }
+    }
+    bloomAvailable = false;
 }
 
 void Renderer::CreateCube()
@@ -921,22 +955,88 @@ void Renderer::LoadSpeedBlurShader()
     device->CreateSamplerState(&sd, &sceneSampler);
 }
 
+void Renderer::LoadBloomShader()
+{
+    std::vector<char> data = LoadFile("BloomDownPS.cso");
+    if (FAILED(device->CreatePixelShader(data.data(), data.size(), nullptr, &bloomDownPixelShader)))
+        OutputDebugStringA("BloomDown PS 作成失敗\n");
+    data = LoadFile("BloomUpPS.cso");
+    if (FAILED(device->CreatePixelShader(data.data(), data.size(), nullptr, &bloomUpPixelShader)))
+        OutputDebugStringA("BloomUp PS 作成失敗\n");
+
+    D3D11_BUFFER_DESC bd{};
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.ByteWidth = sizeof(BloomBuffer);
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    device->CreateBuffer(&bd, nullptr, &bloomCB);
+}
+
+void Renderer::RenderBloom()
+{
+    // 全画面三角形を縮小バッファへ描く。深度は使わない
+    context->OMSetDepthStencilState(depthStateUI, 1);
+    context->VSSetShader(fullscreenVertexShader, nullptr, 0);
+    context->IASetInputLayout(nullptr);
+    ID3D11Buffer* nullVB = nullptr;
+    UINT stride = 0, offset = 0;
+    context->IASetVertexBuffers(0, 1, &nullVB, &stride, &offset);
+    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    context->PSSetSamplers(0, 1, &sceneSampler);
+    context->PSSetConstantBuffers(0, 1, &bloomCB);
+
+    ID3D11ShaderResourceView* nullSRV = nullptr;
+    auto pass = [&](int dst, ID3D11ShaderResourceView* src, int srcW, int srcH, float param)
+    {
+        // 前のパスの入力が今回の出力のことがあるので、先に外してから繋ぎ直す
+        context->PSSetShaderResources(0, 1, &nullSRV);
+        context->OMSetRenderTargets(1, &bloomRTV[dst], nullptr);
+        D3D11_VIEWPORT vp{ 0.0f, 0.0f, (float)bloomWidth[dst], (float)bloomHeight[dst], 0.0f, 1.0f };
+        context->RSSetViewports(1, &vp);
+
+        BloomBuffer cb{ 1.0f / (float)srcW, 1.0f / (float)srcH, param, 0.0f };
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        context->Map(bloomCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
+        memcpy(mapped.pData, &cb, sizeof(cb));
+        context->Unmap(bloomCB, 0);
+
+        context->PSSetShaderResources(0, 1, &src);
+        context->Draw(3, 0);
+    };
+
+    // 縮小: シーン → 1/2 → … → 1/64。最初の段だけ、極端に明るい1点がちらつかないよう重みを付ける
+    context->OMSetBlendState(nullptr, nullptr, 0xFFFFFFFF);
+    context->PSSetShader(bloomDownPixelShader, nullptr, 0);
+    pass(0, sceneSRV, m_width, m_height, 1.0f);
+    for (int i = 1; i < bloomMipCount; i++)
+        pass(i, bloomSRV[i - 1], bloomWidth[i - 1], bloomHeight[i - 1], 0.0f);
+
+    // 拡大: 小さい段をぼかしながら1つ大きい段へ足す。最後にbloomSRV[0]へ全段の和が残る
+    context->OMSetBlendState(blendStateOne, nullptr, 0xFFFFFFFF);
+    context->PSSetShader(bloomUpPixelShader, nullptr, 0);
+    for (int i = bloomMipCount - 1; i > 0; i--)
+        pass(i - 1, bloomSRV[i], bloomWidth[i], bloomHeight[i], bloom.radius);
+
+    context->PSSetShaderResources(0, 1, &nullSRV);
+    SetViewport();
+}
+
 void Renderer::ResolveScene(float centerX, float centerY, float intensity, const SpeedBlurSettings& settings)
 {
     sceneResolved = true;
 
+    // シーンは浮動小数なのでバックバッファへコピーできない。必ず全画面パスでトーンマッピングして移す
+    const bool useBloom = bloom.strength > 0.0f && bloomAvailable
+                       && bloomDownPixelShader && bloomUpPixelShader && blendStateOne;
+    if (useBloom) RenderBloom();
+
     // ここから先はバックバッファへ描く。深度バッファはそのまま使い回す
     context->OMSetRenderTargets(1, &rtv, dsv);
-
-    if (intensity <= 0.001f || !speedBlurPixelShader)
+    if (!speedBlurPixelShader)
     {
-        // ブラー無しなら全画面パスを走らせず、GPUコピーで済ませる
-        ID3D11Texture2D* backBuffer = nullptr;
-        if (SUCCEEDED(swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&backBuffer)))
-        {
-            context->CopyResource(backBuffer, sceneTexture);
-            backBuffer->Release();
-        }
+        // 3Dは映らなくなるが落ちはしない。RenderBloomで変えた状態だけ戻す
+        context->OMSetDepthStencilState(depthState, 1);
+        context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
         return;
     }
 
@@ -949,13 +1049,18 @@ void Renderer::ResolveScene(float centerX, float centerY, float intensity, const
     cb.outerRadius = settings.outerRadius;
     cb.strength = settings.strength;
     cb.streakiness = settings.streakiness;
+    cb.bloomStrength = useBloom ? bloom.strength : 0.0f;
+    cb.bloomScale = 1.0f / (float)bloomMipCount;   // 全段の和なので段数で割って明るさを戻す
+    cb.exposure = bloom.exposure;
+    cb.shoulderStart = bloom.shoulderStart;
 
     D3D11_MAPPED_SUBRESOURCE mapped{};
     context->Map(speedBlurCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
     memcpy(mapped.pData, &cb, sizeof(cb));
     context->Unmap(speedBlurCB, 0);
     context->PSSetConstantBuffers(0, 1, &speedBlurCB);
-    context->PSSetShaderResources(0, 1, &sceneSRV);
+    ID3D11ShaderResourceView* srvs[2] = { sceneSRV, useBloom ? bloomSRV[0] : nullptr };
+    context->PSSetShaderResources(0, 2, srvs);
     context->PSSetSamplers(0, 1, &sceneSampler);
 
     // 全画面を上書きするので深度は無視、ブレンドもしない
@@ -973,8 +1078,8 @@ void Renderer::ResolveScene(float centerX, float centerY, float intensity, const
     context->Draw(3, 0);
 
     // 次のBegin()でsceneRTVをクリアするとき、SRVとして繋がったままだと警告が出るので外す
-    ID3D11ShaderResourceView* nullSRV = nullptr;
-    context->PSSetShaderResources(0, 1, &nullSRV);
+    ID3D11ShaderResourceView* nullSRVs[2] = {};
+    context->PSSetShaderResources(0, 2, nullSRVs);
 
     context->OMSetDepthStencilState(depthState, 1);
     context->OMSetBlendState(blendState, nullptr, 0xFFFFFFFF);
@@ -1078,6 +1183,20 @@ bool Renderer::CreateStates()
     rtCloud.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
 
     if (FAILED(device->CreateBlendState(&bdCloud, &blendStateCloud)))
+        return false;
+
+    // ブルームの段同士の足し込み用。アルファを見ずにそのまま足す
+    D3D11_BLEND_DESC bdOne{};
+    auto& rtOne = bdOne.RenderTarget[0];
+    rtOne.BlendEnable = TRUE;
+    rtOne.SrcBlend = D3D11_BLEND_ONE;
+    rtOne.DestBlend = D3D11_BLEND_ONE;
+    rtOne.BlendOp = D3D11_BLEND_OP_ADD;
+    rtOne.SrcBlendAlpha = D3D11_BLEND_ONE;
+    rtOne.DestBlendAlpha = D3D11_BLEND_ZERO;
+    rtOne.BlendOpAlpha = D3D11_BLEND_OP_ADD;
+    rtOne.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+    if (FAILED(device->CreateBlendState(&bdOne, &blendStateOne)))
         return false;
 
     // 初期は通常ブレンド

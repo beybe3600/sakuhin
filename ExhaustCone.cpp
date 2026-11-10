@@ -86,6 +86,12 @@ void ExhaustCone::Draw(Renderer& renderer,
 {
     if (!vertexBuffer || !indexBuffer || nozzleCount <= 0) return;
 
+    // 長さ0付近では円錐が潰れてノズルに円盤が残るので、短いうちは明るさごと落とす。
+    // 急に消すとブースト開始時にパッと現れるため、長さに合わせて0から上げる
+    float fade = (fadeInLength > 0.0f) ? currentLength / fadeInLength : 1.0f;
+    if (fade > 1.0f) fade = 1.0f;
+    if (fade <= 0.001f) return;
+
     XMMATRIX rot = XMMatrixRotationQuaternion(planeRotation);
 
     for (int i = 0; i < nozzleCount; i++)
@@ -107,6 +113,6 @@ void ExhaustCone::Draw(Renderer& renderer,
         // テクスチャは使わず、シェーダーの色だけで塗る
         renderer.DrawTintedMesh(vertexBuffer, indexBuffer, indexCount,
                                 nullptr, nullptr,
-                                colorNear, colorFar, intensity);
+                                colorNear, colorFar, intensity * fade);
     }
 }

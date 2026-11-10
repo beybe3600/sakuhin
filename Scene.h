@@ -17,7 +17,8 @@ public:
     virtual void Update(float dt) = 0;
     virtual void Render() = 0;
 
-    virtual void OnMouseMove(int x, int y) {}
+    // マウスの相対移動量(Raw Input)。カーソル位置ではないので画面端で止まらない
+    virtual void OnMouseDelta(int dx, int dy) {}
     virtual void OnMouseWheel(int delta) {}
 
     SceneID GetNextScene() const { return nextScene; }

@@ -70,7 +70,7 @@ public:
 
     // ===== 索敵 =====
     EnemyState state = EnemyState::Patrol;
-    float sightRadius = 70.0f;      // 未捕捉時の索敵距離
+    float sightRadius = 100.0f;      // 未捕捉時の索敵距離
     float loseSightRadius = 120.0f; // 捕捉後はここまで粘る
     float sightHalfAngle = 1.2217f; // 約70度
     float memoryDuration = 6.0f;    // 見失ってから追い続ける秒数(Search)
@@ -78,7 +78,7 @@ public:
     // ===== 戦闘機動 =====
     // 速度・旋回とも自機(ブースト42 / 旋回1.6)より必ず低く保つこと。
     // ここを上回ると「振り切れない・追いつけない」不利な張り付きが起きる。
-    float combatSpeed = 38.0f;      // 追尾中の速度。自機の巡航(12)より速く、ブースト(42)より遅い
+    float combatSpeed = 90.0f;      // 追尾中の速度。自機の巡航(12)より速く、ブースト(42)より遅い
     float combatTurnRate = 1.35f;   // 追尾中の旋回レート上限(rad/s)
 
     int   shotsPerPass = 6;         // 1回の攻撃パスで撃つ弾数。撃ち切ったら離脱する

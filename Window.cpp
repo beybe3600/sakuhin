@@ -26,6 +26,16 @@ bool Window::Create(HINSTANCE hInstance, int nCmdShow, int width, int height, co
     );
     if (!hwnd) return false;
 
+    // マウスの相対移動量をWM_INPUTで受け取る。
+    // WM_MOUSEMOVEのカーソル座標の差分だと、カーソルが画面端に着いた時点で旋回が止まるため。
+    // フラグ0なので、このウィンドウが前面にあるときだけ届く
+    RAWINPUTDEVICE rid{};
+    rid.usUsagePage = 0x01; // Generic Desktop
+    rid.usUsage = 0x02;     // Mouse
+    rid.dwFlags = 0;
+    rid.hwndTarget = hwnd;
+    RegisterRawInputDevices(&rid, 1, sizeof(rid));
+
     ShowWindow(hwnd, nCmdShow);
     return true;
 }
@@ -87,12 +97,21 @@ LRESULT CALLBACK Window::WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         case WM_DESTROY:
             PostQuitMessage(0);
             return 0;
-        case WM_MOUSEMOVE:
+        case WM_INPUT:
         {
-            int x = LOWORD(lParam);
-            int y = HIWORD(lParam);
-            window->sceneManager->OnMouseMove(x, y);
-            break;
+            RAWINPUT raw{};
+            UINT size = sizeof(raw);
+            if (GetRawInputData(reinterpret_cast<HRAWINPUT>(lParam), RID_INPUT,
+                                &raw, &size, sizeof(RAWINPUTHEADER)) != (UINT)-1 &&
+                raw.header.dwType == RIM_TYPEMOUSE &&
+                (raw.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE) == 0) // ペンタブ・リモート操作の絶対座標は使わない
+            {
+                const LONG dx = raw.data.mouse.lLastX;
+                const LONG dy = raw.data.mouse.lLastY;
+                if (dx != 0 || dy != 0)
+                    window->sceneManager->OnMouseDelta((int)dx, (int)dy);
+            }
+            break; // WM_INPUTは後片付けのためDefWindowProcへ渡す必要がある
         }
         case WM_MOUSEWHEEL:
         {

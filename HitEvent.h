@@ -18,6 +18,7 @@ struct HitEvent
         EnemyMissileHitSea,     // 敵ミサイルが海面に落ちた
         PlayerKilled,     // 自機のHPが0になった。原因(敵弾・墜落・デバッグ操作)は問わない
         PlayerHitSea,     // 自機が海面に突っ込んだ。撃墜後の落下でも、生きたまま突っ込んでも同じ
+        PlayerHitRock,    // 自機が海上の岩にぶつかった。海面と同じく、撃墜後の落下でも生きたままでも同じ
         PlayerCeilingDamage // 上限高度より上の危険空域でHPが1減った
     };
 

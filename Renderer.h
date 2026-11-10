@@ -256,7 +256,19 @@ public:
     {
         float centerX, centerY, aspect, intensity;
         float innerRadius, outerRadius, strength, streakiness;
+        float bloomStrength, bloomScale, exposure, shoulderStart;
     };
+
+    // ブルームとトーンマッピングの調整値。タイトルなど全シーンに掛かるのでRendererが持つ
+    struct BloomSettings
+    {
+        float strength = 0.05f;      // lerp(scene, bloom, strength)。0でブルームなし
+        float radius = 1.0f;         // 拡大時のテントの広がり(テクセル単位)
+        float exposure = 1.0f;       // トーンマッピング前に掛ける露出
+        float shoulderStart = 0.9f;  // これ以下は今まで通り。超えた明るさを1.0へ滑らかに寄せる
+    };
+    BloomSettings bloom;
+
     Renderer();
     ~Renderer();
 
@@ -363,7 +375,7 @@ public:
     // Begin()以降オフスクリーンへ描いていたシーンをバックバッファへ移す。
     // 3Dの描画が終わった直後、HUDの前に1回だけ呼ぶ。
     // (centerX, centerY)は流れの中心となる自機のスクリーンUV。
-    // intensityが0ならブラーなしでコピーする。
+    // intensityが0ならブラーなし。ブルームとトーンマッピングは常に掛ける。
     void ResolveScene(float centerX, float centerY, float intensity, const SpeedBlurSettings& settings);
 
     // 厚みのある雲。ノイズテクスチャの生成もここで行う
@@ -513,6 +525,22 @@ public:
     ID3D11SamplerState* sceneSampler = nullptr;
     ID3D11PixelShader* speedBlurPixelShader = nullptr;
     ID3D11Buffer* speedBlurCB = nullptr;
+
+    // ブルーム。シーンの1/2から1/64までの6段
+    static constexpr int bloomMipCount = 6;
+    ID3D11Texture2D* bloomTexture[bloomMipCount] = {};
+    ID3D11RenderTargetView* bloomRTV[bloomMipCount] = {};
+    ID3D11ShaderResourceView* bloomSRV[bloomMipCount] = {};
+    int bloomWidth[bloomMipCount] = {};
+    int bloomHeight[bloomMipCount] = {};
+    bool bloomAvailable = false;      // 全段作れたときだけtrue
+    ID3D11PixelShader* bloomDownPixelShader = nullptr;
+    ID3D11PixelShader* bloomUpPixelShader = nullptr;
+    ID3D11Buffer* bloomCB = nullptr;
+    ID3D11BlendState* blendStateOne = nullptr;  // ONE+ONE。拡大した段を1つ大きい段へ足し込む
+    struct BloomBuffer { float texelX, texelY, param, padding; };
+    void LoadBloomShader();
+    void RenderBloom();   // sceneSRVからbloomSRV[0]を作る
 
     // 厚みのある雲。半分の解像度のテクスチャへ描いてからシーンへ重ねる
     ID3D11PixelShader* volumeCloudPixelShader = nullptr;

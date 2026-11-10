@@ -1,23 +1,16 @@
 ﻿#include "Plane.h"
 #include <xpolymorphic_allocator.h>
 
-void Plane::OnMouseMove(int x, int y)
+void Plane::OnMouseDelta(int dx, int dy)
 {
-    if (firstMouse)
-    {
-        lastMouseX = x;
-        lastMouseY = y;
-        firstMouse = false;
-        return;
-    }
-    
-    float dx = (x - lastMouseX) * 0.009f;
-    float dy = (y - lastMouseY) * 0.009f;
-    lastMouseX = x;
-    lastMouseY = y;
+    // Raw Inputの相対移動量(カウント)。カーソル位置を使わないので、画面端で止まらず、外から戻っても跳ねない
+    AddAimInput(dx * mouseSensitivity, dy * mouseSensitivity);
+}
 
-    yaw += dx;
-    pitch += dy;
+void Plane::AddAimInput(float dYaw, float dPitch)
+{
+    yaw += dYaw;
+    pitch += dPitch;
 
     const float limit = XM_PIDIV2 - 0.1f; // 約80度で頭打ち
     if (pitch > limit) pitch = limit;

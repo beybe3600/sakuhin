@@ -13,19 +13,23 @@
 #include "Missile.h"
 #include "Dodge.h"
 #include "WaveSim.h"
+#include "RockField.h"
 #include "HitEvent.h"
 #include "EffectSystem.h"
 #include "KillCam.h"
+#include "StartIntro.h"
 
 class GameScene : public Scene
 {
 public:
     explicit GameScene(Renderer& renderer) : renderer(renderer) {}
+    // カーソルの閉じ込めはOS全体に効くので、シーンを抜けるときに必ず外す
+    ~GameScene() override { ClipCursor(nullptr); }
 
     void Init() override;
     void Update(float dt) override;
     void Render() override;
-    void OnMouseMove(int x, int y) override;
+    void OnMouseDelta(int dx, int dy) override;
     void OnMouseWheel(int delta) override;
     // 全デバッグUIを1つのウィンドウにタブでまとめる入口。
     // 下のDraw*DebugUI()はウィンドウを持たず、中身だけを出す。
@@ -37,6 +41,7 @@ public:
     void DrawCameraDebugUI();
     void DrawExhaustDebugUI();
     void DrawSpeedBlurDebugUI();
+    void DrawBloomDebugUI();
     void DrawRadarDebugUI();
     void DrawBackgroundDebugUI();
 private:
@@ -66,6 +71,25 @@ private:
     float waveRainPerSec = 3.0f;
     float waveRainAccum = 0.0f;
 
+    // ===== 海上の岩 =====
+    // 低空を飛んだときに横を流れていく目印。見た目はOBJモデルをそのまま置き、配置はRockFieldが決める。
+    // ぶつかると海面と同じく墜落になる
+    void DrawRockDebugUI();
+
+    // 岩のモデル。差し替えるときはここを書き換える。
+    // このOBJは岩の群れと海の板がシーンごと書き出されたもので、元のテクスチャ(Rock (2).png)は左半分が岩、右半分が海。
+    // 海はシェーダーで描いているので、OBJの中の海の板(オブジェクト名"sea")は読み込まない。
+    // テクスチャも岩の左半分だけを切り出したRockTexture.pngを使い、uを2倍して合わせる。
+    // 元の画像のままだと、u=0.5の境目やミップマップで右半分の海の青が岩ににじむ
+    static constexpr const char*    rockModelPath    = "Assets/Rock/Rock (1).obj";
+    static constexpr const wchar_t* rockTexturePath  = L"Assets/Rock/RockTexture.png";
+    static constexpr const char*    rockSeaShapeName = "sea";
+    static constexpr float          rockTextureUScale = 2.0f;
+
+    RockField rocks;
+    Model rockModel;
+    std::vector<RockInstance> visibleRocks;   // 描画用。毎フレームclearして容量を使い回す
+
     // ===== 当たり判定 =====
     // 判定は弾・ミサイルの「前フレームの位置→今の位置」の線分で行い、結果をhitEventsへ記録する。
     // 水しぶき・火花・爆発などの見た目はHandleHitEventsがhitEventsを読んで出す
@@ -73,6 +97,7 @@ private:
     void DetectEnemyKills();
     void DetectPlayerKill();
     bool CheckPlaneHitSea();   // 自機が海面に届いたらPlayerHitSeaを記録してtrue
+    bool CheckPlaneHitRock();  // 自機が岩にぶつかったらPlayerHitRockを記録してtrue
     void UpdateCeilingDamage(float dt);   // 上限高度より上にいる間、一定間隔でHPを1ずつ削る
     void HandleHitEvents();
     int  FindFirstEnemyHit(const XMFLOAT3& p0, const XMFLOAT3& p1, float radius, float& outT) const;
@@ -125,7 +150,7 @@ private:
     enum class Phase
     {
         Title,      // タイトル表示中。背後ではゲーム世界がそのまま動いている
-        Transition, // Enter後、カメラがゲーム時の追従位置へ移動している最中
+        Transition, // Enter後の開始演出。自機が奥から走り込み、カメラが追従位置へ収まる
         Playing,    // 通常のゲームプレイ
         Falling,    // 撃墜後、機体が燃えながら海へ落ちている最中。操作は効かない
         KillCam,    // 最後の1機を撃墜した直後。世界をスローにして残骸の周りを回り込む
@@ -146,6 +171,7 @@ private:
     void UpdateResult(float dt);
     void UpdateTitleFraming(float dt);
     void GetTitleCameraPose(XMFLOAT3& outEye, XMFLOAT3& outLookAt) const;
+    void EnterStartIntro(const XMFLOAT3& titleEye);
     void EnterFalling();
     void EnterKillCam();
     void EnterResult(ResultKind kind);
@@ -184,10 +210,9 @@ private:
     float titleRadius = 40.0f;
     bool  titleFramingInitialized = false;
 
-    // Transition開始時のカメラ姿勢（ここからゲーム時の位置へ補間する）
-    XMFLOAT3 transitionStartEye = { 0.0f, 0.0f, 0.0f };
-    XMFLOAT3 transitionStartLookAt = { 0.0f, 0.0f, 0.0f };
-    float transitionTimer = 0.0f;
+    // 開始演出。EnterStartIntroで初期化する
+    StartIntroParams startIntroParams;
+    StartIntroState  startIntro;
 
     // ---- タイトル演出の調整用パラメータ ----
     static constexpr float titleBaseAngle = 3.6415927f; // 初期の水平角(rad)。自機の斜め後方上空になる
@@ -196,8 +221,6 @@ private:
     static constexpr float titleFramingSmooth = 1.5f;   // 注視点・距離の追従の滑らかさ
     static constexpr float titleMinRadius = 30.0f;      // 寄りすぎ防止
     static constexpr float titleMaxRadius = 90.0f;      // 引きすぎ防止
-    static constexpr float transitionDuration = 1.6f;   // カメラがゲーム位置へ移動する時間(秒)
-
     // ---- リザルト ----
     ResultKind resultKind = ResultKind::Clear;
     float resultTimer = 0.0f;
@@ -206,6 +229,9 @@ private:
     float resultStartRadius = 0.0f;  // 決着時の水平距離。ここから定常軌道へ寄せる
     float resultStartHeight = 0.0f;  // 決着時の高さ
     XMFLOAT3 resultStartUp = { 0.0f, 1.0f, 0.0f }; // 決着時のカメラのup
+    // 決着時の注視点。追従カメラは機体ではなくレティクルを見ているので、
+    // 周回カメラの注視点(機体)へはここから補間して寄せる。いきなり機体を見ると向きが飛ぶ
+    XMFLOAT3 resultStartLookAt = { 0.0f, 0.0f, 0.0f };
 
     static constexpr float resultRadius = 14.0f;        // 周回の半径
     static constexpr float resultHeightRatio = 0.35f;   // 半径に対する高さの比
@@ -233,16 +259,12 @@ private:
    
     // 前フレームのノズル位置。生成をこの点と現在位置の間に散らすことで、
     // 高速移動時に粒が数珠つなぎになるのを防ぐ。
-    XMFLOAT3 prevEnginePos[3] = {};
     XMFLOAT3 prevWingPos[2] = {};
     bool firstEngineUpdate = true;
 
     // ---- 噴射エフェクトの調整 ----
-    static constexpr int   smokeSpawnCount = 3;
     static constexpr int   vaporSpawnCount = 2;
 
-    void SpawnSmokeParticles(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
-                             const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);
     void UpdateSmokeParticles(float dt);
     bool CheckClearCondition() const;
     void SpawnWingVapor(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
@@ -271,6 +293,7 @@ private:
     float shakeOnPlayerHit = 0.5f;     // 敵弾が当たった
     float shakeOnPlayerKilled = 1.2f;  // 撃墜された
     float shakeOnPlayerHitSea = 1.0f;  // 海面に突っ込んだ
+    float shakeOnPlayerHitRock = 1.2f; // 岩にぶつかった
     float shakeOnCeilingDamage = 0.3f; // 危険空域でHPが減った
 
     // ---- 上限高度より上の危険空域 ----
@@ -313,6 +336,11 @@ private:
     // プレイ中にEnterで切り替える調整モード。
     // カーソルを出してImGuiのデバッグウィンドウを触れるようにし、その間は機首操作と射撃を止める
     bool adjustMode = false;
+
+    // プレイ中はカーソルをウィンドウ内に閉じ込める。
+    // 非表示のカーソルが外へ出てクリックすると、別のウィンドウへフォーカスが移ってしまうため
+    void UpdateCursorClip();
+    bool cursorClipped = false;
 
     // レーダー。radarBlipsは毎フレーム作り直すとヒープ確保が走るので、
     // メンバに置いてclear()で容量を使い回す
