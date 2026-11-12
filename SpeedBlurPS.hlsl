@@ -54,7 +54,7 @@ float3 SpeedBlur(float2 uv)
     {
         // タップを中心側へ寄せて拾う。toPixel に比例させているので外周ほど
         // 移動量が大きくなり、景色が中心から外へ吹き飛んでいくように見える。
-        const int N = 16;
+        const int N = 8;
         float reach = g_Strength * w;
 
         float3 sum = 0.0;

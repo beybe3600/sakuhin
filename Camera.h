@@ -15,7 +15,7 @@ public:
 
     // ---- 距離と高さ ----
     float distance = 8.0f;               // 自機の後ろへの基準距離
-    float heightOffset = 1.5f;           // 自機より上にとる高さ。
+    float heightOffset = 2.3f;           // 自機より上にとる高さ。
                                          // 注視点が遠くにあるので、自機は atan(高さ/距離) だけ画面中央より下に映る
     float boostExtraDistance = 0.0f;     // ブースト中に追加で離れる距離。FOV方式に移行したため既定は0
     float boostSmoothSpeed = 8.0f;       // 距離変化の滑らかさ

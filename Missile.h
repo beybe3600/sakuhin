@@ -78,7 +78,7 @@ public:
     float lockDecayRate = 2.0f;              // 外したとき進行度が戻る速さ。即0にしない
 
     float fireInterval = 0.8f;
-    float missileSpeed = 60.0f;
+    float missileSpeed = 140.0f;   // 敵の離脱速度(126)を上回らないと追いつけない
     float missileLifeTime = 10.0f;
     int   missileDamage = 5;
 

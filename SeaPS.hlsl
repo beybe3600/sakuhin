@@ -56,6 +56,9 @@ cbuffer SeaBuffer : register(b1)
     float  simPadding;
 };
 
+// 海面に漂う霧。岩(RockPS)と同じものをb2で受け取る
+#include "SceneFog.hlsli"
+
 // 波動方程式(WaveSim)で計算した高さグリッド。
 // CPU側で毎フレーム更新され、周期境界なのでWRAPサンプラーでタイルとして敷き詰められる。
 Texture2D    waveHeightTex : register(t1);
@@ -398,6 +401,11 @@ float4 main(PS_IN input) : SV_TARGET
     // 空と同じ式。距離フォグも兼ねる
     float haze = saturate(pow(1.0 - saturate(abs(viewDir.y)), fresnelPower) * fresnelStrength);
     color = lerp(color, horizonColor, haze);
+
+    // ---- 6. 海面に漂う霧 ----
+    // 岩と同じ霧(SceneFog.hlsli)。上の地平線への溶かし込みは見下ろす角度で決まるが、
+    // こちらは距離で決まるので、遠くの岩とその後ろの海が同じだけ霧に沈む
+    color = ApplySceneFog(color, input.worldPos);
 
     return float4(color, 1.0);
 }

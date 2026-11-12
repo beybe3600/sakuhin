@@ -548,6 +548,19 @@ void GameScene::DrawCameraDebugUI()
     ImGui::SetItemTooltip(u8"自機は atan(高さ/距離) だけ画面中央より下に映る");
     ImGui::DragFloat(u8"レティクルの距離", &camera.aimDistance, 1.0f, 20.0f, 1000.0f);
     ImGui::SetItemTooltip(u8"注視点を置く距離。画面中央がこの距離の照準点になる");
+
+    ImGui::SeparatorText(u8"レティクル(十字)");
+    {
+        ReticleParams& r = reticleParams;
+        ImGui::DragFloat(u8"中心の隙間(px)", &r.gap, 0.25f, 0.0f, 40.0f);
+        ImGui::DragFloat(u8"線の長さ(px)", &r.length, 0.25f, 1.0f, 80.0f);
+        ImGui::DragFloat(u8"線の太さ(px)", &r.thickness, 0.1f, 0.5f, 8.0f);
+        ImGui::DragFloat(u8"縁取り(px)", &r.outline, 0.1f, 0.0f, 4.0f);
+        ImGui::SetItemTooltip(u8"白い雲の上でも見えるように付ける暗い縁。0で無し");
+        ImGui::DragFloat(u8"中心の点(px)", &r.centerDot, 0.1f, 0.0f, 6.0f);
+        ImGui::ColorEdit4(u8"色", r.color);
+        if (ImGui::Button(u8"既定値に戻す##reticle")) r = ReticleParams{};
+    }
     ImGui::DragFloat(u8"ブースト時の追加距離", &camera.boostExtraDistance, 0.5f, 0.0f, 40.0f);
     ImGui::DragFloat(u8"距離変化の滑らかさ", &camera.boostSmoothSpeed, 0.1f, 0.1f, 20.0f);
 
@@ -869,10 +882,21 @@ void GameScene::DrawRockDebugUI()
     ImGui::SetItemTooltip(u8"海は深度を書かないので、深く沈めると海面下の部分が透けて見える");
 
     ImGui::SeparatorText(u8"その他");
-    ImGui::DragFloat(u8"描く距離", &rocks.drawDistance, 5.0f, 100.0f, 1000.0f);
+    ImGui::DragFloat(u8"描く距離", &rocks.drawDistance, 5.0f, 100.0f, sceneFarPlane);
+    ImGui::SetItemTooltip(u8"岩(群れ)の端がこの距離に入ったら描く。群れの半径ぶん先まで描かれるので、farより群れ1つ分小さくしておく");
     ImGui::SliderFloat(u8"当たり判定の細さ", &rocks.hitShrink, 0.3f, 1.0f);
     ImGui::SetItemTooltip(u8"モデルの範囲の箱に対する横幅の割合。小さいほどすり抜けやすい");
     ImGui::DragFloat(u8"ぶつかった時の揺れ", &shakeOnPlayerHitRock, 0.05f, 0.0f, 2.0f);
+
+    ImGui::SeparatorText(u8"海面の霧(海と岩の両方に掛かる)");
+    Renderer::SceneFogSettings& fog = renderer.sceneFog;
+    ImGui::Checkbox(u8"霧を掛ける", &fog.enabled);
+    ImGui::DragFloat(u8"濃さ", &fog.density, 0.00002f, 0.0f, 0.01f, "%.5f");
+    ImGui::SetItemTooltip(u8"海面での濃さ。大きいほど近くから霞む");
+    ImGui::DragFloat(u8"霧の層の厚み", &fog.thickness, 1.0f, 5.0f, 1000.0f);
+    ImGui::SetItemTooltip(u8"海面からこの高さで濃さが約1/3になる。小さいほど海面にだけ張り付いた霧になり、岩の頂上が抜けて見える");
+    ImGui::DragFloat(u8"岩を消し始める距離", &fog.fadeStart, 5.0f, 0.0f, rocks.drawDistance);
+    ImGui::SetItemTooltip(u8"ここから描く距離まで、岩を半透明にして消していく。描く距離の端で岩がポッと出るのを隠す");
 }
 
 void GameScene::DrawWaveSimDebugUI()
@@ -1070,6 +1094,47 @@ void GameScene::DrawLockOnHud(const XMMATRIX& view, const XMMATRIX& proj)
     ImGui::End();
     ImGui::PopStyleVar();
     ImGui::PopStyleColor();
+}
+
+void GameScene::DrawReticle(const XMMATRIX& view, const XMMATRIX& proj)
+{
+    // 照準点をワールドで作り、画面へ投影する
+    const XMFLOAT3 pp = plane.GetPosition();
+    const XMVECTOR aimPoint = XMLoadFloat3(&pp) + plane.GetAimDirection() * camera.aimDistance;
+    const XMVECTOR clip = XMVector4Transform(XMVectorSetW(aimPoint, 1.0f), view * proj);
+
+    // カメラの後ろにある(後方確認中など)ときは描かない。そのまま割ると上下左右が反転して映る
+    const float w = XMVectorGetW(clip);
+    if (w <= 0.001f) return;
+
+    ImGuiIO& io = ImGui::GetIO();
+    const float sx = (XMVectorGetX(clip) / w * 0.5f + 0.5f) * io.DisplaySize.x;
+    const float sy = (-XMVectorGetY(clip) / w * 0.5f + 0.5f) * io.DisplaySize.y;
+
+    const ReticleParams& r = reticleParams;
+    // ImGuiのウィンドウより下、3D描画より上に載せる。デバッグウィンドウを触るときに邪魔にならない
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    const ImU32 col = ImGui::ColorConvertFloat4ToU32(ImVec4(r.color[0], r.color[1], r.color[2], r.color[3]));
+    const ImU32 edge = IM_COL32(0, 0, 0, (int)(r.color[3] * 160.0f));
+
+    // 上下左右の4本。中心は空けておく
+    const float a = r.gap;
+    const float b = r.gap + r.length;
+    const ImVec2 from[4] = { {sx - b, sy}, {sx + a, sy}, {sx, sy - b}, {sx, sy + a} };
+    const ImVec2 to[4]   = { {sx - a, sy}, {sx + b, sy}, {sx, sy - a}, {sx, sy + b} };
+
+    // 縁取りを先に太く描き、その上に本体を重ねる
+    if (r.outline > 0.0f)
+    {
+        for (int i = 0; i < 4; i++)
+            dl->AddLine(from[i], to[i], edge, r.thickness + r.outline * 2.0f);
+        if (r.centerDot > 0.0f)
+            dl->AddCircleFilled(ImVec2(sx, sy), r.centerDot + r.outline, edge);
+    }
+    for (int i = 0; i < 4; i++)
+        dl->AddLine(from[i], to[i], col, r.thickness);
+    if (r.centerDot > 0.0f)
+        dl->AddCircleFilled(ImVec2(sx, sy), r.centerDot, col);
 }
 
 // 現在の武器を画面左下に出す。レーダーと同じく透明ウィンドウのDrawListに載せる
@@ -2874,13 +2939,13 @@ void GameScene::Render()
     // アスペクトはレンダーターゲットの実サイズから取るので、
     // ウィンドウのリサイズやフルスクリーンにそのまま追従する。
     const float aspect = renderer.GetAspect();
-    const XMMATRIX proj = XMMatrixPerspectiveFovLH(camera.GetFovRadians(), aspect, 0.1f, 1000.0f);
+    const XMMATRIX proj = XMMatrixPerspectiveFovLH(camera.GetFovRadians(), aspect, 0.1f, sceneFarPlane);
 
     XMMATRIX rotMat = XMMatrixRotationQuaternion(plane.GetRotation());
     XMVECTOR shipForward = XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat);
 
     // 空と海は板を広げ、遠方まで届くprojで描く。
-    // 通常のfar(1000)のままだと板の端が視界の中で切れ、そこから背景色(暗い紺)が
+    // 通常のfar(sceneFarPlane)のままだと板の端が視界の中で切れ、そこから背景色(暗い紺)が
     // 地平線の上に帯になって覗いてしまう。
     // 深度は書き込まない設定(depthStateSky)なので、背景だけ別のprojを使っても
     // このあとの機体やエフェクトの描画には影響しない。
@@ -2905,6 +2970,10 @@ void GameScene::Render()
     skyBottom.view = XMMatrixTranspose(camera.GetViewMatrix());
     skyBottom.proj = XMMatrixTranspose(backgroundProj);
     renderer.SetMatrix(skyBottom);
+    // 海面に漂う霧。海と岩で同じ値を使うので、海を描く前に1回だけ渡す。
+    // 霧の色は空と海の地平線の色にそろえる。岩を消す距離の終わりは、岩を描く距離に合わせる
+    renderer.sceneFog.fadeEnd = rocks.drawDistance;
+    renderer.SetSceneFog(camera.position, renderer.skySettings.horizonColor, seaLevel);
     renderer.DrawSkyBottom(camera.position, sceneTime);
     // 雲は不透明物の後にボリュームで描く(下の「雲(ボリューム)」)
 
@@ -2957,7 +3026,7 @@ void GameScene::Render()
             rmb.world = XMMatrixTranspose(rocks.WorldMatrix(r));
             rmb.view = XMMatrixTranspose(view);
             rmb.proj = XMMatrixTranspose(proj);
-            rockModel.Draw(renderer, rmb);
+            rockModel.DrawWithFog(renderer, rmb);
         }
         renderer.SetBackfaceCulling(true);
     }
@@ -3171,6 +3240,7 @@ void GameScene::Render()
             radarBlips.push_back({ e.position, e.state != EnemyState::Patrol });
         }
         radar.Draw(plane.GetPosition(), plane.GetRotation(), radarBlips);
+        DrawReticle(camera.GetViewMatrix(), proj);
         DrawWeaponHud();
         DrawCeilingWarning();
         DrawDodgeHud(camera.GetViewMatrix());

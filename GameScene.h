@@ -280,6 +280,12 @@ private:
 
     static constexpr float modelScale = 0.005f;  // 自機・敵モデルの描画倍率
 
+    // 機体・岩・エフェクトを描く射影のfar。これより遠い物はGPUが切り捨てる。
+    // 岩を遠くから描いて「ポッと出る」のを目立たなくするため、1000から広げた。
+    // 深度バッファは24bitでnearが0.1なので、2500の距離でも奥行きの分解能は約4ワールドあり、
+    // 数十ワールドある岩同士がちらつくことはない。雲の合成はこの射影から距離を計算し直すので影響しない
+    static constexpr float sceneFarPlane = 2500.0f;
+
     // AVMT300.objはゲームの流儀に合っていないので、描画時に補正する。
     // 実測で全長35.6、機首は-X方向、中心は原点から離れた位置にある。
     float missileLength = 2.5f;     // ワールド単位での全長。自機との比で決める
@@ -326,6 +332,22 @@ private:
     void DrawWeaponHud();
     void DrawCeilingWarning();   // 危険空域の警告(画面端の赤・文字)とHPゲージ
     void DrawLockOnHud(const XMMATRIX& view, const XMMATRIX& proj);
+
+    // 十字のレティクル。照準点(自機の前方 camera.aimDistance)を投影した位置に描く。
+    // 追従カメラは照準点を注視しているので普段は画面中央になるが、
+    // 投影で求めておけば、揺れ・演出・後方確認の最中も照準点からずれない
+    void DrawReticle(const XMMATRIX& view, const XMMATRIX& proj);
+    struct ReticleParams
+    {
+        float gap = 6.0f;          // 中心から線が始まるまでの隙間(px)。弾と目標が線に隠れないように空ける
+        float length = 12.0f;      // 線1本の長さ(px)
+        float thickness = 2.0f;    // 線の太さ(px)
+        float outline = 1.5f;      // 縁取りの太さ(px)。白い雲の上でも見えるように暗い縁を付ける
+        float centerDot = 1.5f;    // 中心の点の半径(px)。0で消す
+        // RGBA。武器HUDの選択色と同じ緑。ヘッダーにImGuiを持ち込まないようfloat配列で持つ
+        float color[4] = { 0.35f, 1.0f, 0.67f, 0.9f };
+    };
+    ReticleParams reticleParams;
 
     // ミサイルモデルをゲームの流儀へ直す部分。搭載中と飛翔中で共通
     XMMATRIX MissileModelFix() const;

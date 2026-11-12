@@ -81,6 +81,10 @@ Renderer::~Renderer()
     if (exhaustPixelShader) exhaustPixelShader->Release();
     if (exhaustCB)          exhaustCB->Release();
 
+    if (rockVertexShader) rockVertexShader->Release();
+    if (rockPixelShader)  rockPixelShader->Release();
+    if (sceneFogCB)       sceneFogCB->Release();
+
     // ステート類
     if (blendStateAdditive)  blendStateAdditive->Release();
     if (blendState)          blendState->Release();
@@ -197,6 +201,7 @@ bool Renderer::Init(HWND hwnd, int width, int height)
     LoadSplashShader();
     LoadEffectShader();
     LoadExhaustShader();
+    LoadRockShader();       // 海上の岩(距離の霧つき)。入力レイアウトはLoadModelShaderで作ったものを使う
     SetViewport();
     return true;
 }
@@ -612,6 +617,9 @@ void Renderer::DrawSkyBottom(const XMFLOAT3& cameraPos, float time)
         // 波動方程式の高さグリッド。未作成なら simEnabled=0 が渡るので読まれない
         context->PSSetShaderResources(1, 1, &waveSRV);
         context->PSSetSamplers(1, 1, &waveSampler);
+
+        // 海面に漂う霧。岩と同じもの(SetSceneFogで毎フレーム更新)
+        context->PSSetConstantBuffers(2, 1, &sceneFogCB);
     }
     else if (seaSettings.worldUV)
     {
@@ -1345,6 +1353,81 @@ void Renderer::LoadExhaustShader()
     bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
     bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
     device->CreateBuffer(&bd, nullptr, &exhaustCB);
+}
+
+void Renderer::LoadRockShader()
+{
+    std::vector<char> vsData = LoadFile("RockVS.cso");
+    std::vector<char> psData = LoadFile("RockPS.cso");
+
+    HRESULT hr = device->CreateVertexShader(vsData.data(), vsData.size(), nullptr, &rockVertexShader);
+    if (FAILED(hr)) OutputDebugStringA("Rock VS 作成失敗\n");
+
+    hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &rockPixelShader);
+    if (FAILED(hr)) OutputDebugStringA("Rock PS 作成失敗\n");
+
+    // 霧の定数バッファは海と岩で共用する(PSのb2)
+    D3D11_BUFFER_DESC bd{};
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.ByteWidth = sizeof(SceneFogBuffer);
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    device->CreateBuffer(&bd, nullptr, &sceneFogCB);
+}
+
+void Renderer::SetSceneFog(const XMFLOAT3& cameraPos, const XMFLOAT3& fogColor, float seaLevel)
+{
+    if (!sceneFogCB) return;
+
+    SceneFogBuffer cb{};
+    cb.fogR = fogColor.x;
+    cb.fogG = fogColor.y;
+    cb.fogB = fogColor.z;
+    cb.density = sceneFog.density;
+    cb.camX = cameraPos.x;
+    cb.camY = cameraPos.y;
+    cb.camZ = cameraPos.z;
+    cb.falloff = 1.0f / (std::max)(sceneFog.thickness, 0.001f);
+    cb.seaLevel = seaLevel;
+    cb.fadeStart = sceneFog.fadeStart;
+    cb.fadeEnd = (std::max)(sceneFog.fadeEnd, sceneFog.fadeStart + 1.0f);
+    // 切ったときは霧だけ無くし、岩を端で消す処理は残す(消さないと端でポッと出る)
+    cb.enabled = sceneFog.enabled ? 1.0f : 0.0f;
+
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    if (FAILED(context->Map(sceneFogCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
+    memcpy(mapped.pData, &cb, sizeof(cb));
+    context->Unmap(sceneFogCB, 0);
+}
+
+void Renderer::DrawRockMesh(
+    ID3D11Buffer* vertexBuffer,
+    ID3D11Buffer* indexBuffer,
+    UINT indexCount,
+    ID3D11ShaderResourceView* texture,
+    ID3D11SamplerState* sampler)
+{
+    // シェーダーが読み込めなかったときは、霧なしの通常の描き方で代わりに描く
+    if (!rockVertexShader || !rockPixelShader)
+    {
+        DrawTexturedMesh(vertexBuffer, indexBuffer, indexCount, texture, sampler);
+        return;
+    }
+
+    context->VSSetShader(rockVertexShader, nullptr, 0);
+    context->PSSetShader(rockPixelShader, nullptr, 0);
+    context->IASetInputLayout(modelInputLayout);
+    context->PSSetConstantBuffers(2, 1, &sceneFogCB);
+
+    context->PSSetShaderResources(0, 1, &texture);
+    context->PSSetSamplers(0, 1, &sampler);
+
+    UINT stride = sizeof(ModelVertex);
+    UINT offset = 0;
+    context->IASetVertexBuffers(0, 1, &vertexBuffer, &stride, &offset);
+    context->IASetIndexBuffer(indexBuffer, DXGI_FORMAT_R32_UINT, 0);
+    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    context->DrawIndexed(indexCount, 0, 0);
 }
 
 void Renderer::DrawTintedMesh(

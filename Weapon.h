@@ -20,7 +20,9 @@ public:
     // ===== 調整用パラメータ =====
     // デバッグウィンドウから実行中に触るため公開している(Enemyと同じ流儀)
     float fireInterval = 0.12f;
-    float bulletSpeed = 90.0f;
+    // 自機のブースト(90)を大きく上回ること。弾は機体の速度を引き継がないので、
+    // ここが近いとダッシュ中に自分の弾を追い越してしまう
+    float bulletSpeed = 220.0f;
     float bulletLifeTime = 3.0f;
     int bulletDamage = 1;
 

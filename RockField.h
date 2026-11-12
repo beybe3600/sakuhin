@@ -57,7 +57,7 @@ public:
     float heightMax    = 60.0f;
     float sinkDepth    = 0.0f;     // モデルの水面を海面からどれだけ沈めるか。海は深度を書かないので深く沈めると透けて見える
     float clearRadius  = 250.0f;   // ワールド原点(開始地点)の周りには置かない
-    float drawDistance = 950.0f;   // これより遠い岩は描かない(描画のfarは1000)
+    float drawDistance = 2000.0f;  // これより遠い岩は描かない(描画のfarはGameSceneのsceneFarPlane=2500。群れの半径ぶん余裕を残す)
     float hitShrink    = 0.75f;    // 当たり判定の箱をモデルの範囲より縮める割合。岩は上へ細くなるので箱より痩せている
     unsigned int seed  = 1234u;    // 配置の乱数の種。変えると岩の並びが丸ごと変わる
 

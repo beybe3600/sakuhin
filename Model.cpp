@@ -54,6 +54,12 @@ void Model::Draw(Renderer& renderer, const MatrixBuffer& mb)
     renderer.DrawTexturedMesh(vertexBuffer, indexBuffer, indexCount, texture, sampler);
 }
 
+void Model::DrawWithFog(Renderer& renderer, const MatrixBuffer& mb)
+{
+    renderer.SetMatrix(mb);
+    renderer.DrawRockMesh(vertexBuffer, indexBuffer, indexCount, texture, sampler);
+}
+
 Model::~Model()
 {
     if (vertexBuffer) vertexBuffer->Release();

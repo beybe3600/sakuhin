@@ -313,6 +313,32 @@ public:
         UINT startIndex = 0   // 1本のIBの一部だけを描くとき(破片など)に使う
     );
 
+    // ---- 海面に漂う霧(海と岩で共通、SceneFog.hlsli) ----
+    // 海面で一番濃く、上へ行くほど薄くなる霧。海と岩の両方に同じ霧を掛けるので、
+    // 遠くの岩は後ろの海と一緒に霧に沈む(岩だけに掛けると白っぽい岩が浮いて見える)
+    struct SceneFogSettings
+    {
+        bool  enabled = true;
+        float density = 0.0008f;    // 海面での濃さ。大きいほど近くから霞む
+        float thickness = 80.0f;    // 霧の層の厚み(ワールド)。この高さで濃さが約1/3になる
+        float fadeStart = 1700.0f;  // 岩をこの距離から半透明にし始め、
+        float fadeEnd = 2000.0f;    // この距離で消す。岩の描く距離に合わせる
+    };
+    SceneFogSettings sceneFog;
+
+    // 1フレームに1回、海を描く前に呼ぶ。霧の色は空と海の地平線の色を渡す
+    void SetSceneFog(const DirectX::XMFLOAT3& cameraPos, const DirectX::XMFLOAT3& fogColor, float seaLevel);
+
+    // ---- 海上の岩(霧つき) ----
+    void LoadRockShader();
+    void DrawRockMesh(
+        ID3D11Buffer* vertexBuffer,
+        ID3D11Buffer* indexBuffer,
+        UINT indexCount,
+        ID3D11ShaderResourceView* texture,
+        ID3D11SamplerState* sampler
+    );
+
     // 裏面カリングの切替。厚みのないメッシュを両面から見せたいときにfalseにする
     void SetBackfaceCulling(bool enable);
 
@@ -500,6 +526,19 @@ public:
     // エンジン噴射（ExhaustCone用のパイプライン）
     ID3D11PixelShader* exhaustPixelShader = nullptr;
     ID3D11Buffer* exhaustCB = nullptr;
+
+    // 海面に漂う霧(PSのb2)。SceneFog.hlsliのSceneFogBufferと同じ並び
+    struct SceneFogBuffer
+    {
+        float fogR, fogG, fogB, density;
+        float camX, camY, camZ, falloff;
+        float seaLevel, fadeStart, fadeEnd, enabled;
+    };
+    ID3D11Buffer* sceneFogCB = nullptr;
+
+    // 海上の岩(霧つき)。入力レイアウトはモデルと共用
+    ID3D11VertexShader* rockVertexShader = nullptr;
+    ID3D11PixelShader*  rockPixelShader = nullptr;
 
     // 空・海をワールドUV+フレネルで描くためのパイプライン
     ID3D11VertexShader* worldUVVertexShader = nullptr;

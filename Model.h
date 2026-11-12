@@ -17,6 +17,8 @@ public:
     bool LoadTexture(Renderer& renderer, const wchar_t* texturePath);
 
     void Draw(Renderer& renderer, const MatrixBuffer& mb);
+    // 距離の霧つきで描く(海上の岩用)。霧の設定は先にRenderer::SetRockFogで渡しておく
+    void DrawWithFog(Renderer& renderer, const MatrixBuffer& mb);
 
     // 読み込み結果の確認用。
     // LoadFromFile()はCreateBufferの失敗を見ていないので、trueを返しても

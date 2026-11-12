@@ -76,9 +76,9 @@ public:
     float memoryDuration = 6.0f;    // 見失ってから追い続ける秒数(Search)
 
     // ===== 戦闘機動 =====
-    // 速度・旋回とも自機(ブースト42 / 旋回1.6)より必ず低く保つこと。
+    // 速度・旋回とも自機(ブースト90 / 旋回1.6)より必ず低く保つこと。
     // ここを上回ると「振り切れない・追いつけない」不利な張り付きが起きる。
-    float combatSpeed = 90.0f;      // 追尾中の速度。自機の巡航(12)より速く、ブースト(42)より遅い
+    float combatSpeed = 90.0f;      // 追尾中の速度。自機の巡航(60)より速く、ブースト(90)以下
     float combatTurnRate = 1.35f;   // 追尾中の旋回レート上限(rad/s)
 
     int   shotsPerPass = 6;         // 1回の攻撃パスで撃つ弾数。撃ち切ったら離脱する
@@ -97,7 +97,7 @@ public:
     std::vector<Bullet> bullets;
     float fireCooldown = 0.0f;
     float fireInterval = 0.2f;    // 1パス内の連射間隔
-    float bulletSpeed = 70.0f;
+    float bulletSpeed = 200.0f;   // 敵自身の離脱速度(combatSpeed*breakawaySpeedMul=126)を大きく上回ること
     float bulletLifeTime = 4.0f;
     int bulletDamage = 1;
 
@@ -108,7 +108,7 @@ public:
     float missileCooldown = 0.0f;
     float missileInterval = 3.0f;          // 発射間隔
     int   missileMaxInFlight = 1;          // 飛翔中の上限。重なって回避が成立しなくなるのを防ぐ
-    float missileSpeed = 45.0f;            // 自機のブースト(42)をわずかに上回る
+    float missileSpeed = 110.0f;           // 自機のブースト(90)をわずかに上回る。振り切れないのでロールで避ける
     float missileLifeTime = 8.0f;
     int   missileDamage = 3;
     float missileNavConstant = 3.0f;
