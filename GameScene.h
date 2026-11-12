@@ -37,7 +37,7 @@ public:
     void DrawPerfDebugUI();
     void DrawPlaneDebugUI();
     void DrawWeaponDebugUI();
-    void DrawDebugUI();
+    void DrawEnemyDebugUI();
     void DrawCameraDebugUI();
     void DrawExhaustDebugUI();
     void DrawSpeedBlurDebugUI();
@@ -150,7 +150,7 @@ private:
     enum class Phase
     {
         Title,      // タイトル表示中。背後ではゲーム世界がそのまま動いている
-        Transition, // Enter後の開始演出。自機が奥から走り込み、カメラが追従位置へ収まる
+        StartIntro, // Enter後の開始演出。自機が奥から走り込み、カメラが追従位置へ収まる
         Playing,    // 通常のゲームプレイ
         Falling,    // 撃墜後、機体が燃えながら海へ落ちている最中。操作は効かない
         KillCam,    // 最後の1機を撃墜した直後。世界をスローにして残骸の周りを回り込む
@@ -164,7 +164,7 @@ private:
     };
 
     void UpdateTitle(float dt);
-    void UpdateTransition(float dt);
+    void UpdateStartIntro(float dt);
     void UpdatePlaying(float dt);
     void UpdateFalling(float dt);
     void UpdateKillCam(float dt);
@@ -200,9 +200,9 @@ private:
 
     Phase phase = Phase::Title;
     bool  prevEnterState = false;
-    float titleElapsed = 0.0f;      // PRESS ENTERの明滅用
+    float pressEnterBlinkTime = 0.0f;   // PRESS ENTERの明滅用。タイトル・開始演出・リザルトで進める
     float titleOrbitAngle = 0.0f;   // タイトルカメラの水平角
-    float titleTextAlpha = 1.0f;    // 遷移中に文字をフェードアウトさせる
+    float titleTextAlpha = 1.0f;    // 開始演出でカットした直後に文字をフェードアウトさせる
 
     // 自機と敵をまとめて画面に収めるための注視点と距離。
     // 敵が動くたびに急変しないよう毎フレーム補間する。
@@ -243,11 +243,11 @@ private:
     float fallTimer = 0.0f;
     float fallMaxTime = 10.0f;   // これを過ぎても着水しなければResultへ進める(重力を0にしたときなどの保険)
 
-    std::vector<Renderer::Vertex> modelVerts;
+    std::vector<Renderer::BulletVertex> modelVerts;
     std::vector<uint32_t> modelIdx;
     ExhaustCone exhaust;   // 噴射炎。円錐メッシュ1つをスケールで伸縮させる
     Renderer::SpeedBlurSettings speedBlurSettings;  // ダッシュ時のズームブラー(旧集中線)の調整値
-    std::vector<SmokeParticle> smokeParticles;
+    std::vector<SmokeParticle> vaporParticles;
 
     // ---- 自機が雲を掘った跡 ----
     // GameSceneが持ち、描画のたびにRendererへ渡す。Rendererはシーンをまたいで使い回すので、
@@ -257,15 +257,15 @@ private:
     float GetCloudSightStrength() const; // カメラから自機までを掘る強さ。タイトル中など、カメラが離れているときは0
 
    
-    // 前フレームのノズル位置。生成をこの点と現在位置の間に散らすことで、
+    // 前フレームの翼端位置。水蒸気の生成をこの点と現在位置の間に散らすことで、
     // 高速移動時に粒が数珠つなぎになるのを防ぐ。
     XMFLOAT3 prevWingPos[2] = {};
-    bool firstEngineUpdate = true;
+    bool firstVaporUpdate = true;
 
     // ---- 噴射エフェクトの調整 ----
     static constexpr int   vaporSpawnCount = 2;
 
-    void UpdateSmokeParticles(float dt);
+    void UpdateVaporParticles(float dt);
     bool CheckClearCondition() const;
     void SpawnWingVapor(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
                         const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);
@@ -290,6 +290,8 @@ private:
     // 実測で全長35.6、機首は-X方向、中心は原点から離れた位置にある。
     float missileLength = 2.5f;     // ワールド単位での全長。自機との比で決める
     float missileModelYaw = 90.0f;  // 機首を+Zへ向け直すための補正角(度)
+    // AVMT300.objの実測の全長。描画の補正とデバッグUIのスケール表示で使う
+    static constexpr float missileModelLength = 35.6f;
     XMFLOAT3 prevPlanePos = { 0.0f, 0.0f, 0.0f };
     bool firstPlaneUpdate = true;
 
@@ -315,7 +317,7 @@ private:
     MissileLauncher missiles;
 
     // ===== 武器切替 =====
-    // ミサイルは未実装。先に切替の枠だけ作り、実装できたら発射処理を足す
+    // 機銃とミサイルを数字キーで切り替える
     enum class WeaponType
     {
         Gun,      // 数字キー1

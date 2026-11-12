@@ -25,7 +25,7 @@ public:
         DirectX::XMFLOAT2 uv;
     };
 
-    struct Vertex        // グリッドや色付きキューブ用
+    struct BulletVertex  // 弾(色付きの箱)用。CreateCubeも同じ形を使っている
     {
         DirectX::XMFLOAT3 pos;
         DirectX::XMFLOAT3 color;
@@ -344,7 +344,7 @@ public:
 
     void CreateSmokeMesh();
     void LoadSmokeShader();
-    void DrawSmokeParticles(
+    void DrawVaporParticles(
         const std::vector<SmokeParticle>& particles,
         const DirectX::XMMATRIX& view,
         const DirectX::XMMATRIX& proj);
@@ -374,7 +374,7 @@ public:
 
     // 空・海の板（SkyPlanes）
     void CreateSkyPlanes();
-    bool LoadSkyTextures(const wchar_t* topPath, const wchar_t* bottomPath);
+    bool LoadSkyTextures(const wchar_t* skyPath, const wchar_t* seaPath);
     void LoadBackgroundShader();
     void LoadSeaShader();
 
@@ -384,9 +384,9 @@ public:
     void UploadWaveHeights(const float* heights, int gridSize, float tileSize);
     void LoadSkyShader();
     // cameraPosはフレネル(視線角度による色の寄せ)の計算に使う
-    void DrawSkyTop(const DirectX::XMFLOAT3& cameraPos);
+    void DrawSky(const DirectX::XMFLOAT3& cameraPos);
     // timeは波を動かすための経過秒
-    void DrawSkyBottom(const DirectX::XMFLOAT3& cameraPos, float time);
+    void DrawSea(const DirectX::XMFLOAT3& cameraPos, float time);
 
     void CreateBulletMesh();
     void DrawBullet();
@@ -433,7 +433,7 @@ private:
     void CreateCube();        // 色付きキューブ（テスト用）
     bool CreateStates();
     void SetViewport();
-    void LoadShader();        // 基本カラーシェーダ
+    void LoadBulletShader();  // 弾のシェーダー
 
 
 private:
@@ -465,10 +465,10 @@ public:
     ID3D11Buffer* indexBuffer = nullptr;
     UINT indexCount = 0;
 
-    // 基本カラーシェーダ
-    ID3D11VertexShader* vertexShader = nullptr;
-    ID3D11PixelShader* pixelShader = nullptr;
-    ID3D11InputLayout* inputLayout = nullptr;
+    // 弾のシェーダー(VertexShader.hlsl / PixelShader.hlsl)
+    ID3D11VertexShader* bulletVertexShader = nullptr;
+    ID3D11PixelShader* bulletPixelShader = nullptr;
+    ID3D11InputLayout* bulletInputLayout = nullptr;
 
     ID3D11DepthStencilState* depthStateSky = nullptr;
 
@@ -485,18 +485,18 @@ public:
     
 
     // 空の板
-    ID3D11Buffer* skyTopVertexBuffer = nullptr;
-    ID3D11Buffer* skyTopIndexBuffer = nullptr;
-    UINT skyTopIndexCount = 0;
-    ID3D11ShaderResourceView* skyTopTexture = nullptr;
-    ID3D11SamplerState* skyTopSampler = nullptr;
+    ID3D11Buffer* skyVertexBuffer = nullptr;
+    ID3D11Buffer* skyIndexBuffer = nullptr;
+    UINT skyIndexCount = 0;
+    ID3D11ShaderResourceView* skyTexture = nullptr;
+    ID3D11SamplerState* skySampler = nullptr;
 
     // 海の板
-    ID3D11Buffer* skyBottomVertexBuffer = nullptr;
-    ID3D11Buffer* skyBottomIndexBuffer = nullptr;
-    UINT skyBottomIndexCount = 0;
-    ID3D11ShaderResourceView* skyBottomTexture = nullptr;
-    ID3D11SamplerState* skyBottomSampler = nullptr;
+    ID3D11Buffer* seaVertexBuffer = nullptr;
+    ID3D11Buffer* seaIndexBuffer = nullptr;
+    UINT seaIndexCount = 0;
+    ID3D11ShaderResourceView* seaTexture = nullptr;
+    ID3D11SamplerState* seaSampler = nullptr;
 
     ID3D11RasterizerState* rasterStateNoCull = nullptr;
 
@@ -504,7 +504,7 @@ public:
     ID3D11Buffer* bulletVertexBuffer = nullptr;
     ID3D11Buffer* bulletIndexBuffer = nullptr;
     UINT bulletIndexCount = 0;
-    //ジェットの煙
+    // 翼端の水蒸気の板(水しぶきと共用)
     ID3D11Buffer* smokeVertexBuffer = nullptr;
     ID3D11Buffer* smokeIndexBuffer = nullptr;
     UINT smokeIndexCount = 0;

@@ -41,6 +41,9 @@ public:
     float idleLength = 0.0f;      // 通常時の長さ（機体の全長5.40に対する長さ）
     float boostLength = 7.5f;     // ブースト時の長さ
     float lengthSmooth = 8.0f;    // 長さが変わる滑らかさ
+    float startDelay = 0.25f;     // 炎が消えている状態で入力が入ってから、出始めるまでの待ち(秒)
+    float spoolUpTime = 0.6f;     // 出始めてから最大になるまでの時間(秒)
+    float spoolDownTime = 0.4f;   // 入力をやめてから消えるまでの時間(秒)
     float flickerAmount = 0.08f;  // ちらつきの強さ
     float flickerSpeed = 31.0f;   // ちらつきの速さ
     float intensity = 10.0f;      // 全体の明るさ。1を超えた分がHDRのブルームでにじむ
@@ -50,6 +53,9 @@ public:
     XMFLOAT3 colorFar = { 1.0f, 0.45f, 0.1f };  // 先端側（オレンジ）
 
     float GetCurrentLength() const { return currentLength; }
+    // 炎が通常時からブースト時の長さまで、どこまで伸びているか(0〜1)。
+    // 疾走ブラーなど、炎と同じタイミングで出したい演出の強さに使う
+    float GetBoostAmount() const;
 
 private:
     ID3D11Buffer* vertexBuffer = nullptr;
@@ -58,4 +64,6 @@ private:
 
     float currentLength = 0.0f;
     float elapsed = 0.0f;
+    float spool = 0.0f;           // エンジンの回り具合 0〜1。throttleを遅れて追う
+    float startHoldTime = 0.0f;   // 炎が消えている状態で入力が続いている時間
 };

@@ -16,7 +16,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow)
     SetCurrentDirectoryW(path);
 
     Window window;
-    if (!window.Create(hInstance, nCmdShow, 1280, 720, L"DirectX FPS Game", nullptr))
+    if (!window.Create(hInstance, nCmdShow, 1280, 720, L"STAR SPARROW", nullptr))
         return -1;
 
     Renderer renderer;

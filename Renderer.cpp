@@ -22,15 +22,15 @@ Renderer::~Renderer()
 
 
     // SkyPlanes
-    if (skyTopVertexBuffer)  skyTopVertexBuffer->Release();
-    if (skyTopIndexBuffer)   skyTopIndexBuffer->Release();
-    if (skyTopTexture)       skyTopTexture->Release();
-    if (skyTopSampler)       skyTopSampler->Release();
+    if (skyVertexBuffer)     skyVertexBuffer->Release();
+    if (skyIndexBuffer)      skyIndexBuffer->Release();
+    if (skyTexture)          skyTexture->Release();
+    if (skySampler)          skySampler->Release();
 
-    if (skyBottomVertexBuffer) skyBottomVertexBuffer->Release();
-    if (skyBottomIndexBuffer)  skyBottomIndexBuffer->Release();
-    if (skyBottomTexture)      skyBottomTexture->Release();
-    if (skyBottomSampler)      skyBottomSampler->Release();
+    if (seaVertexBuffer)       seaVertexBuffer->Release();
+    if (seaIndexBuffer)        seaIndexBuffer->Release();
+    if (seaTexture)            seaTexture->Release();
+    if (seaSampler)            seaSampler->Release();
 
     // 背景(ワールドUV+フレネル)
     if (worldUVVertexShader)   worldUVVertexShader->Release();
@@ -59,9 +59,9 @@ Renderer::~Renderer()
     if (vertexBuffer)        vertexBuffer->Release();
     if (indexBuffer)         indexBuffer->Release();
     if (matrixBuffer)        matrixBuffer->Release();
-    if (inputLayout)         inputLayout->Release();
-    if (vertexShader)        vertexShader->Release();
-    if (pixelShader)         pixelShader->Release();
+    if (bulletInputLayout)   bulletInputLayout->Release();
+    if (bulletVertexShader)  bulletVertexShader->Release();
+    if (bulletPixelShader)   bulletPixelShader->Release();
 
     if (smokeVertexBuffer) smokeVertexBuffer->Release();
     if (smokeIndexBuffer)  smokeIndexBuffer->Release();
@@ -184,7 +184,7 @@ bool Renderer::Init(HWND hwnd, int width, int height)
     bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
 
     device->CreateBuffer(&bd, nullptr, &matrixBuffer);
-    LoadShader();        // 色付きシェーダー
+    LoadBulletShader();  // 弾のシェーダー
     LoadModelShader();   // テクスチャ付きシェーダー（自機・敵機・炎・空・海 共通）
     LoadBackgroundShader(); // 空・海用（ワールドUV + フレネル）
     LoadSeaShader();        // 海をテクスチャなしで描く用（波の生成 + 反射）
@@ -223,7 +223,7 @@ void Renderer::CreateBulletMesh()
     const float s = 0.1f;
     XMFLOAT3 bulletColor = { 1.0f, 0.9f, 0.2f };
 
-    Vertex verts[] =
+    BulletVertex verts[] =
     {
         { {-s, -s, -s}, bulletColor, {0.0f, 0.0f} },
         { {-s,  s, -s}, bulletColor, {0.0f, 0.0f} },
@@ -264,11 +264,11 @@ void Renderer::CreateBulletMesh()
 
 void Renderer::DrawBullet()
 {
-    context->VSSetShader(vertexShader, nullptr, 0);
-    context->PSSetShader(pixelShader, nullptr, 0);
-    context->IASetInputLayout(inputLayout);
+    context->VSSetShader(bulletVertexShader, nullptr, 0);
+    context->PSSetShader(bulletPixelShader, nullptr, 0);
+    context->IASetInputLayout(bulletInputLayout);
 
-    UINT stride = sizeof(Vertex);
+    UINT stride = sizeof(BulletVertex);
     UINT offset = 0;
     context->IASetVertexBuffers(0, 1, &bulletVertexBuffer, &stride, &offset);
     context->IASetIndexBuffer(bulletIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
@@ -291,21 +291,21 @@ void Renderer::CreateSkyPlanes()
         { {-size, 0.0f,  size}, {0.0f, uvTile} },
     };
     uint32_t skyIdx[] = { 0,1,2, 0,2,3 };
-    skyTopIndexCount = _countof(skyIdx);
+    skyIndexCount = _countof(skyIdx);
 
     D3D11_BUFFER_DESC vbd{};
     vbd.Usage = D3D11_USAGE_DEFAULT;
     vbd.ByteWidth = sizeof(skyVerts);
     vbd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
     D3D11_SUBRESOURCE_DATA vinit{ skyVerts };
-    device->CreateBuffer(&vbd, &vinit, &skyTopVertexBuffer);
+    device->CreateBuffer(&vbd, &vinit, &skyVertexBuffer);
 
     D3D11_BUFFER_DESC ibd{};
     ibd.Usage = D3D11_USAGE_DEFAULT;
     ibd.ByteWidth = sizeof(skyIdx);
     ibd.BindFlags = D3D11_BIND_INDEX_BUFFER;
     D3D11_SUBRESOURCE_DATA iinit{ skyIdx };
-    device->CreateBuffer(&ibd, &iinit, &skyTopIndexBuffer);
+    device->CreateBuffer(&ibd, &iinit, &skyIndexBuffer);
 
     // 海の板
     ModelVertex seaVerts[] =
@@ -316,27 +316,27 @@ void Renderer::CreateSkyPlanes()
         { {-size, 0.0f,  size}, {0.0f, uvTile} },
     };
     uint32_t seaIdx[] = { 0,1,2, 0,2,3 };
-    skyBottomIndexCount = _countof(seaIdx);
+    seaIndexCount = _countof(seaIdx);
 
     D3D11_BUFFER_DESC vbd2{};
     vbd2.Usage = D3D11_USAGE_DEFAULT;
     vbd2.ByteWidth = sizeof(seaVerts);
     vbd2.BindFlags = D3D11_BIND_VERTEX_BUFFER;
     D3D11_SUBRESOURCE_DATA vinit2{ seaVerts };
-    device->CreateBuffer(&vbd2, &vinit2, &skyBottomVertexBuffer);
+    device->CreateBuffer(&vbd2, &vinit2, &seaVertexBuffer);
 
     D3D11_BUFFER_DESC ibd2{};
     ibd2.Usage = D3D11_USAGE_DEFAULT;
     ibd2.ByteWidth = sizeof(seaIdx);
     ibd2.BindFlags = D3D11_BIND_INDEX_BUFFER;
     D3D11_SUBRESOURCE_DATA iinit2{ seaIdx };
-    device->CreateBuffer(&ibd2, &iinit2, &skyBottomIndexBuffer);
+    device->CreateBuffer(&ibd2, &iinit2, &seaIndexBuffer);
 }
 
-bool Renderer::LoadSkyTextures(const wchar_t* topPath, const wchar_t* bottomPath)
+bool Renderer::LoadSkyTextures(const wchar_t* skyPath, const wchar_t* seaPath)
 {
-    bool ok1 = LoadTexture(topPath, &skyTopTexture, &skyTopSampler);
-    bool ok2 = LoadTexture(bottomPath, &skyBottomTexture, &skyBottomSampler);
+    bool ok1 = LoadTexture(skyPath, &skyTexture, &skySampler);
+    bool ok2 = LoadTexture(seaPath, &seaTexture, &seaSampler);
     return ok1 && ok2;
 }
 
@@ -551,7 +551,7 @@ void Renderer::ApplyBackgroundSettings(const BackgroundSettings& settings, const
     context->PSSetConstantBuffers(0, 1, &backgroundCB);
 }
 
-void Renderer::DrawSkyTop(const XMFLOAT3& cameraPos)
+void Renderer::DrawSky(const XMFLOAT3& cameraPos)
 {
     // 裏面も描画
     context->RSSetState(rasterStateNoCull);
@@ -583,22 +583,22 @@ void Renderer::DrawSkyTop(const XMFLOAT3& cameraPos)
         context->PSSetShader(modelPixelShader, nullptr, 0);
     }
 
-    context->PSSetShaderResources(0, 1, &skyTopTexture);
-    context->PSSetSamplers(0, 1, &skyTopSampler);
+    context->PSSetShaderResources(0, 1, &skyTexture);
+    context->PSSetSamplers(0, 1, &skySampler);
 
     UINT stride = sizeof(ModelVertex);
     UINT offset = 0;
-    context->IASetVertexBuffers(0, 1, &skyTopVertexBuffer, &stride, &offset);
-    context->IASetIndexBuffer(skyTopIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
+    context->IASetVertexBuffers(0, 1, &skyVertexBuffer, &stride, &offset);
+    context->IASetIndexBuffer(skyIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    context->DrawIndexed(skyTopIndexCount, 0, 0);
+    context->DrawIndexed(skyIndexCount, 0, 0);
 
     // 元に戻す
     context->RSSetState(rasterState);
     context->OMSetDepthStencilState(depthState, 1);
 }
 
-void Renderer::DrawSkyBottom(const XMFLOAT3& cameraPos, float time)
+void Renderer::DrawSea(const XMFLOAT3& cameraPos, float time)
 {
     context->RSSetState(rasterStateNoCull);
     context->OMSetDepthStencilState(depthStateSky, 1);
@@ -633,15 +633,15 @@ void Renderer::DrawSkyBottom(const XMFLOAT3& cameraPos, float time)
         context->PSSetShader(modelPixelShader, nullptr, 0);
     }
 
-    context->PSSetShaderResources(0, 1, &skyBottomTexture);
-    context->PSSetSamplers(0, 1, &skyBottomSampler);
+    context->PSSetShaderResources(0, 1, &seaTexture);
+    context->PSSetSamplers(0, 1, &seaSampler);
 
     UINT stride = sizeof(ModelVertex);
     UINT offset = 0;
-    context->IASetVertexBuffers(0, 1, &skyBottomVertexBuffer, &stride, &offset);
-    context->IASetIndexBuffer(skyBottomIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
+    context->IASetVertexBuffers(0, 1, &seaVertexBuffer, &stride, &offset);
+    context->IASetIndexBuffer(seaIndexBuffer, DXGI_FORMAT_R32_UINT, 0);
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    context->DrawIndexed(skyBottomIndexCount, 0, 0);
+    context->DrawIndexed(seaIndexCount, 0, 0);
 
     context->RSSetState(rasterState);
     context->OMSetDepthStencilState(depthState, 1);
@@ -887,7 +887,7 @@ void Renderer::ReleaseSceneTarget()
 
 void Renderer::CreateCube()
 {
-    Vertex cubeVertices[] =
+    BulletVertex cubeVertices[] =
     {
         // 前面
         { {-1, -1, -1}, {0.2f,0.4f,0.8f}, {0.0f,0.0f} },
@@ -1213,15 +1213,15 @@ bool Renderer::CreateStates()
     return true;
 }
 
-void Renderer::LoadShader()
+void Renderer::LoadBulletShader()
 {
     std::vector<char> vsData = LoadFile("VertexShader.cso");
     std::vector<char> psData = LoadFile("PixelShader.cso");
 
-    HRESULT hr = device->CreateVertexShader(vsData.data(), vsData.size(), nullptr, &vertexShader);
+    HRESULT hr = device->CreateVertexShader(vsData.data(), vsData.size(), nullptr, &bulletVertexShader);
     if (FAILED(hr)) OutputDebugStringA("VS 作成失敗\n");
 
-    hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &pixelShader);
+    hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &bulletPixelShader);
     if (FAILED(hr)) OutputDebugStringA("PS 作成失敗\n");
 
     D3D11_INPUT_ELEMENT_DESC layout[] =
@@ -1230,7 +1230,7 @@ void Renderer::LoadShader()
         { "COLOR",    0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0 },
         { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,    0, 24, D3D11_INPUT_PER_VERTEX_DATA, 0 },
     };
-    hr = device->CreateInputLayout(layout, 3, vsData.data(), vsData.size(), &inputLayout);
+    hr = device->CreateInputLayout(layout, 3, vsData.data(), vsData.size(), &bulletInputLayout);
     if (FAILED(hr)) OutputDebugStringA("InputLayout 作成失敗\n");
 }
 
@@ -1527,7 +1527,7 @@ void Renderer::LoadSmokeShader()
     device->CreateBuffer(&bd, nullptr, &smokeCB);
 }
 
-void Renderer::DrawSmokeParticles(
+void Renderer::DrawVaporParticles(
     const std::vector<SmokeParticle>& particles,
     const XMMATRIX& view,
     const XMMATRIX& proj)

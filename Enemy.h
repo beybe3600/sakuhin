@@ -116,7 +116,7 @@ public:
     float missileProximityFuse = 3.0f;
     float missileFireHalfAngle = 0.5236f;  // 30度。誘導で曲がるので、機銃より広く構える
 
-    void Update(float dt);
+    void UpdatePatrolOnly(float dt);   // 巡回だけ。索敵も射撃もしない(タイトル・決着後用)
     void UpdateAI(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& playerVel);
     bool CheckHit(const XMFLOAT3& bulletPos, float bulletRadius) const;
     // 線分p0→p1が機体の箱(radiusぶん膨らませる)を通ったか。

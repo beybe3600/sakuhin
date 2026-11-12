@@ -136,9 +136,9 @@ void Plane::UpdateMovement(float dt)
     const float fadeOutSpeed = 3.0f;
 
     if (isBoosting)
-        speedLineIntensity = (std::min)(speedLineIntensity + dt * fadeInSpeed, 1.0f);
+        boostBlurIntensity = (std::min)(boostBlurIntensity + dt * fadeInSpeed, 1.0f);
     else
-        speedLineIntensity = (std::max)(speedLineIntensity - dt * fadeOutSpeed, 0.0f);
+        boostBlurIntensity = (std::max)(boostBlurIntensity - dt * fadeOutSpeed, 0.0f);
 
     speedLineTime += dt * (isBoosting ? 1.0f : 0.4f);
 
@@ -259,7 +259,7 @@ void Plane::UpdateAutoPilot(float dt, float scale)
 
     velocity = { forward.x * speedNow, forward.y * speedNow, forward.z * speedNow };
 
-    isBoosting = false; // タイトル中は炎・煙・集中線を出さない
+    isBoosting = false; // タイトル中は炎・煙・ズームブラーを出さない
 }
 
 void Plane::UpdateFlyOff(float dt, float speed)
@@ -282,14 +282,14 @@ void Plane::UpdateFlyOff(float dt, float speed)
 
     velocity = { forward.x * speed, forward.y * speed, forward.z * speed };
 
-    isBoosting = false;   // 炎は排気コーンの出力で出す。集中線・煙はプレイ中だけ
-    speedLineIntensity = (std::max)(speedLineIntensity - dt * 3.0f, 0.0f);
+    isBoosting = false;   // 炎は排気コーンの出力で出す。ズームブラー・煙はプレイ中だけ
+    boostBlurIntensity = (std::max)(boostBlurIntensity - dt * 3.0f, 0.0f);
 }
 
 void Plane::UpdateFalling(float dt)
 {
     isBoosting = false;
-    speedLineIntensity = (std::max)(speedLineIntensity - dt * 3.0f, 0.0f);
+    boostBlurIntensity = (std::max)(boostBlurIntensity - dt * 3.0f, 0.0f);
 
     // 操縦は効かないので、撃墜時の速度に重力と空気抵抗だけを掛ける
     const float drag = expf(-fallDrag * dt);

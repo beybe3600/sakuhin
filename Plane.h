@@ -26,7 +26,7 @@ public:
 
     // タイトル用の自動操縦。キーボードを一切読まないので、
     // タイトル中にShift/Space/WASDを押しても反応しない。
-    // scaleは0.0～1.0。Transition中に0へ落として滑らかに停止させる。
+    // scaleは0.0～1.0。速度と旋回をまとめて弱める(0で停止)。
     void UpdateAutoPilot(float dt, float scale = 1.0f);
 
     // 撃墜後の落下。操縦は効かず、重力で落ちながら機軸まわりにきりもみする。
@@ -37,7 +37,7 @@ public:
     // クリア後の飛び立ち。操縦は効かず、旋回をやめて今向いている方向へspeed(m/s)でまっすぐ進む。
     // 機首は水平へ、傾きは0へなめらかに戻す。ここで姿勢を作り直すので、
     // 撃墜時に急降下していても海へ突っ込まずに水平飛行へ移る。
-    // ゲーム開始の演出(GameScene::UpdateTransition)でも、走り込みの直進に使う。
+    // ゲーム開始の演出(GameScene::UpdateStartIntro)でも、走り込みの直進に使う。
     void UpdateFlyOff(float dt, float speed);
     bool IsBoosting() const { return isBoosting; }
     bool  IsRolling() const { return isRolling; }
@@ -48,7 +48,7 @@ public:
     XMVECTOR GetCameraRotation() const { return cameraRotation; }
     XMVECTOR GetAimDirection() const;
     XMFLOAT3 GetVelocity() const { return velocity; }
-    float GetSpeedLineIntensity() const { return speedLineIntensity; }
+    float GetBoostBlurIntensity() const { return boostBlurIntensity; }
     float GetSpeedLineTime() const { return speedLineTime; }
 
     void TakeDamage(int amount)
@@ -118,7 +118,7 @@ private:
 private:
     XMFLOAT3 position = { 0.0f, 0.0f, 0.0f };
 
-    // マウス操作による機首の向き（旧Cameraから移動）
+    // マウス操作による機首の向き
     float yaw = 0.0f;
     float pitch = 0.0f;
     float rollDirection = 1.0f;
@@ -147,7 +147,7 @@ private:
     bool prevSpaceDown = false;
     float rollCooldownTimer = 0.0f;
 
-    float speedLineIntensity = 0.0f;
+    float boostBlurIntensity = 0.0f;
     float speedLineTime = 0.0f;
 
     // 実際に機体へ適用されている角度。yaw/pitchはマウスが積み上げた目標値で、

@@ -1,6 +1,7 @@
 ﻿#include "ExhaustCone.h"
 #include <vector>
 #include <cmath>
+#include <algorithm>
 
 ExhaustCone::~ExhaustCone()
 {
@@ -74,9 +75,40 @@ void ExhaustCone::Update(float dt, float throttle)
     if (throttle < 0.0f) throttle = 0.0f;
     if (throttle > 1.0f) throttle = 1.0f;
 
+    // 入力をそのまま長さにすると、押すたびに炎が飛び出して引っ込む。
+    // エンジンの回転のようにspoolを遅れて追わせ、消えている状態からは少し待ってから点ける
+    const bool lit = spool > 0.001f;
+    if (throttle > spool)
+    {
+        // 炎が残っているうちの押し直しは待たずに再び上げる
+        if (!lit) startHoldTime += dt;
+        if (lit || startHoldTime >= startDelay)
+        {
+            float rate = (spoolUpTime > 0.0f) ? dt / spoolUpTime : 1.0f;
+            spool = (std::min)(throttle, spool + rate);
+        }
+    }
+    else
+    {
+        startHoldTime = 0.0f;
+        float rate = (spoolDownTime > 0.0f) ? dt / spoolDownTime : 1.0f;
+        spool = (std::max)(throttle, spool - rate);
+    }
+    // 出始めを特にゆっくりにする
+    float eased = spool * spool * (3.0f - 2.0f * spool);
+
     // 長さはプロジェクト共通のフレームレート非依存な指数補間で寄せる
-    float targetLength = idleLength + (boostLength - idleLength) * throttle;
+    float targetLength = idleLength + (boostLength - idleLength) * eased;
     currentLength += (targetLength - currentLength) * (1.0f - expf(-lengthSmooth * dt));
+}
+
+float ExhaustCone::GetBoostAmount() const
+{
+    // 通常時とブースト時の長さが同じだと割れないので、伸び具合は0とみなす
+    float range = boostLength - idleLength;
+    if (range <= 0.001f) return 0.0f;
+    float t = (currentLength - idleLength) / range;
+    return (std::max)(0.0f, (std::min)(1.0f, t));
 }
 
 void ExhaustCone::Draw(Renderer& renderer,

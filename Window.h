@@ -1,6 +1,6 @@
 ﻿#pragma once
 #include <Windows.h>
-class SceneManager; // ★Gameから差し替え
+class SceneManager;
 
 class Window
 {
@@ -23,7 +23,7 @@ private:
 
 private:
     HWND hwnd;
-    SceneManager* sceneManager; // ★Game*から差し替え
+    SceneManager* sceneManager;
 
     // WM_SIZEで受け取ったサイズの保留場所
     bool resizePending = false;

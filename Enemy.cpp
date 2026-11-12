@@ -2,7 +2,7 @@
 #include "Collision.h"
 #include <cstdlib>
 
-void Enemy::Update(float dt)
+void Enemy::UpdatePatrolOnly(float dt)
 {
     UpdatePatrol(dt);
 }
