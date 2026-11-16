@@ -41,9 +41,9 @@ struct TitlePilotParams
 
     // ---- 戦場 ----
     XMFLOAT3 arenaCenter = { 5.0f, 10.0f, 75.0f }; // GameScene::Initで敵の巡回中心の平均を入れる
-    float arenaRadius  = 150.0f;     // 先読み位置がこれより外へ出たら中心へ戻す
+    float arenaRadius  = 220.0f;     // 先読み位置がこれより外へ出たら中心へ戻す。タイトルカメラの軌道(110)より広くする
     float arenaMargin  = 50.0f;      // 戻す力が最大になるまでのはみ出し量
-    float cruiseRadius = 90.0f;      // 目標がいないときに回る円の半径
+    float cruiseRadius = 140.0f;     // 目標がいないときに回る円の半径
 
     // ---- 安全確認 ----
     float lookAhead      = 2.0f;     // 何秒先の位置で判定するか。距離でなく秒なので速度が変わっても同じ感覚になる
@@ -60,6 +60,10 @@ struct TitlePilotParams
     float keepCloseDist   = 90.0f;   // 攻撃者がこれより離れたら寄っていく。敵が見失う距離(120)より内側に置く
     float closeDist       = 40.0f;   // 攻撃者がこれより近ければブーストで振り切る
     float missileBeamTime = 2.5f;    // 敵ミサイルの着弾までこれ以下なら、敵機ではなくミサイルに対して真横へ逃げる
+
+    // ---- カメラのそばを通る ----
+    float flybyTimeout  = 8.0f;      // 通過点へ向かってもこの秒数で諦める
+    float flybyPassDist = 6.0f;      // 通過点にこれだけ近づいたら通過とみなす
 };
 
 enum class TitlePilotState
@@ -97,6 +101,11 @@ public:
     int GetTargetIndex() const { return target; }
     static const char* StateName(TitlePilotState s);
 
+    // 通過点を通らせる。GameSceneがタイトルカメラのそばの点を渡す。
+    // Defendの間だけ効き、通り過ぎるか時間切れで自動的に終わる
+    void StartFlyby(const XMFLOAT3& point);
+    bool IsFlybyActive() const { return flybyActive; }
+
 private:
     int  SelectTarget(const XMFLOAT3& pos, const XMFLOAT3& forward,
                       const std::vector<Enemy>& enemies, int exclude) const;
@@ -107,7 +116,7 @@ private:
     XMFLOAT3 CruiseDirection(const XMFLOAT3& pos) const;
     XMFLOAT3 ApplySafety(XMFLOAT3 dir, const XMFLOAT3& pos, const XMFLOAT3& vel) const;
     int  SelectThreat(const XMFLOAT3& pos, const std::vector<Enemy>& enemies) const;
-    XMFLOAT3 DefendDirection(float dt, const XMFLOAT3& pos, const std::vector<Enemy>& enemies,
+    XMFLOAT3 DefendDirection(float dt, const XMFLOAT3& pos, const XMFLOAT3& vel, const std::vector<Enemy>& enemies,
                              float missileTti, const XMFLOAT3& missilePos, float& outSpeed);
 
     TitlePilotState state = TitlePilotState::Cruise;
@@ -122,4 +131,7 @@ private:
     float jinkTimer     = 0.0f;    // 次の切り返しまでの時間
     float jinkSide      = 1.0f;    // +1で攻撃者から見て右、-1で左へ逃げる
     float jinkUp        = 1.0f;    // +1で少し上、-1で少し下へ逃げる
+    bool  flybyActive   = false;   // カメラのそばの通過点へ向かっている最中
+    XMFLOAT3 flybyPoint = { 0.0f, 0.0f, 0.0f };
+    float flybyTimer    = 0.0f;
 };

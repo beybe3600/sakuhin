@@ -36,6 +36,8 @@ void TitlePilot::Reset()
     jinkTimer = 0.0f;
     jinkSide = 1.0f;
     jinkUp = 1.0f;
+    flybyActive = false;
+    flybyTimer = 0.0f;
 }
 
 const char* TitlePilot::StateName(TitlePilotState s)
@@ -50,6 +52,13 @@ const char* TitlePilot::StateName(TitlePilotState s)
     case TitlePilotState::Defend:    return "Defend";
     }
     return "?";
+}
+
+void TitlePilot::StartFlyby(const XMFLOAT3& point)
+{
+    flybyActive = true;
+    flybyPoint = point;
+    flybyTimer = 0.0f;
 }
 
 void TitlePilot::ChangeState(TitlePilotState next)
@@ -163,7 +172,7 @@ int TitlePilot::SelectThreat(const XMFLOAT3& pos, const std::vector<Enemy>& enem
 // ときどき向きを切り返すと狙いが外れる。上下も一緒に入れ替えて、偏差を縦にも外す。
 // ミサイルが迫っているときは、敵機ではなくミサイルに対して真横へ逃げる。
 // 真横へ動く相手には比例航法で大きく曲がる必要があり、曲がりきれずに外れやすい
-XMFLOAT3 TitlePilot::DefendDirection(float dt, const XMFLOAT3& pos, const std::vector<Enemy>& enemies,
+XMFLOAT3 TitlePilot::DefendDirection(float dt, const XMFLOAT3& pos, const XMFLOAT3& vel, const std::vector<Enemy>& enemies,
                                      float missileTti, const XMFLOAT3& missilePos, float& outSpeed)
 {
     // ---- 切り返し ----
@@ -174,6 +183,28 @@ XMFLOAT3 TitlePilot::DefendDirection(float dt, const XMFLOAT3& pos, const std::v
         jinkUp = -jinkUp;
         const float r = rand() / (float)RAND_MAX;
         jinkTimer = params.jinkIntervalMin + (params.jinkIntervalMax - params.jinkIntervalMin) * r;
+    }
+
+    // ---- カメラのそばを通る(GameSceneが頼んだとき) ----
+    // 逃げる方向の代わりに通過点へ向かう。敵は自機を追ってくるので、敵もカメラのそばを通る。
+    // ミサイルが迫ったらそちらを優先する(下の通常の回避へ落とす)
+    if (flybyActive && missileTti > params.missileBeamTime)
+    {
+        flybyTimer += dt;
+        const XMFLOAT3 to = { flybyPoint.x - pos.x, flybyPoint.y - pos.y, flybyPoint.z - pos.z };
+        const float dist = sqrtf(Dot(to, to));
+        // 通過点に届いた・通過点が背後へ回った(通り過ぎた)・時間切れ のどれかで終わる
+        const bool passed = dist < params.flybyPassDist || Dot(to, vel) < 0.0f;
+        if (passed || flybyTimer >= params.flybyTimeout)
+        {
+            flybyActive = false;
+        }
+        else
+        {
+            target = SelectThreat(pos, enemies);   // デバッグ表示用
+            outSpeed = params.boostSpeed;
+            return Normalized(to, { 0.0f, 0.0f, 1.0f });
+        }
     }
 
     // ---- 何から逃げるか ----
@@ -274,6 +305,7 @@ TitlePilotOutput TitlePilot::Update(float dt, const XMFLOAT3& pos, const XMFLOAT
     {
         // デバッグUIで防御を切ったとき、Defendのまま残らないようにする
         if (state == TitlePilotState::Defend) ChangeState(TitlePilotState::Cruise);
+        flybyActive = false;   // 通過はDefendの間だけ
 
         // ---- 目標の選択 ----
         const bool canSwitch = (state == TitlePilotState::Cruise || state == TitlePilotState::Pursue);
@@ -348,7 +380,7 @@ TitlePilotOutput TitlePilot::Update(float dt, const XMFLOAT3& pos, const XMFLOAT
         break;
 
     case TitlePilotState::Defend:
-        dir = DefendDirection(dt, pos, enemies, missileTti, missilePos, out.speed);
+        dir = DefendDirection(dt, pos, vel, enemies, missileTti, missilePos, out.speed);
         break;
     }
 

@@ -5,6 +5,7 @@
 #include <imgui_impl_dx11.h>
 #include "Profiler.h"
 #include "Collision.h"
+#include <cstdlib>
 const XMFLOAT3 GameScene::engineOffsets[3] = {
     { 0.0f,   -0.15f, -2.625f },
     { 0.825f, -0.35f, -2.625f },
@@ -49,6 +50,7 @@ void GameScene::Init()
     titleOrbitAngle = 0.0f;
     titleTextAlpha = 1.0f;
     titleFramingInitialized = false;
+    titleFlybyTimer = titleFlybyIntervalMin;
     startIntro = {};
 
     resultKind = ResultKind::Clear;
@@ -1069,64 +1071,45 @@ void GameScene::UpdateResult(float dt)
     prevEnterState = enterHeld;
 }
 
-// 自機と生存中の敵をまとめて画面に収めるための、注視点と距離を求める。
-// 敵は巡回で動き続けるので、値が跳ねないよう毎フレーム補間する。
+// タイトルカメラの注視点を求める。機体は動き続けるので、値が跳ねないよう毎フレーム補間する。
 void GameScene::UpdateTitleFraming(float dt)
 {
-    XMFLOAT3 planePos = plane.GetPosition();
-    XMVECTOR planePosV = XMLoadFloat3(&planePos);
-
-    // --- 自機と敵の重心 ---
-    XMVECTOR sum = planePosV;
-    int count = 1;
+    // 注視点は自機と、自機の近くにいる敵の重心。自機を2倍で数える。
+    // 遠くの敵まで入れると、自機がカメラのそばを通っても画面の外を向いてしまう
+    const XMFLOAT3 pp = plane.GetPosition();
+    XMFLOAT3 center = { pp.x * 2.0f, pp.y * 2.0f, pp.z * 2.0f };
+    float weight = 2.0f;
     for (const auto& e : enemies)
     {
         if (e.isDestroyed) continue;
-        XMFLOAT3 p = e.position;
-        sum += XMLoadFloat3(&p);
-        ++count;
+        const float dx = e.position.x - pp.x, dy = e.position.y - pp.y, dz = e.position.z - pp.z;
+        if (dx * dx + dy * dy + dz * dz > titleLookRange * titleLookRange) continue;
+        center.x += e.position.x; center.y += e.position.y; center.z += e.position.z;
+        weight += 1.0f;
     }
-    XMVECTOR centerV = XMVectorScale(sum, 1.0f / (float)count);
-
-    XMFLOAT3 center;
-    XMStoreFloat3(&center, centerV);
-
-    // --- 重心から最も遠い機体までの距離＝収めるべき広がり ---
-    float spread = XMVectorGetX(XMVector3Length(planePosV - centerV));
-    for (const auto& e : enemies)
-    {
-        if (e.isDestroyed) continue;
-        XMFLOAT3 p = e.position;
-        float d = XMVectorGetX(XMVector3Length(XMLoadFloat3(&p) - centerV));
-        if (d > spread) spread = d;
-    }
-
-    // 画角45度に全機が収まるよう余裕を持たせた距離
-    float desiredRadius = spread * 2.4f + 6.0f;
-    desiredRadius = (std::max)(titleMinRadius, (std::min)(titleMaxRadius, desiredRadius));
+    center.x /= weight; center.y /= weight; center.z /= weight;
 
     if (!titleFramingInitialized)
     {
         titleCenter = center;
-        titleRadius = desiredRadius;
         titleFramingInitialized = true;
         return;
     }
 
-    float t = 1.0f - expf(-titleFramingSmooth * dt);
+    const float t = 1.0f - expf(-titleFramingSmooth * dt);
     titleCenter.x += (center.x - titleCenter.x) * t;
     titleCenter.y += (center.y - titleCenter.y) * t;
     titleCenter.z += (center.z - titleCenter.z) * t;
-    titleRadius += (desiredRadius - titleRadius) * t;
 }
 
 void GameScene::GetTitleCameraPose(XMFLOAT3& outEye, XMFLOAT3& outLookAt) const
 {
-    // 重心の斜め上に置いて見下ろす。titleHeightRatioを上げるほど真上からの絵になる
+    // 戦場の中心のまわりを固定の距離でゆっくり回り、首だけを機体(titleCenter)へ向ける
+    const XMFLOAT3& c = titlePilot.params.arenaCenter;
     float angle = titleBaseAngle + titleOrbitAngle;
-    outEye.x = titleCenter.x + sinf(angle) * titleRadius;
-    outEye.y = titleCenter.y + titleRadius * titleHeightRatio;
-    outEye.z = titleCenter.z + cosf(angle) * titleRadius;
+    outEye.x = c.x + sinf(angle) * titleCamDistance;
+    outEye.y = c.y + titleCamHeight;
+    outEye.z = c.z + cosf(angle) * titleCamDistance;
     outLookAt = titleCenter;
 }
 
@@ -1139,6 +1122,25 @@ void GameScene::UpdateTitle(float dt)
     // タイトル中にキー入力が効いてしまうのを防いでいる。
     // 射撃(fire)はまだ武器へつないでいない。タイトルで当たり判定を回す段階でつなぐ
     {
+        // ときどき機体をカメラのそばへ通す。カメラの視線の少し先・少し横の点を通らせる
+        titleFlybyTimer -= dt;
+        if (titleFlybyTimer <= 0.0f && !titlePilot.IsFlybyActive())
+        {
+            XMFLOAT3 camEye, camLook;
+            GetTitleCameraPose(camEye, camLook);
+            const float fx = camLook.x - camEye.x, fz = camLook.z - camEye.z;
+            const float fl = (std::max)(sqrtf(fx * fx + fz * fz), 0.001f);
+            const float side = (rand() & 1) ? 1.0f : -1.0f;   // 左右どちらを通すか
+            const XMFLOAT3 point = {
+                camEye.x + fx / fl * titleFlybyAhead + fz / fl * titleFlybySide * side,
+                camEye.y - 3.0f,
+                camEye.z + fz / fl * titleFlybyAhead - fx / fl * titleFlybySide * side };
+            titlePilot.StartFlyby(point);
+
+            const float r = rand() / (float)RAND_MAX;
+            titleFlybyTimer = titleFlybyIntervalMin + (titleFlybyIntervalMax - titleFlybyIntervalMin) * r;
+        }
+
         XMFLOAT3 threatPos;
         const float tti = FindMissileThreat(threatPos);
         XMFLOAT3 aim;

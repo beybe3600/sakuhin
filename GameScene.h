@@ -205,11 +205,11 @@ private:
     float titleOrbitAngle = 0.0f;   // タイトルカメラの水平角
     float titleTextAlpha = 1.0f;    // 開始演出でカットした直後に文字をフェードアウトさせる
 
-    // 自機と敵をまとめて画面に収めるための注視点と距離。
-    // 敵が動くたびに急変しないよう毎フレーム補間する。
+    // タイトルカメラの注視点。自機と、その近くの敵の重心。
+    // 機体が動くたびに急変しないよう毎フレーム補間する。
     XMFLOAT3 titleCenter = { 0.0f, 0.0f, 0.0f };
-    float titleRadius = 40.0f;
     bool  titleFramingInitialized = false;
+    float titleFlybyTimer = 0.0f;   // 次に機体をカメラのそばへ通すまでの時間
 
     // 開始演出。EnterStartIntroで初期化する
     StartIntroParams startIntroParams;
@@ -221,10 +221,18 @@ private:
     // ---- タイトル演出の調整用パラメータ ----
     static constexpr float titleBaseAngle = 3.6415927f; // 初期の水平角(rad)。自機の斜め後方上空になる
     static constexpr float titleOrbitSpeed = 0.10f;     // 周回速度(rad/s)。0.0fにすれば完全に固定
-    static constexpr float titleHeightRatio = 0.50f;    // 距離に対する高さの比。大きいほど真上から見下ろす
-    static constexpr float titleFramingSmooth = 1.5f;   // 注視点・距離の追従の滑らかさ
-    static constexpr float titleMinRadius = 30.0f;      // 寄りすぎ防止
-    static constexpr float titleMaxRadius = 90.0f;      // 引きすぎ防止
+    static constexpr float titleFramingSmooth = 2.5f;   // 注視点の追従の滑らかさ。機体が速いので以前(1.5)より速く追う
+    // カメラは機体を追わず、戦場の中心のまわりに固定の距離で置いて首だけを振る。
+    // 機体を追って距離を取り直すと、機体がカメラへ寄ってくることが起きないため。
+    // 戦場(TitlePilotParams::arenaRadius = 220)はこの軌道より広いので、機体はときどきカメラのそばを通る
+    static constexpr float titleCamDistance = 110.0f;   // 戦場の中心からの水平距離
+    static constexpr float titleCamHeight   = 20.0f;    // 戦場の中心からの高さ
+    static constexpr float titleLookRange   = 150.0f;   // 自機からこれより遠い敵は注視点に入れない
+    // ときどき機体をカメラのそばへ通す
+    static constexpr float titleFlybyIntervalMin = 10.0f;  // 通す間隔(秒)。この範囲でランダムに決める
+    static constexpr float titleFlybyIntervalMax = 18.0f;
+    static constexpr float titleFlybyAhead = 12.0f;        // 通過点をカメラの視線方向へ出す量
+    static constexpr float titleFlybySide  = 8.0f;         // 通過点をカメラの横へずらす量。カメラへ突っ込む絵にしない
     // ---- リザルト ----
     ResultKind resultKind = ResultKind::Clear;
     float resultTimer = 0.0f;
