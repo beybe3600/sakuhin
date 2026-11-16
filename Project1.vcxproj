@@ -160,6 +160,7 @@
     <ClCompile Include="RockField.cpp" />
     <ClCompile Include="SceneManager.cpp" />
     <ClCompile Include="TitleScene.cpp" />
+    <ClCompile Include="TitlePilot.cpp" />
     <ClCompile Include="WaveSim.cpp" />
     <ClCompile Include="Weapon.cpp" />
     <ClCompile Include="Window.cpp" />
@@ -188,6 +189,7 @@
     <ClInclude Include="Missile.h" />
     <ClInclude Include="MissileTypes.h" />
     <ClInclude Include="Dodge.h" />
+    <ClInclude Include="TitlePilot.h" />
     <ClInclude Include="WaveSim.h" />
     <ClInclude Include="RockField.h" />
     <ClInclude Include="Model.h" />

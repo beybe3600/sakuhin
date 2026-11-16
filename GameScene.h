@@ -18,6 +18,7 @@
 #include "EffectSystem.h"
 #include "KillCam.h"
 #include "StartIntro.h"
+#include "TitlePilot.h"
 
 class GameScene : public Scene
 {
@@ -213,6 +214,9 @@ private:
     // 開始演出。EnterStartIntroで初期化する
     StartIntroParams startIntroParams;
     StartIntroState  startIntro;
+
+    // タイトルで自機を操る思考役。Init(リトライ含む)でResetする
+    TitlePilot titlePilot;
 
     // ---- タイトル演出の調整用パラメータ ----
     static constexpr float titleBaseAngle = 3.6415927f; // 初期の水平角(rad)。自機の斜め後方上空になる

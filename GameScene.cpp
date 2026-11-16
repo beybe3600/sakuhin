@@ -134,6 +134,20 @@ void GameScene::Init()
     e2.loseSightRadius = 170.0f;
     enemies.push_back(e2);
 
+    // タイトルの戦闘デモ。戦場の中心は敵の巡回中心の平均にして、自機が敵から離れすぎないようにする
+    titlePilot.Reset();
+    titlePilot.params.bulletSpeed = weapon.bulletSpeed;
+    if (!enemies.empty())
+    {
+        XMFLOAT3 c = { 0.0f, 0.0f, 0.0f };
+        for (const auto& e : enemies)
+        {
+            c.x += e.patrolCenter.x; c.y += e.patrolCenter.y; c.z += e.patrolCenter.z;
+        }
+        const float inv = 1.0f / (float)enemies.size();
+        titlePilot.params.arenaCenter = { c.x * inv, c.y * inv, c.z * inv };
+    }
+
     // ★空・海・炎テクスチャはWinMain側でRenderer初期化直後に1回だけ読み込むので、ここでは何もしない
 }
 
@@ -1121,13 +1135,38 @@ void GameScene::UpdateTitle(float dt)
     pressEnterBlinkTime += dt;
     titleOrbitAngle += titleOrbitSpeed * dt;
 
-    // 敵はUpdateAIではなくUpdateを呼ぶ。巡回だけさせ、索敵も射撃もさせない
-    for (auto& e : enemies)
-        e.UpdatePatrolOnly(dt);
-
-    // 自機も旋回しながら飛ばす。Updateではなく専用の自動操縦を使うことで、
+    // 自機は思考役(TitlePilot)が決めた方向へ飛ぶ。Updateではなく専用の関数を使うことで、
     // タイトル中にキー入力が効いてしまうのを防いでいる。
-    plane.UpdateAutoPilot(dt);
+    // 射撃(fire)はまだ武器へつないでいない。タイトルで当たり判定を回す段階でつなぐ
+    {
+        XMFLOAT3 threatPos;
+        const float tti = FindMissileThreat(threatPos);
+        XMFLOAT3 aim;
+        XMStoreFloat3(&aim, plane.GetAimDirection());
+        const TitlePilotOutput out = titlePilot.Update(
+            dt, plane.GetPosition(), plane.GetVelocity(), aim, enemies, tti, threatPos);
+        plane.UpdateTitleCombat(dt, out.desiredDir, out.speed, out.startRoll);
+    }
+
+    // 敵はプレイ中と同じ攻撃ルーチンで自機を狙う。
+    // 視界の外にいても追わせ続けて、巡回に戻ってデモが止まらないようにする
+    {
+        const XMFLOAT3 planePos = plane.GetPosition();
+        const XMFLOAT3 planeVel = plane.GetVelocity();
+        for (auto& e : enemies)
+        {
+            e.EngagePlayer(planePos);
+            e.UpdateAI(dt, planePos, planeVel);
+        }
+    }
+
+    // 当たり判定と見た目はプレイ中と同じ流れ。火花・爆発・水しぶき・ミサイル回避はそのまま出る。
+    // 海面・岩・危険空域・撃墜の判定は呼ばない(タイトルではフェーズを動かさない)
+    EmitMissileTrails();
+    hitEvents.clear();
+    ResolveCollisions();
+    plane.hp = plane.maxHp;   // タイトルでは落とさない。被弾の見た目だけ出す
+    HandleHitEvents();
 
     exhaust.Update(dt, 0.0f);
 
@@ -1141,6 +1180,11 @@ void GameScene::UpdateTitle(float dt)
     bool enterHeld = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
     if (enterHeld && !prevEnterState)
     {
+        // デモの攻撃をプレイへ持ち越さない。飛んでいる弾を消し、敵を巡回へ戻す
+        ClearProjectiles();
+        for (auto& e : enemies) e.Disengage();
+        plane.hp = plane.maxHp;
+
         // 開始演出へ。カメラは待ち位置へカットで切り替える
         EnterStartIntro(eye);
     }

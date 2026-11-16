@@ -17,33 +17,43 @@ void Plane::AddAimInput(float dYaw, float dPitch)
     if (pitch < -limit) pitch = -limit;
 }
 
+bool Plane::TryStartRoll()
+{
+    if (isRolling || rollCooldownTimer > 0.0f) return false;
+
+    isRolling = true;
+    rollTimer = 0.0f;
+    rollCooldownTimer = rollCooldown;
+
+    // 始めた瞬間の傾き方向に合わせて回転方向を決定
+    const float deadzone = 0.05f; // ほぼ水平とみなす範囲
+    // 傾いている向きへそのまま回し続ける。tiltRollの符号はbankSignの
+    // 影響を受けるので、ここは符号をそのまま採るだけでよい
+    if (tiltRoll > deadzone)
+    {
+        rollDirection = 1.0f;  // 左に傾いている → 左回転で継続
+    }
+    else if (tiltRoll < -deadzone)
+    {
+        rollDirection = -1.0f; // 右に傾いている → 右回転で継続
+    }
+    // ほぼ水平な場合は、rollDirectionを変更せず前回の方向を維持
+    return true;
+}
+
 void Plane::UpdateBarrelRoll(float dt)
 {
     if (rollCooldownTimer > 0.0f) rollCooldownTimer -= dt;
 
     bool spaceDown = (GetAsyncKeyState(VK_SPACE) & 0x8000) != 0;
-    if (spaceDown && !prevSpaceDown && !isRolling && rollCooldownTimer <= 0.0f)
-    {
-        isRolling = true;
-        rollTimer = 0.0f;
-        rollCooldownTimer = rollCooldown;
-
-        // 押した瞬間の傾き方向に合わせて回転方向を決定
-        const float deadzone = 0.05f; // ほぼ水平とみなす範囲
-        // 傾いている向きへそのまま回し続ける。tiltRollの符号はbankSignの
-        // 影響を受けるので、ここは符号をそのまま採るだけでよい
-        if (tiltRoll > deadzone)
-        {
-            rollDirection = 1.0f;  // 左に傾いている → 左回転で継続
-        }
-        else if (tiltRoll < -deadzone)
-        {
-            rollDirection = -1.0f; // 右に傾いている → 右回転で継続
-        }
-        // ほぼ水平な場合は、rollDirectionを変更せず前回の方向を維持
-    }
+    if (spaceDown && !prevSpaceDown) TryStartRoll();
     prevSpaceDown = spaceDown;
 
+    AdvanceBarrelRoll(dt);
+}
+
+void Plane::AdvanceBarrelRoll(float dt)
+{
     if (isRolling)
     {
         rollTimer += dt;
@@ -267,6 +277,8 @@ void Plane::UpdateFlyOff(float dt, float speed)
     // 旋回は止めたまま、機首の上下と傾きだけを水平へ戻す
     pitch += (0.0f - pitch) * (1.0f - expf(-2.0f * dt));
     tiltRoll += (0.0f - tiltRoll) * (1.0f - expf(-tiltSmooth * dt));
+    // タイトルのロール中にEnterを押されても、回りかけのまま止まらないよう最後まで回す
+    AdvanceBarrelRoll(dt);
 
     UpdateOrientation(dt);
 
@@ -283,6 +295,58 @@ void Plane::UpdateFlyOff(float dt, float speed)
     velocity = { forward.x * speed, forward.y * speed, forward.z * speed };
 
     isBoosting = false;   // 炎は排気コーンの出力で出す。ズームブラー・煙はプレイ中だけ
+    boostBlurIntensity = (std::max)(boostBlurIntensity - dt * 3.0f, 0.0f);
+}
+
+void Plane::UpdateTitleCombat(float dt, const XMFLOAT3& desiredDir, float speed, bool startRoll)
+{
+    // ---- ロール。Spaceの代わりにstartRollで始める ----
+    if (rollCooldownTimer > 0.0f) rollCooldownTimer -= dt;
+    if (startRoll) TryStartRoll();
+    AdvanceBarrelRoll(dt);
+
+    // ---- 向かいたい方向をyaw/pitchの目標へ ----
+    // 前方+Zをpitch→yawで回す流儀(UpdateOrientationのRollPitchYaw)なので、pitchは正で機首下げになる
+    const float horiz = sqrtf(desiredDir.x * desiredDir.x + desiredDir.z * desiredDir.z);
+    const float targetYaw   = atan2f(desiredDir.x, desiredDir.z);
+    const float targetPitch = atan2f(-desiredDir.y, horiz);
+
+    // yawは旋回のたびに積み上がって±πを超えるので、今の角度からの差を-π～πに畳んで足す。
+    // 畳まないと、すぐ右にいる目標へ左から一周して向かうことがある
+    const float yawDiff = remainderf(targetYaw - appliedYaw, XM_2PI);
+    yaw = appliedYaw + yawDiff;
+    const float limit = XM_PIDIV2 - 0.1f;
+    pitch = (std::max)(-limit, (std::min)(limit, targetPitch));
+    // 溜め(maxLookAhead)と角速度(maxTurnRate)の上限はUpdateOrientationがかける
+
+    // ---- 曲がる量に応じたバンク。ロール中は凍結する(UpdateBankと同じ) ----
+    if (!isRolling)
+    {
+        // yawが増える(右旋回)ときはtiltRollを負に倒す。ApplyBankTurn・UpdateAutoPilotと同じ向き
+        const float k = (std::max)(-1.0f, (std::min)(1.0f, yawDiff / (std::max)(titleBankFullAngle, 0.01f)));
+        const float targetTilt = -tiltMax * k;
+        tiltRoll += (targetTilt - tiltRoll) * (1.0f - expf(-tiltSmooth * dt));
+    }
+
+    UpdateOrientation(dt);
+
+    // ---- 前進。速度の切り替えは滑らかに ----
+    titleSpeed += (speed - titleSpeed) * (1.0f - expf(-titleSpeedSmooth * dt));
+
+    XMMATRIX rotMat = XMMatrixRotationQuaternion(currentRotation);
+    XMVECTOR forwardV = XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat);
+    XMFLOAT3 forward;
+    XMStoreFloat3(&forward, forwardV);
+
+    position.x += forward.x * titleSpeed * dt;
+    position.y += forward.y * titleSpeed * dt;
+    position.z += forward.z * titleSpeed * dt;
+    if (position.y < minAltitude)          position.y = minAltitude;
+    else if (position.y > hardMaxAltitude) position.y = hardMaxAltitude;
+
+    velocity = { forward.x * titleSpeed, forward.y * titleSpeed, forward.z * titleSpeed };
+
+    isBoosting = false;   // 炎・煙・ズームブラーはプレイ中だけ(UpdateAutoPilotと同じ)
     boostBlurIntensity = (std::max)(boostBlurIntensity - dt * 3.0f, 0.0f);
 }
 

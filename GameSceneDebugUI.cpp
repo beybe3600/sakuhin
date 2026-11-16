@@ -129,6 +129,22 @@ void GameScene::DrawPlaneDebugUI()
     ImGui::DragFloat(u8"自動操縦の旋回", &plane.autoPilotYawRate, 0.01f, -3.0f, 3.0f);
     ImGui::SetItemTooltip(u8"旋回半径 = 速度 / この値");
 
+    ImGui::SeparatorText(u8"タイトルの戦闘デモ");
+    ImGui::Checkbox(u8"回避だけをする", &titlePilot.params.defensiveOnly);
+    ImGui::Text(u8"状態: %s   目標: %d",
+        TitlePilot::StateName(titlePilot.GetState()), titlePilot.GetTargetIndex());
+    TitlePilotParams& tp = titlePilot.params;
+    ImGui::DragFloat(u8"攻撃距離", &tp.attackRange, 1.0f, 10.0f, 300.0f);
+    ImGui::DragFloat(u8"離脱距離", &tp.breakawayRange, 0.5f, 5.0f, 100.0f);
+    ImGui::DragFloat(u8"再突入距離", &tp.repositionDist, 1.0f, 10.0f, 300.0f);
+    ImGui::DragFloat(u8"戦場の半径", &tp.arenaRadius, 1.0f, 30.0f, 500.0f);
+    ImGui::DragFloat(u8"床の高さ", &tp.floorY, 1.0f, -100.0f, 100.0f);
+    ImGui::DragFloat(u8"天井の高さ", &tp.ceilY, 1.0f, -100.0f, 150.0f);
+    ImGui::DragFloat(u8"切り返し間隔(最短)", &tp.jinkIntervalMin, 0.05f, 0.2f, 10.0f);
+    ImGui::DragFloat(u8"切り返し間隔(最長)", &tp.jinkIntervalMax, 0.05f, 0.2f, 10.0f);
+    ImGui::DragFloat(u8"寄っていく距離", &tp.keepCloseDist, 1.0f, 20.0f, 200.0f);
+    ImGui::SetItemTooltip(u8"攻撃者がこれより離れたら近づく。敵が見失う距離(120)より内側に置く");
+
     if (ImGui::Button(u8"既定値に戻す"))
     {
         plane.baseSpeed = 12.0f;
@@ -487,9 +503,13 @@ void GameScene::DrawCameraDebugUI()
     dragDeg(u8"左右の遅れの上限(度)", &camera.yawMaxLag, 80.0f,
             u8"画角から決まる上限と小さいほうが効く");
 
-    ImGui::SeparatorText(u8"上下(ディレイ)");
-    ImGui::DragFloat(u8"上下を追う速さ", &camera.pitchFollowSpeed, 0.05f, 0.1f, 20.0f);
-    ImGui::SetItemTooltip(u8"小さいほど背中・おなかが長く見える");
+    ImGui::SeparatorText(u8"上下(デッドゾーン)");
+    dragDeg(u8"上下のデッドゾーン(度)", &camera.pitchDeadzone, 30.0f,
+            u8"この角度までは機体が画面内を上下に動き、背中・おなかが見える。"
+            u8"機首上げ側は下の「上げ側」の上限より大きくしても効かない");
+    ImGui::DragFloat(u8"上下: 超えた分を追う速さ", &camera.pitchFollowSpeed, 0.05f, 0.0f, 20.0f);
+    ImGui::DragFloat(u8"上下: 中央へ戻る速さ", &camera.pitchRecenterSpeed, 0.02f, 0.0f, 10.0f);
+    ImGui::SetItemTooltip(u8"デッドゾーン内でも、この速さで機体をレティクルの位置へ戻す。0で完全に静止");
     dragDeg(u8"上下の遅れの上限(度)", &camera.pitchMaxLag, 60.0f,
             u8"画角から決まる上限と小さいほうが効く");
     ImGui::DragFloat(u8"画面端の余白(度)", &camera.screenMarginDeg, 0.25f, 0.0f, 20.0f);
@@ -514,6 +534,10 @@ void GameScene::DrawCameraDebugUI()
         ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.2f, 1.0f), u8"→ 左右: 追従中");
     else
         ImGui::TextColored(ImVec4(0.5f, 1.0f, 0.5f, 1.0f), u8"→ 左右: デッドゾーン内");
+    if (fabsf(camera.debugPitchLag) > camera.pitchDeadzone)
+        ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.2f, 1.0f), u8"→ 上下: 追従中");
+    else
+        ImGui::TextColored(ImVec4(0.5f, 1.0f, 0.5f, 1.0f), u8"→ 上下: デッドゾーン内");
 
     if (ImGui::Button(u8"既定値に戻す"))
     {
@@ -530,7 +554,9 @@ void GameScene::DrawCameraDebugUI()
         camera.yawFollowSpeed = d.yawFollowSpeed;
         camera.yawRecenterSpeed = d.yawRecenterSpeed;
         camera.yawMaxLag = d.yawMaxLag;
+        camera.pitchDeadzone = d.pitchDeadzone;
         camera.pitchFollowSpeed = d.pitchFollowSpeed;
+        camera.pitchRecenterSpeed = d.pitchRecenterSpeed;
         camera.pitchMaxLag = d.pitchMaxLag;
         camera.screenMarginDeg = d.screenMarginDeg;
         camera.minDistanceRatio = d.minDistanceRatio;

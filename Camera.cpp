@@ -27,6 +27,19 @@ namespace
     {
         return XMQuaternionRotationRollPitchYaw(-pitch, yaw, 0.0f);
     }
+
+    // デッドゾーン付きの追従で、このフレームに動かす量(符号付き)を返す。左右・上下で共通。
+    // diff: 目標 - 今の角度。デッドゾーン内はrecenterSpeedでゆっくり寄せ、超えた分はfollowSpeedで追う
+    float DeadzoneStep(float diff, float deadzone, float followSpeed, float recenterSpeed, float dt)
+    {
+        const float ad = fabsf(diff);
+        float step = ad * (1.0f - expf(-recenterSpeed * dt));
+        if (ad > deadzone)
+            step += (ad - deadzone) * (1.0f - expf(-followSpeed * dt));
+        // dtが大きいフレームでも行き過ぎない
+        step = (std::min)(step, ad);
+        return copysignf(step, diff);
+    }
 }
 
 XMMATRIX Camera::GetViewMatrix() const
@@ -177,13 +190,7 @@ void Camera::FollowTarget(const XMFLOAT3& targetPos, FXMVECTOR aimDir, float dt,
     // --- 左右：デッドゾーン内はゆっくり中央へ、超えた分は速く追う ---
     {
         const float dy = WrapPi(tYaw - camYaw);
-        const float ady = fabsf(dy);
-        float step = ady * (1.0f - expf(-yawRecenterSpeed * dt));
-        if (ady > yawDeadzone)
-            step += (ady - yawDeadzone) * (1.0f - expf(-yawFollowSpeed * dt));
-        // dtが大きいフレームでも行き過ぎない
-        step = (std::min)(step, ady);
-        camYaw = WrapPi(camYaw + copysignf(step, dy));
+        camYaw = WrapPi(camYaw + DeadzoneStep(dy, yawDeadzone, yawFollowSpeed, yawRecenterSpeed, dt));
 
         // 上限:機体が画面の横へ抜けないように
         const float rest = WrapPi(tYaw - camYaw);
@@ -191,9 +198,9 @@ void Camera::FollowTarget(const XMFLOAT3& targetPos, FXMVECTOR aimDir, float dt,
             camYaw = WrapPi(tYaw - copysignf(yawLimit, rest));
     }
 
-    // --- 上下：常に遅れて追う。デッドゾーンは作らない ---
+    // --- 上下：左右と同じデッドゾーン。中では機体が画面内を上下し、背中・おなかが見える ---
     {
-        camPitch += (tPitch - camPitch) * (1.0f - expf(-pitchFollowSpeed * dt));
+        camPitch += DeadzoneStep(tPitch - camPitch, pitchDeadzone, pitchFollowSpeed, pitchRecenterSpeed, dt);
         // 機首上げではカメラが下に残る(camPitch < tPitch)。上げ・下げで画面端までの余裕が違うので別々に抑える
         camPitch = (std::max)(tPitch - pitchUpLimit, (std::min)(tPitch + pitchDownLimit, camPitch));
     }

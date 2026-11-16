@@ -118,6 +118,12 @@ public:
 
     void UpdatePatrolOnly(float dt);   // 巡回だけ。索敵も射撃もしない(タイトル・決着後用)
     void UpdateAI(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& playerVel);
+
+    // タイトルの戦闘デモ用。視界に関係なく自機を追わせる。
+    // 巡回中なら交戦に入り、見失って捜索しているときも今の自機の位置へ向かわせる
+    void EngagePlayer(const XMFLOAT3& playerPos);
+    // 交戦をやめて巡回へ戻す。タイトルからゲームへ移るとき、デモの攻撃を持ち越さないために使う
+    void Disengage();
     bool CheckHit(const XMFLOAT3& bulletPos, float bulletRadius) const;
     // 線分p0→p1が機体の箱(radiusぶん膨らませる)を通ったか。
     // 当たったら箱に入った点の割合をoutTに入れる(0=p0, 1=p1)

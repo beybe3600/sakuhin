@@ -95,6 +95,22 @@ void Enemy::EnterPatrol()
     waypointTimer = 0.0f;
 }
 
+void Enemy::EngagePlayer(const XMFLOAT3& playerPos)
+{
+    if (isDestroyed) return;
+    if (state == EnemyState::Patrol) EnterAttack();
+    // 視界の外ならUpdateAIがすぐSearchへ落とすので、向かう先を今の自機の位置にしておく。
+    // Searchの間も毎フレーム更新するので、古い位置へ飛んでいかない
+    lastKnownPlayerPos = playerPos;
+}
+
+void Enemy::Disengage()
+{
+    EnterPatrol();
+    fireCooldown = 0.0f;
+    missileCooldown = 0.0f;
+}
+
 void Enemy::PickNewWaypoint()
 {
     // -1.0〜1.0のランダム値を作るヘルパー

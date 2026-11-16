@@ -48,7 +48,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow)
     Profiler::Get().vsyncFlag = &renderer.vsync;   // 性能タブからVSyncを切り替えられるようにする
 
     SceneManager sceneManager(renderer);
-    window.BindSceneManager(&sceneManager);
+    window.BindSceneManager(&sceneManager); 
 
     while (window.ProcessMessage())
     {

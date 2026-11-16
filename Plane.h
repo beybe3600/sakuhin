@@ -39,6 +39,15 @@ public:
     // 撃墜時に急降下していても海へ突っ込まずに水平飛行へ移る。
     // ゲーム開始の演出(GameScene::UpdateStartIntro)でも、走り込みの直進に使う。
     void UpdateFlyOff(float dt, float speed);
+
+    // タイトルの戦闘デモ用。TitlePilotが決めた方向へ機首を向けて前進する。キー入力は読まない。
+    // yaw/pitchを書き換えてからUpdateOrientationを通すので、溜め・角速度の上限はプレイ中と同じにかかり、
+    // 開始演出へ移ったときも姿勢がつながる
+    void UpdateTitleCombat(float dt, const XMFLOAT3& desiredDir, float speed, bool startRoll);
+
+    // バレルロールを始める。ロール中・クールダウン中なら何もせずfalse。
+    // プレイ中はUpdateBarrelRollがSpaceを押した瞬間に、タイトルではUpdateTitleCombatが呼ぶ
+    bool TryStartRoll();
     bool IsBoosting() const { return isBoosting; }
     bool  IsRolling() const { return isRolling; }
     float GetRollCooldownRemaining() const { return rollCooldownTimer; }
@@ -98,9 +107,13 @@ public:
     float hardMaxAltitude = 150.0f; // 念のための天井。雲の上面(130)より上に置く
 
     // ---- タイトル用の自動操縦 ----
-    float autoPilotSpeed = 8.0f;     // タイトル中の飛行速度
-    float autoPilotYawRate = 0.35f;  // 旋回の角速度(rad/s)
-                                     // 旋回半径 = speed / yawRate ≒ 23
+    float autoPilotSpeed = 50.0f;    // タイトル中の飛行速度。プレイ中の未操作時(idleSpeed)に合わせる
+    float autoPilotYawRate = 0.5f;   // 旋回の角速度(rad/s)
+                                     // 旋回半径 = speed / yawRate ≒ 100。敵の巡回半径(90)と同じくらいにする
+
+    // ---- タイトルの戦闘デモ ----
+    float titleBankFullAngle = 0.5f;  // 曲がりたい角度(rad)がこれ以上で最大バンク
+    float titleSpeedSmooth   = 2.0f;  // 速度の切り替え(巡航/攻撃/ブースト)の滑らかさ
 
     // ---- 撃墜後の落下 ----
     float fallGravity       = 25.0f;  // 落下の加速度
@@ -110,6 +123,7 @@ public:
 
 private:
     void UpdateBarrelRoll(float dt);
+    void AdvanceBarrelRoll(float dt);   // ロール中の回転角を進める。入力は読まない
     void UpdateBank(float dt);
     void ApplyBankTurn(float dt);
     void UpdateOrientation(float dt);
@@ -154,4 +168,7 @@ private:
     // こちらが上限をかけながらそこへ追いついていく。
     float appliedYaw = 0.0f;
     float appliedPitch = 0.0f;
+
+    // タイトルの戦闘デモでの実際の速度。目標の速度へ滑らかに寄せる
+    float titleSpeed = 50.0f;
 };
