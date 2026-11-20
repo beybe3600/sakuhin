@@ -103,6 +103,11 @@ private:
     void HandleHitEvents();
     int  FindFirstEnemyHit(const XMFLOAT3& p0, const XMFLOAT3& p1, float radius, float& outT) const;
 
+    // 敵同士の間隔。Separationは移動の前に全員分の離れる向きを計算し、
+    // Overlapは移動の後に最低距離を割った組だけを押し戻す
+    void UpdateEnemySeparation();
+    void ResolveEnemyOverlap();
+
     std::vector<HitEvent> hitEvents;   // 今フレームの出来事。毎フレームclearして容量を使い回す
 
     // ===== エフェクト(ヒットの火花・撃墜の爆発・ミサイルの煙) =====
@@ -143,7 +148,7 @@ private:
     int   splashMistCount     = 3;       // 根元に残る薄い霧
     float splashMistSize      = 2.5f;
     float splashCrashScale    = 4.0f;
-    float splashMissileScale  = 2.5f;
+    float splashMissileScale  = 2.5f;                                                                                           
 
     // ===== ゲーム進行フェーズ ====
     // タイトルとゲームを1つのシーンで扱うことで、世界を作り直さずに
@@ -210,6 +215,19 @@ private:
     XMFLOAT3 titleCenter = { 0.0f, 0.0f, 0.0f };
     bool  titleFramingInitialized = false;
     float titleFlybyTimer = 0.0f;   // 次に機体をカメラのそばへ通すまでの時間
+
+    // ---- タイトルカメラの首振り ----
+    // 注視点の位置を直接追うと、機体がカメラの真後ろへ回ったときに向きが180度近く振られて暴れる。
+    // そこで「カメラから戦場の中心を見る向き」を基準に、そこからの首の角度で機体を追う
+    float titleLookYaw   = 0.0f;   // 基準からの左右の首振り(rad)。右が正
+    float titleLookPitch = 0.0f;   // 基準からの上下の首振り(rad)。上が正
+    float titleLookFollow      = 0.7f;   // 機体の方向へ何割だけ首を振るか。1で機体を画面中央に捉える
+    float titleLookMaxYaw      = 1.0f;   // 左右に振れる上限(rad)。約57度
+    float titleLookMaxPitch    = 0.45f;  // 上下に振れる上限(rad)。約26度
+    float titleLookBehindAngle = 1.9f;   // 機体が基準からこれ以上後ろ(rad、約110度)へ回ったら追わず、中心へ戻す
+    float titleLookTurnRate    = 0.6f;   // 首を振る速さの上限(rad/s)。機体がカメラの横を抜けても振り回されない
+    float titleLookSmooth      = 2.0f;   // 首振りの滑らかさ
+    void UpdateTitleLook(float dt);
 
     // 開始演出。EnterStartIntroで初期化する
     StartIntroParams startIntroParams;

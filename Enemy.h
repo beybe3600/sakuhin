@@ -68,6 +68,16 @@ public:
     float minAltitude = -80.0f;
     float maxAltitude = 85.0f;
 
+    // ===== 僚機との間隔 =====
+    // 全員が同じ自機を狙うと同じ点へ集まるので、近い僚機から離れる向きを進路に混ぜる。
+    // 旋回の慣性を通すので、急に割り込まれたときの保険としてminSeparationで位置も押し戻す
+    float separationRadius = 30.0f;  // この距離より近い僚機から離れようとする
+    float separationWeight = 1.5f;   // 目標方向に対する離れる向きの強さ
+    float minSeparation    = 8.0f;   // これより近づいたら位置を直接押し戻す(機体約2機分)
+
+    // GameSceneが毎フレーム書き込む。近い僚機から離れる向き(近いほど長い)
+    XMFLOAT3 separation = { 0.0f, 0.0f, 0.0f };
+
     // ===== 索敵 =====
     EnemyState state = EnemyState::Patrol;
     float sightRadius = 100.0f;      // 未捕捉時の索敵距離

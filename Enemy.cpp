@@ -4,6 +4,8 @@
 
 void Enemy::UpdatePatrolOnly(float dt)
 {
+    // 巡回だけのシーンでは間隔を計算しないので、直前の値が残って進路を曲げ続けないよう消す
+    separation = { 0.0f, 0.0f, 0.0f };
     UpdatePatrol(dt);
 }
 
@@ -144,6 +146,12 @@ void Enemy::FlyToward(float dt, const XMFLOAT3& target, float turnRate, float mo
     XMVECTOR desiredDir = (dist > 0.0001f)
         ? toTarget / dist
         : XMVector3Rotate(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), headingRotation);
+
+    // 僚機から離れる向きを混ぜる。全状態がここを通るので、攻撃・捜索・離脱・巡回のすべてに効く
+    XMVECTOR sep = XMLoadFloat3(&separation) * separationWeight;
+    XMVECTOR blended = desiredDir + sep;
+    if (XMVectorGetX(XMVector3LengthSq(blended)) > 1e-6f)
+        desiredDir = XMVector3Normalize(blended);
 
     XMFLOAT3 dirF;
     XMStoreFloat3(&dirF, desiredDir);

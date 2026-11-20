@@ -135,6 +135,12 @@ void GameScene::DrawPlaneDebugUI()
         TitlePilot::StateName(titlePilot.GetState()), titlePilot.GetTargetIndex());
     ImGui::Text(u8"カメラのそばを通過中: %s   次まで: %.1f秒",
         titlePilot.IsFlybyActive() ? u8"はい" : u8"いいえ", titleFlybyTimer);
+    ImGui::DragFloat(u8"カメラの追従の強さ", &titleLookFollow, 0.01f, 0.0f, 1.0f);
+    ImGui::SetItemTooltip(u8"機体の方向へ何割だけ首を振るか。1で機体を画面中央に捉える");
+    ImGui::SliderAngle(u8"首振りの上限(左右)", &titleLookMaxYaw, 0.0f, 90.0f);
+    ImGui::SliderAngle(u8"首振りの上限(上下)", &titleLookMaxPitch, 0.0f, 60.0f);
+    ImGui::SliderAngle(u8"追わない角度(後ろ)", &titleLookBehindAngle, 60.0f, 180.0f);
+    ImGui::SliderAngle(u8"首を振る速さ(毎秒)", &titleLookTurnRate, 5.0f, 180.0f);
     TitlePilotParams& tp = titlePilot.params;
     ImGui::DragFloat(u8"攻撃距離", &tp.attackRange, 1.0f, 10.0f, 300.0f);
     ImGui::DragFloat(u8"離脱距離", &tp.breakawayRange, 0.5f, 5.0f, 100.0f);

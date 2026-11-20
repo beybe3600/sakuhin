@@ -51,6 +51,8 @@ void GameScene::Init()
     titleTextAlpha = 1.0f;
     titleFramingInitialized = false;
     titleFlybyTimer = titleFlybyIntervalMin;
+    titleLookYaw = 0.0f;
+    titleLookPitch = 0.0f;
     startIntro = {};
 
     resultKind = ResultKind::Clear;
@@ -135,6 +137,22 @@ void GameScene::Init()
     e2.sightRadius = 130.0f;
     e2.loseSightRadius = 170.0f;
     enemies.push_back(e2);
+
+    // 3体目以降。巡回の中心をずらし、開始直後に全員から同時に見つからないようにする
+    Enemy e3 = e1;   // 機銃型
+    e3.position     = { -70.0f, 20.0f, 110.0f };
+    e3.patrolCenter = { -70.0f, 20.0f, 130.0f };
+    enemies.push_back(e3);
+
+    Enemy e4 = e1;   // 機銃型
+    e4.position     = { 70.0f, 5.0f, 50.0f };
+    e4.patrolCenter = { 70.0f, 5.0f, 70.0f };
+    enemies.push_back(e4);
+
+    Enemy e5 = e2;   // ミサイル型
+    e5.position     = { 0.0f, 30.0f, 160.0f };
+    e5.patrolCenter = { 0.0f, 30.0f, 180.0f };
+    enemies.push_back(e5);
 
     // タイトルの戦闘デモ。戦場の中心は敵の巡回中心の平均にして、自機が敵から離れすぎないようにする
     titlePilot.Reset();
@@ -1102,15 +1120,66 @@ void GameScene::UpdateTitleFraming(float dt)
     titleCenter.z += (center.z - titleCenter.z) * t;
 }
 
+// タイトルカメラの首の角度を決める。基準は「カメラから戦場の中心を見る向き」で、
+// そこから機体(titleCenter)の方へ、弱めに・上限つきで・ゆっくり首を振る
+void GameScene::UpdateTitleLook(float dt)
+{
+    XMFLOAT3 eye, unused;
+    GetTitleCameraPose(eye, unused);   // 目の位置だけ使う(注視点はこの関数で決める角度から作る)
+    const XMFLOAT3& c = titlePilot.params.arenaCenter;
+
+    // 水平の向き(yaw)と上下の向き(pitch)。pitchは上が正
+    auto yawOf   = [](float x, float z) { return atan2f(x, z); };
+    auto pitchOf = [](float x, float y, float z) { return atan2f(y, sqrtf(x * x + z * z)); };
+
+    const float bx = c.x - eye.x, by = c.y - eye.y, bz = c.z - eye.z;
+    const float tx = titleCenter.x - eye.x, ty = titleCenter.y - eye.y, tz = titleCenter.z - eye.z;
+
+    float wantYaw = 0.0f, wantPitch = 0.0f;
+    // 機体がカメラにほぼ重なっているときは向きが決まらないので、今の首の角度のままにする
+    if (tx * tx + ty * ty + tz * tz > 1.0f)
+    {
+        const float dYaw = remainderf(yawOf(tx, tz) - yawOf(bx, bz), XM_2PI);   // -π～π
+        const float dPitch = pitchOf(tx, ty, tz) - pitchOf(bx, by, bz);
+
+        // 真後ろ付近は追わない。左右どちらから振り向くかが毎フレーム入れ替わって首が暴れるため。
+        // 中心の方へ戻しておけば、機体が前へ出てきたときにまた捉えられる
+        if (fabsf(dYaw) < titleLookBehindAngle)
+        {
+            wantYaw   = (std::max)(-titleLookMaxYaw,   (std::min)(titleLookMaxYaw,   dYaw   * titleLookFollow));
+            wantPitch = (std::max)(-titleLookMaxPitch, (std::min)(titleLookMaxPitch, dPitch * titleLookFollow));
+        }
+    }
+    else
+    {
+        wantYaw = titleLookYaw;
+        wantPitch = titleLookPitch;
+    }
+
+    // 滑らかに寄せたうえで、1フレームに回せる量に上限をかける
+    const float t = 1.0f - expf(-titleLookSmooth * dt);
+    const float maxStep = titleLookTurnRate * dt;
+    titleLookYaw   = MoveToward(titleLookYaw,   titleLookYaw   + (wantYaw   - titleLookYaw)   * t, maxStep);
+    titleLookPitch = MoveToward(titleLookPitch, titleLookPitch + (wantPitch - titleLookPitch) * t, maxStep);
+}
+
 void GameScene::GetTitleCameraPose(XMFLOAT3& outEye, XMFLOAT3& outLookAt) const
 {
-    // 戦場の中心のまわりを固定の距離でゆっくり回り、首だけを機体(titleCenter)へ向ける
+    // 戦場の中心のまわりを固定の距離でゆっくり回る。
+    // 向きは「戦場の中心を見る向き」に首振り(titleLookYaw/Pitch)を足したもの
     const XMFLOAT3& c = titlePilot.params.arenaCenter;
     float angle = titleBaseAngle + titleOrbitAngle;
     outEye.x = c.x + sinf(angle) * titleCamDistance;
     outEye.y = c.y + titleCamHeight;
     outEye.z = c.z + cosf(angle) * titleCamDistance;
-    outLookAt = titleCenter;
+
+    const float bx = c.x - outEye.x, by = c.y - outEye.y, bz = c.z - outEye.z;
+    const float yaw   = atan2f(bx, bz) + titleLookYaw;
+    const float pitch = atan2f(by, sqrtf(bx * bx + bz * bz)) + titleLookPitch;
+    const float lookDist = 50.0f;   // 注視点までの距離。向きだけが意味を持つので値は何でもよい
+    outLookAt = { outEye.x + sinf(yaw) * cosf(pitch) * lookDist,
+                  outEye.y + sinf(pitch) * lookDist,
+                  outEye.z + cosf(yaw) * cosf(pitch) * lookDist };
 }
 
 void GameScene::UpdateTitle(float dt)
@@ -1155,11 +1224,13 @@ void GameScene::UpdateTitle(float dt)
     {
         const XMFLOAT3 planePos = plane.GetPosition();
         const XMFLOAT3 planeVel = plane.GetVelocity();
+        UpdateEnemySeparation();
         for (auto& e : enemies)
         {
             e.EngagePlayer(planePos);
             e.UpdateAI(dt, planePos, planeVel);
         }
+        ResolveEnemyOverlap();
     }
 
     // 当たり判定と見た目はプレイ中と同じ流れ。火花・爆発・水しぶき・ミサイル回避はそのまま出る。
@@ -1174,6 +1245,7 @@ void GameScene::UpdateTitle(float dt)
 
     // フレーミングは移動後の位置で計算する
     UpdateTitleFraming(dt);
+    UpdateTitleLook(dt);
 
     XMFLOAT3 eye, lookAt;
     GetTitleCameraPose(eye, lookAt);
@@ -1416,6 +1488,56 @@ int GameScene::FindFirstEnemyHit(const XMFLOAT3& p0, const XMFLOAT3& p1, float r
     }
     if (hitIndex >= 0) outT = nearestT;
     return hitIndex;
+}
+
+// 全員の位置から先に計算してから動かす。順に動かしながら計算すると、先に動いた敵の位置を後の敵が見て偏る
+void GameScene::UpdateEnemySeparation()
+{
+    const int n = (int)enemies.size();
+    for (int i = 0; i < n; i++)
+    {
+        Enemy& a = enemies[i];
+        XMVECTOR sep = XMVectorZero();
+        if (!a.isDestroyed)
+        {
+            const XMVECTOR pa = XMLoadFloat3(&a.position);
+            for (int j = 0; j < n; j++)
+            {
+                if (i == j || enemies[j].isDestroyed) continue;   // 撃墜機は空中で止まっているので除外
+                const XMVECTOR d = pa - XMLoadFloat3(&enemies[j].position);
+                const float len = XMVectorGetX(XMVector3Length(d));
+                if (len < 0.001f || len >= a.separationRadius) continue;
+                sep += (d / len) * (1.0f - len / a.separationRadius);   // 近いほど強く
+            }
+        }
+        XMStoreFloat3(&a.separation, sep);
+    }
+}
+
+// 移動の後に呼ぶ。曲げる方式で間に合わなかった重なりだけを、半分ずつ押し戻して解消する
+void GameScene::ResolveEnemyOverlap()
+{
+    const int n = (int)enemies.size();
+    for (int i = 0; i < n; i++)
+    {
+        for (int j = i + 1; j < n; j++)
+        {
+            Enemy& a = enemies[i];
+            Enemy& b = enemies[j];
+            if (a.isDestroyed || b.isDestroyed) continue;
+            const float minDist = (std::max)(a.minSeparation, b.minSeparation);
+            const XMVECTOR d = XMLoadFloat3(&a.position) - XMLoadFloat3(&b.position);
+            const float len = XMVectorGetX(XMVector3Length(d));
+            if (len >= minDist || len < 0.001f) continue;
+            const XMVECTOR push = (d / len) * ((minDist - len) * 0.5f);
+            XMStoreFloat3(&a.position, XMLoadFloat3(&a.position) + push);
+            XMStoreFloat3(&b.position, XMLoadFloat3(&b.position) - push);
+
+            // 押し戻しで天井/床を越えないよう、FlyTowardと同じ上下限に収め直す
+            a.position.y = (std::max)(a.minAltitude, (std::min)(a.maxAltitude, a.position.y));
+            b.position.y = (std::max)(b.minAltitude, (std::min)(b.maxAltitude, b.position.y));
+        }
+    }
 }
 
 void GameScene::ResolveCollisions()
@@ -1992,10 +2114,12 @@ void GameScene::UpdatePlaying(float dt)
     }
 
     PROFILE_BEGIN(u8"敵AI");
+    UpdateEnemySeparation();
     for (auto& e : enemies)
     {
         e.UpdateAI(wdt, planePos, plane.GetVelocity());
     }
+    ResolveEnemyOverlap();
     PROFILE_END();
 
     // 判定は「何が起きたか」をhitEventsへ記録するだけにし、見た目はHandleHitEventsで出す
