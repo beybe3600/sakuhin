@@ -85,6 +85,7 @@ void Enemy::EnterAttack()
     state = EnemyState::Attack;
     attackPhase = AttackPhase::Engage;
     shotsFiredThisPass = 0;
+    missilesFiredThisPass = 0;
     engageTimer = 0.0f;
     breakawayTimer = 0.0f;
 }
@@ -258,11 +259,9 @@ XMFLOAT3 Enemy::PredictPlayerPos(const XMFLOAT3& playerPos, const XMFLOAT3& play
 
 void Enemy::TryFire(const XMFLOAT3& aimPoint, float distToPlayer)
 {
-    if (weapon == EnemyWeapon::Missile)
-    {
+    // 併用型はミサイルを試したうえで機銃も撃つ。撃てるかどうかはそれぞれの射程・弾数で決まる
+    if (weapon == EnemyWeapon::GunAndMissile)
         TryFireMissile(aimPoint, distToPlayer);
-        return;
-    }
 
     if (distToPlayer > fireRange) return;
     if (fireCooldown > 0.0f) return;
@@ -342,6 +341,7 @@ void Enemy::UpdateCombat(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& pl
         {
             attackPhase = AttackPhase::Engage;
             shotsFiredThisPass = 0;
+            missilesFiredThisPass = 0;
             engageTimer = 0.0f;
         }
     }
@@ -367,9 +367,10 @@ void Enemy::UpdateBullets(float dt)
 
 void Enemy::TryFireMissile(const XMFLOAT3& aimPoint, float distToPlayer)
 {
-    if (distToPlayer > fireRange) return;
+    // 機銃とは別の射程・弾数で判定する。機銃の弾数で止めると、ミサイルを撃つと機銃の分が減ってしまう
+    if (distToPlayer > missileFireRange) return;
     if (missileCooldown > 0.0f) return;
-    if (shotsFiredThisPass >= shotsPerPass) return;
+    if (missilesFiredThisPass >= missilesPerPass) return;
     if ((int)missiles.size() >= missileMaxInFlight) return;
 
     XMVECTOR pos = XMLoadFloat3(&position);
@@ -382,7 +383,7 @@ void Enemy::TryFireMissile(const XMFLOAT3& aimPoint, float distToPlayer)
     if (XMVectorGetX(XMVector3Dot(forward, toAim / len)) < cosf(missileFireHalfAngle)) return;
 
     missileCooldown = missileInterval;
-    shotsFiredThisPass++;
+    missilesFiredThisPass++;
 
     Missile m;
     XMStoreFloat3(&m.position, pos + forward * 2.0f);

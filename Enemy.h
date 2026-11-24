@@ -22,11 +22,11 @@ enum class AttackPhase
     Breakaway
 };
 
-// 敵の主武器。ミサイルの敵は機銃を撃たない
+// 敵の武器。併用型は遠くからミサイルを撃ち、近づいたら機銃に切り替える
 enum class EnemyWeapon
 {
     Gun,
-    Missile
+    GunAndMissile
 };
 
 class Enemy
@@ -111,8 +111,8 @@ public:
     float bulletLifeTime = 4.0f;
     int bulletDamage = 1;
 
-    // ===== ミサイル(weapon == Missile のとき) =====
-    // 機銃と同じく1パスにshotsPerPass発まで。fireRange内で機首が向いたら撃つ
+    // ===== ミサイル(weapon == GunAndMissile のとき) =====
+    // 機銃とは別に数え、射程も分ける。1パスにmissilesPerPass発まで、missileFireRange内で機首が向いたら撃つ
     EnemyWeapon weapon = EnemyWeapon::Gun;
     std::vector<Missile> missiles;
     float missileCooldown = 0.0f;
@@ -125,6 +125,9 @@ public:
     float missileMaxLateralAccel = 120.0f; // 自機のミサイル(260)より鈍く、曲がりきれず外れうる
     float missileProximityFuse = 3.0f;
     float missileFireHalfAngle = 0.5236f;  // 30度。誘導で曲がるので、機銃より広く構える
+    // 機銃の射程(fireRange)より遠くから撃たせ、近づく前に1発撃っておく形にする
+    float missileFireRange = 120.0f;
+    int   missilesPerPass  = 1;
 
     void UpdatePatrolOnly(float dt);   // 巡回だけ。索敵も射撃もしない(タイトル・決着後用)
     void UpdateAI(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& playerVel);
@@ -168,6 +171,7 @@ private:
     // ===== 戦闘の内部状態 =====
     AttackPhase attackPhase = AttackPhase::Engage;
     int   shotsFiredThisPass = 0;
+    int   missilesFiredThisPass = 0;   // ミサイルは機銃の弾数とは別に数える
     float engageTimer = 0.0f;
     float breakawayTimer = 0.0f;
     XMFLOAT3 lastKnownPlayerPos = { 0.0f, 0.0f, 0.0f };

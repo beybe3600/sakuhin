@@ -232,10 +232,12 @@ void GameScene::DrawEnemyDebugUI()
             ImGui::SetItemTooltip(u8"これだけ撃ったら必ず離脱する");
             ImGui::DragFloat(u8"連射間隔", &e.fireInterval, 0.01f, 0.05f, 3.0f);
             int weaponIdx = (int)e.weapon;
-            if (ImGui::Combo(u8"武器", &weaponIdx, u8"機銃\0ミサイル\0"))
+            if (ImGui::Combo(u8"武器", &weaponIdx, u8"機銃\0機銃+ミサイル\0"))
                 e.weapon = (EnemyWeapon)weaponIdx;
-            if (e.weapon == EnemyWeapon::Missile)
+            if (e.weapon == EnemyWeapon::GunAndMissile)
             {
+                ImGui::DragFloat(u8"ミサイル射程", &e.missileFireRange, 0.5f, 0.0f, 300.0f);
+                ImGui::DragInt(u8"1パスのミサイル数", &e.missilesPerPass, 0.1f, 0, 10);
                 ImGui::DragFloat(u8"ミサイル間隔", &e.missileInterval, 0.1f, 0.5f, 30.0f);
                 ImGui::DragFloat(u8"ミサイル速度", &e.missileSpeed, 0.5f, 10.0f, 200.0f);
                 ImGui::DragInt(u8"ミサイル威力", &e.missileDamage, 0.1f, 1, 10);

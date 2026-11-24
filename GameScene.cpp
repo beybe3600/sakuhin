@@ -130,10 +130,9 @@ void GameScene::Init()
     e2.patrolRadiusXZ = 90.0f;
     e2.patrolRadiusY = 25.0f;
     e2.speed = 40.0f;
-    // ミサイル型: 遠くから1発撃っては離脱する。射程と索敵が短いと撃つ前に近づきすぎる
-    e2.weapon = EnemyWeapon::Missile;
-    e2.shotsPerPass = 1;
-    e2.fireRange = 120.0f;
+    // 併用型: 遠くからミサイルを1発撃ち、そのまま突っ込んで機銃も撃つ。
+    // ミサイルの射程(missileFireRange)より索敵が短いと、撃つ前に近づきすぎる
+    e2.weapon = EnemyWeapon::GunAndMissile;
     e2.sightRadius = 130.0f;
     e2.loseSightRadius = 170.0f;
     enemies.push_back(e2);
@@ -149,7 +148,7 @@ void GameScene::Init()
     e4.patrolCenter = { 70.0f, 5.0f, 70.0f };
     enemies.push_back(e4);
 
-    Enemy e5 = e2;   // ミサイル型
+    Enemy e5 = e1;   // 機銃型
     e5.position     = { 0.0f, 30.0f, 160.0f };
     e5.patrolCenter = { 0.0f, 30.0f, 180.0f };
     enemies.push_back(e5);
