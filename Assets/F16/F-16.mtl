@@ -1,0 +1,74 @@
+# Blender 5.3.0 MTL File: 'None'
+# www.blender.org
+
+newmtl Accessories
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd Accessories_Base_color_1001.png
+map_Ns Accessories_Roughness_1001.png
+map_refl Accessories_Metallic_1001.png
+map_Bump -bm 1.000000 Accessories_Normal_1001.png
+
+newmtl Body
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd Body_Base_color_1001.png
+map_Ns Body_Roughness_1001.png
+map_refl Body_Metallic_1001.png
+map_Bump -bm 1.000000 Body_Normal_OpenGL_1001.png
+
+newmtl Canopy
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd Canopy_Base_color_1001.png
+map_Ns Canopy_Roughness_1001.png
+map_refl Canopy_Metallic_1001.png
+map_Bump -bm 1.000000 Canopy_Normal_OpenGL_1001.png
+
+newmtl Cockpit
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd Cockpit_Base_color_1001.png
+map_Ns Cockpit_Roughness_1001.png
+map_refl Cockpit_Metallic_1001.png
+map_Bump -bm 1.000000 Cockpit_Normal_1001.png
+
+newmtl Thruster
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd Thruster_Base_color_1001.png
+map_Ns Thruster_Roughness_1001.png
+map_refl Thruster_Metallic_1001.png
+map_Bump -bm 1.000000 Thruster_Normal_OpenGL_1001.png
+
+newmtl Window
+Ka 1.000000 1.000000 1.000000
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+map_Kd Window_Base_color_1001.png
+map_Ns Window_Roughness_1001.png
+map_refl Window_Metallic_1001.png
+map_Bump -bm 1.000000 Window_Normal_1001.png

@@ -6,30 +6,31 @@
 #include "Profiler.h"
 #include "Collision.h"
 #include <cstdlib>
-const XMFLOAT3 GameScene::engineOffsets[3] = {
-    { 0.0f,   -0.15f, -2.625f },
-    { 0.825f, -0.35f, -2.625f },
-    {-0.825f, -0.35f, -2.625f },
+// 自機(F-16)の各位置は、Assets/F16/F-16.obj の実測値 × playerModelScale(0.2)
+// ノズルの出口(Thrusterの後端)
+const XMFLOAT3 GameScene::engineOffsets[engineCount] = {
+    { 0.0f, -0.121f, -2.422f },
 };
 
-const XMFLOAT3 GameScene::gunOffsets[2] = {
-    { 0.75f, -0.05f, -0.8f },
-    {-0.75f, -0.05f, -0.8f },
+// 機銃の銃口(Gunの前端)。機首の左側
+const XMFLOAT3 GameScene::gunOffsets[gunCount] = {
+    { -0.305f, -0.051f, 1.16f },
 };
 // AVMT300.objはBlenderの原点から離れた場所に、機首を-X方向に向けて置かれている。
 // ゲーム側は「+Zが前方」で位置は中心基準なので、描画時にまとめて補正する。
 // 値は頂点の実測(バウンディングボックスの中心と全長)。
 static const XMFLOAT3 missileModelCenter = { -2.101f, 7.146f, 10.873f };
 
-// 翼下のパイロン。主翼の付け根(±1.4)より内側、機体より下に吊る
+// 翼下のパイロン。FBXに付いていたAIM-120の中心
 const XMFLOAT3 GameScene::missileOffsets[2] = {
-    { 1.1f, -0.25f, -0.1f },
-    {-1.1f, -0.25f, -0.1f },
+    { 1.06f, -0.275f, -0.313f },
+    {-1.06f, -0.275f, -0.313f },
 };
 
+// 翼端(ミサイルレールの付け根あたり)
 const XMFLOAT3 GameScene::wingVaporOffsets[2] = {
-    { 1.4f, -0.05f, -0.3f },
-    {-1.4f, -0.05f, -0.3f },
+    { 1.62f, -0.11f, -0.5f },
+    {-1.62f, -0.11f, -0.5f },
 };
 void GameScene::Init()
 {
@@ -67,9 +68,15 @@ void GameScene::Init()
     damageFlash = 0.0f;
     ResetDodge();
 
-    if (playerModel.LoadFromFile(renderer, "Assets/StarSparrow/StarSparrow01.obj"))
+    // 自機はF-16。マテリアル名は.mtlのnewmtl名(Blenderのマテリアル名)と同じ
+    if (playerModel.LoadFromFile(renderer, "Assets/F16/F-16.obj"))
     {
-        playerModel.LoadTexture(renderer, L"Assets/StarSparrow/Textures/StarSparrow_Blue.png");
+        playerModel.SetMaterialTexture(renderer, "Body",        L"Assets/F16/Textures/Body.png");
+        playerModel.SetMaterialTexture(renderer, "Canopy",      L"Assets/F16/Textures/Canopy.png");
+        playerModel.SetMaterialTexture(renderer, "Cockpit",     L"Assets/F16/Textures/Cockpit.png");
+        playerModel.SetMaterialTexture(renderer, "Thruster",    L"Assets/F16/Textures/Thruster.png");
+        playerModel.SetMaterialTexture(renderer, "Accessories", L"Assets/F16/Textures/Accessories.png");
+        playerModel.SetMaterialTexture(renderer, "Window",      L"Assets/F16/Textures/Window.png");
     }
     else
     {
@@ -2020,7 +2027,7 @@ void GameScene::UpdatePlaying(float dt)
     XMVECTOR planePosV = XMLoadFloat3(&planePos);
 
     std::vector<XMFLOAT3> gunWorldPositions;
-    for (int i = 0; i < 2; i++)
+    for (int i = 0; i < gunCount; i++)
     {
         XMVECTOR localOffset = XMVectorSet(
             gunOffsets[i].x, gunOffsets[i].y, gunOffsets[i].z, 0.0f);
@@ -2278,13 +2285,17 @@ void GameScene::Render()
     XMMATRIX rot = XMMatrixRotationQuaternion(plane.GetRotation());
     MatrixBuffer mb;
     mb.world = XMMatrixTranspose(
-        XMMatrixScaling(modelScale, modelScale, modelScale) * rot *
+        XMMatrixScaling(playerModelScale, playerModelScale, playerModelScale) * rot *
         XMMatrixTranslation(planePos.x, planePos.y, planePos.z));
     mb.view = XMMatrixTranspose(camera.GetViewMatrix());
     mb.proj = XMMatrixTranspose(proj);
     // 撃墜後も落下中は機体を描く。海に突っ込んだら消す
     if (IsPlaneVisible())
-        playerModel.Draw(renderer, mb);
+    {
+        // 自機は太陽光で照らす(テクスチャの色だけだと暗く沈んで見えるため)
+        renderer.SetModelLight(camera.position);
+        playerModel.DrawLit(renderer, mb);
+    }
 
     for (auto& e : enemies)
     {
@@ -2344,11 +2355,11 @@ void GameScene::Render()
     // ここではブラーの中心だけ先に求める
     XMFLOAT2 engineScreenUV = { 0.5f, 0.5f };
     bool engineOnScreen = false;
-    XMFLOAT3 nozzles[3];
+    XMFLOAT3 nozzles[engineCount];
     const bool drawExhaust = !plane.IsDead();   // 撃墜後は炎を出さない。engineOnScreenがfalseのままなのでブラーも切れる
     if (drawExhaust)
     {
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < engineCount; i++)
         {
             XMVECTOR localOffset = XMVectorSet(
                 engineOffsets[i].x, engineOffsets[i].y, engineOffsets[i].z, 0.0f);
@@ -2359,8 +2370,8 @@ void GameScene::Render()
         // ブラーの中心は3ノズルの平均をスクリーンへ投影したもの。
         // カメラの後ろ(w<=0)に回ったときは投影が反転するのでブラーを切る
         XMVECTOR center = XMVectorZero();
-        for (int i = 0; i < 3; i++) center += XMLoadFloat3(&nozzles[i]);
-        center = XMVectorScale(center, 1.0f / 3.0f);
+        for (int i = 0; i < engineCount; i++) center += XMLoadFloat3(&nozzles[i]);
+        center = XMVectorScale(center, 1.0f / engineCount);
         XMVECTOR clip = XMVector4Transform(XMVectorSetW(center, 1.0f),
                                            camera.GetViewMatrix() * proj);
         float w = XMVectorGetW(clip);
@@ -2485,7 +2496,7 @@ void GameScene::Render()
     PROFILE_BEGIN(u8"噴射炎");
     if (drawExhaust)
     {
-        exhaust.Draw(renderer, nozzles, 3, plane.GetRotation(),
+        exhaust.Draw(renderer, nozzles, engineCount,plane.GetRotation(),
                      camera.GetViewMatrix(),
                      proj);
     }

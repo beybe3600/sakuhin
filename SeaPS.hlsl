@@ -53,7 +53,7 @@ cbuffer SeaBuffer : register(b1)
     float  simStrength;       // 波動方程式の波紋を足す強さ
     float  simTileScale;      // 1 / 波紋グリッド1枚のワールド長
     float  simEnabled;        // 0で無効
-    float  simPadding;
+    float  octaveFalloff;     // 波を1本重ねるごとに強さを掛ける倍率。小さいほど細かい波が弱い
 };
 
 // 海面に漂う霧。岩(RockPS)と同じものをb2で受け取る
@@ -127,10 +127,11 @@ float seaNoise(float2 p)
 // 戻り値は0～1。大きいほど泡が厚い
 float foamPattern(float2 p, float2 wind, float t)
 {
-    // 風下をx、その横をyとする座標へ直し、風下方向だけ引き伸ばす(筋になる)。
-    // 斜めの座標にすると値ノイズの格子の向きも目立たなくなる
+    // 風下をx、その横をyとする座標へ直し、風下方向に少しだけ引き伸ばす。
+    // 斜めの座標にすると値ノイズの格子の向きも目立たなくなる。
+    // 以前は0.4(2.5倍の引き伸ばし)で、泡が櫛の歯のような縦筋に割れて見えていた
     float2 side = float2(-wind.y, wind.x);
-    float2 q = float2(dot(p, wind) * 0.4, dot(p, side));
+    float2 q = float2(dot(p, wind) * 0.75, dot(p, side));
     q.x -= t * 0.12;   // 泡はゆっくり風下へ流れる
 
     // 座標を一度歪ませて、塊の輪郭をもこもこさせる
@@ -192,6 +193,11 @@ float seaHeight(float2 p, float t, float detail, out float whitecap)
     float breaking = smoothstep(groupStart, groupStart + 0.3, groupNoise);
     float foamMax = 0.0;
 
+    // 白波の切れ端。峰の線は波の向きに長く続くので、そのまま白くすると「線の上に白を塗った」ように見える。
+    // 実際の白波は峰のところどころで短く砕けるので、十数ワールドほどの斑で区切る。
+    // 押し流す前の座標で取り、泡と同じくゆっくり風下へ流す
+    float segment = smoothstep(0.3, 0.65, seaNoise(p * 1.4 + float2(31.7, -12.9) - wind * t * 0.3));
+
     float amp = 1.0;
     float freq = 2.0;            // exp(sin)は1-|sin|の倍の周期なので、2倍から始めて波長をそろえる
     float sum = 0.0;
@@ -219,13 +225,14 @@ float seaHeight(float2 p, float t, float detail, out float whitecap)
         // 峰で砕けた泡は、峰が通り過ぎた後ろに尾を引いて薄れていく。
         // 峰はsin(phase)=1、つまりphase=π/2の所。波は進むほどphaseが減るので、
         // (π/2 - phase)を0～2πに折り返した値が「峰が過ぎてからどれだけ経ったか」になる。
-        // 峰の直前(rampの幅)で立ち上げてから減衰させ、峰の所で値が跳ばないようにする
+        // 峰の手前(rampの幅)でゆっくり立ち上げてから減衰させる。
+        // 以前はrampが0.35と短く、峰の線のところで泡がくっきり始まって、まっすぐな白い縁ができていた
         if (i < SEA_WHITECAP_WAVES)
         {
-            const float ramp = 0.35;
+            const float ramp = 0.9;
             float since = SEA_PI * 0.5 + ramp - phase;
             since -= SEA_TAU * floor(since / SEA_TAU);
-            float trail = smoothstep(0.0, ramp, since) * exp(-max(since - ramp, 0.0) * 1.2);
+            float trail = smoothstep(0.0, ramp, since) * exp(-max(since - ramp, 0.0) * 0.9);
             foamMax = max(foamMax, trail * amp * w);
         }
 
@@ -235,12 +242,21 @@ float seaHeight(float2 p, float t, float detail, out float whitecap)
         sum  += wave * amp * w;
         norm += amp * w;
 
+        // 傾きは「強さ×細かさ」で決まる。細かさは1本ごとに1.18倍なので、
+        // 強さを0.82倍にしていた頃は傾きがほぼ同じ(×0.97)まま足され、細かい波の峰まで大きなうねりと
+        // 同じくらいくっきりした線になって浮き彫りに見えていた。
+        // 0.70なら1本ごとに傾きが約0.83倍になり、一番細かい波の傾きは一番大きい波の1/10ほどになる
         freq *= 1.18;
-        amp  *= 0.82;
+        amp  *= octaveFalloff;
     }
 
-    whitecap = saturate(foamMax * breaking);
-    return sum / max(norm, 0.0001);
+    float h = sum / max(norm, 0.0001);
+
+    // 実際に海面が高い所(うねりの峰の上)ほど泡を立てる。低い所でも尾の名残は少し残す。
+    // 切れ端と峰の条件で減った分は1.5倍して、全体の泡の量を以前に近づける
+    float crest = smoothstep(0.35, 0.75, h);
+    whitecap = saturate(foamMax * breaking * segment * (0.5 + 0.5 * crest) * 1.5);
+    return h;
 }
 
 float4 main(PS_IN input) : SV_TARGET
@@ -362,9 +378,10 @@ float4 main(PS_IN input) : SV_TARGET
     // 泡が少ない所は模様の濃い所だけが筋や斑として残り、多い所は塊がつながって白く埋まる。
     // 輪郭は広めにぼかし、泡の縁が水に透けて溶けるようにする。
     // ぼかし幅は画面上の変化量(fwidth)以上にして、少し離れても輪郭がギザギザにならないようにする
+    // 輪郭のぼかしは0.45(以前は0.3)。芯も真っ白にはせず、0.9に抑えてわずかに水を透かす
     float threshold = 1.0 - coverage;
-    float soft = max(0.3, fwidth(pattern) * 2.0);
-    float foam = smoothstep(threshold - soft * 0.4, threshold + soft * 0.6, pattern) * saturate(coverage * 3.0);
+    float soft = max(0.45, fwidth(pattern) * 2.0);
+    float foam = smoothstep(threshold - soft * 0.4, threshold + soft * 0.6, pattern) * saturate(coverage * 3.0) * 0.9;
 
     // 泡の厚み。しきい値をどれだけ超えたかで、厚い所は白く、薄い縁は水の色が透けた灰青になる。
     // 一色の白で塗ると切り絵のように平たく見えるので、明暗の差で塊の立体感を出す
@@ -389,7 +406,9 @@ float4 main(PS_IN input) : SV_TARGET
     // 白波は泡なので鏡面反射せず、空の映り込みの上に乗る。
     // フレネルより前で混ぜると、斜めから見たとき空の色に消されてしまう。
     float3 foamBase  = lerp(float3(0.62, 0.72, 0.78), float3(0.95, 0.97, 0.98), foamThick);
-    float3 foamColor = foamBase * (0.75 + 0.25 * saturate(dot(normal, sunDir)));
+    // 泡の陰影には、真上へ寄せたなだらかな法線を使う。
+    // 細かい法線だと、泡の上にも波の峰の線が浮き出てしまう
+    float3 foamColor = foamBase * (0.75 + 0.25 * saturate(dot(smoothNormal, sunDir)));
     color = lerp(color, foamColor, foam);
 
 #if SEA_DEBUG_FOAM

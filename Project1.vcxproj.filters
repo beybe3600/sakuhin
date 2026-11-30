@@ -232,6 +232,12 @@
     <FxCompile Include="SeaPS.hlsl">
       <Filter>リソース ファイル</Filter>
     </FxCompile>
+    <FxCompile Include="LitModelVS.hlsl">
+      <Filter>リソース ファイル</Filter>
+    </FxCompile>
+    <FxCompile Include="LitModelPS.hlsl">
+      <Filter>リソース ファイル</Filter>
+    </FxCompile>
     <FxCompile Include="SkyPS.hlsl">
       <Filter>リソース ファイル</Filter>
     </FxCompile>

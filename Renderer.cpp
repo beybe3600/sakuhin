@@ -85,6 +85,11 @@ Renderer::~Renderer()
     if (rockPixelShader)  rockPixelShader->Release();
     if (sceneFogCB)       sceneFogCB->Release();
 
+    if (litModelVertexShader) litModelVertexShader->Release();
+    if (litModelPixelShader)  litModelPixelShader->Release();
+    if (litModelInputLayout)  litModelInputLayout->Release();
+    if (modelLightCB)         modelLightCB->Release();
+
     // ステート類
     if (blendStateAdditive)  blendStateAdditive->Release();
     if (blendState)          blendState->Release();
@@ -202,6 +207,7 @@ bool Renderer::Init(HWND hwnd, int width, int height)
     LoadEffectShader();
     LoadExhaustShader();
     LoadRockShader();       // 海上の岩(距離の霧つき)。入力レイアウトはLoadModelShaderで作ったものを使う
+    LoadLitModelShader();   // 自機を太陽光で照らす用(法線つき)
     SetViewport();
     return true;
 }
@@ -503,7 +509,7 @@ void Renderer::ApplySeaWaveSettings(float time)
     cb.simStrength = seaWave.simStrength;
     cb.simTileScale = (waveTileSize > 0.0001f) ? (1.0f / waveTileSize) : 0.0f;
     cb.simEnabled = (seaWave.simEnabled && waveSRV) ? 1.0f : 0.0f;
-    cb.simPadding = 0.0f;
+    cb.octaveFalloff = seaWave.octaveFalloff;
 
     D3D11_MAPPED_SUBRESOURCE mapped{};
     context->Map(seaCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);
@@ -1428,6 +1434,100 @@ void Renderer::DrawRockMesh(
     context->IASetIndexBuffer(indexBuffer, DXGI_FORMAT_R32_UINT, 0);
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     context->DrawIndexed(indexCount, 0, 0);
+}
+
+void Renderer::LoadLitModelShader()
+{
+    std::vector<char> vsData = LoadFile("LitModelVS.cso");
+    std::vector<char> psData = LoadFile("LitModelPS.cso");
+    if (vsData.empty() || psData.empty())
+    {
+        OutputDebugStringA("LitModel シェーダーの読み込み失敗\n");
+        return;
+    }
+
+    HRESULT hr = device->CreateVertexShader(vsData.data(), vsData.size(), nullptr, &litModelVertexShader);
+    if (FAILED(hr)) OutputDebugStringA("LitModel VS 作成失敗\n");
+
+    hr = device->CreatePixelShader(psData.data(), psData.size(), nullptr, &litModelPixelShader);
+    if (FAILED(hr)) OutputDebugStringA("LitModel PS 作成失敗\n");
+
+    D3D11_INPUT_ELEMENT_DESC layout[] =
+    {
+        { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0,  0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,    0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "NORMAL",   0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 20, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+    };
+    hr = device->CreateInputLayout(layout, 3, vsData.data(), vsData.size(), &litModelInputLayout);
+    if (FAILED(hr)) OutputDebugStringA("LitModel InputLayout 作成失敗\n");
+
+    D3D11_BUFFER_DESC bd{};
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.ByteWidth = sizeof(ModelLightBuffer);
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    device->CreateBuffer(&bd, nullptr, &modelLightCB);
+}
+
+void Renderer::SetModelLight(const XMFLOAT3& cameraPos)
+{
+    if (!modelLightCB) return;
+
+    // 空に見えている太陽と同じ向きから照らす。色は雲の日差しの色にそろえる
+    XMFLOAT3 sun;
+    XMStoreFloat3(&sun, XMVector3Normalize(XMLoadFloat3(&skyProc.sunDirection)));
+
+    ModelLightBuffer cb{};
+    cb.sunX = sun.x; cb.sunY = sun.y; cb.sunZ = sun.z;
+    cb.sunIntensity = modelLight.sunIntensity;
+    cb.sunR = volumeCloud.sunColor.x;
+    cb.sunG = volumeCloud.sunColor.y;
+    cb.sunB = volumeCloud.sunColor.z;
+    cb.specularPower = (std::max)(modelLight.specularPower, 1.0f);
+    cb.skyR = modelLight.skyAmbient.x;
+    cb.skyG = modelLight.skyAmbient.y;
+    cb.skyB = modelLight.skyAmbient.z;
+    cb.specularStrength = modelLight.specularStrength;
+    cb.groundR = modelLight.groundAmbient.x;
+    cb.groundG = modelLight.groundAmbient.y;
+    cb.groundB = modelLight.groundAmbient.z;
+    cb.camX = cameraPos.x; cb.camY = cameraPos.y; cb.camZ = cameraPos.z;
+
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    if (FAILED(context->Map(modelLightCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
+    memcpy(mapped.pData, &cb, sizeof(cb));
+    context->Unmap(modelLightCB, 0);
+}
+
+void Renderer::DrawLitMesh(
+    ID3D11Buffer* vertexBuffer,
+    ID3D11Buffer* indexBuffer,
+    UINT indexCount,
+    ID3D11ShaderResourceView* texture,
+    ID3D11SamplerState* sampler,
+    UINT startIndex)
+{
+    // シェーダーが読み込めなかったときは、陰影なしの通常の描き方で代わりに描く
+    if (!litModelVertexShader || !litModelPixelShader || !litModelInputLayout || !modelLightCB)
+    {
+        DrawTexturedMesh(vertexBuffer, indexBuffer, indexCount, texture, sampler, startIndex);
+        return;
+    }
+
+    context->VSSetShader(litModelVertexShader, nullptr, 0);
+    context->PSSetShader(litModelPixelShader, nullptr, 0);
+    context->IASetInputLayout(litModelInputLayout);
+    context->PSSetConstantBuffers(3, 1, &modelLightCB);
+
+    context->PSSetShaderResources(0, 1, &texture);
+    context->PSSetSamplers(0, 1, &sampler);
+
+    UINT stride = sizeof(ModelVertex);
+    UINT offset = 0;
+    context->IASetVertexBuffers(0, 1, &vertexBuffer, &stride, &offset);
+    context->IASetIndexBuffer(indexBuffer, DXGI_FORMAT_R32_UINT, 0);
+    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    context->DrawIndexed(indexCount, startIndex, 0);
 }
 
 void Renderer::DrawTintedMesh(

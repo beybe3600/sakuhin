@@ -23,6 +23,7 @@ public:
     {
         DirectX::XMFLOAT3 pos;
         DirectX::XMFLOAT2 uv;
+        DirectX::XMFLOAT3 normal;   // 末尾に足す。{pos, uv}で作っている所は(0,0,0)になり、今の描き方には影響しない
     };
 
     struct BulletVertex  // 弾(色付きの箱)用。CreateCubeも同じ形を使っている
@@ -67,6 +68,7 @@ public:
         float windAngle = 0.6f;         // 風向き(ラジアン)。波はこの向きへ進む
         float crossAngle = 0.5f;        // 風向きの左右に振る2本の波列の開き角(約30度)
         float sharpness = 1.5f;         // 峰の尖り
+        float octaveFalloff = 0.70f;    // 波を1本重ねるごとに強さを掛ける倍率。0.82だと細かい波の峰まで線になって浮き彫りに見えた
         float warpAmount = 2.0f;        // 直線の波をノイズで歪める量
         bool  simEnabled = true;        // 波動方程式の波紋を海面に足すか
         float simStrength = 1.0f;       // 波紋を足す強さ
@@ -190,7 +192,8 @@ public:
         float shallowR, shallowG, shallowB, foamIntensity;
         float detailFade, windAngle, crossAngle, sharpness;
         float warpAmount, zenithR, zenithG, zenithB;   // 空の天頂色。映り込み用
-        float simStrength, simTileScale, simEnabled, simPadding; // 波動方程式の波紋テクスチャ用
+        float simStrength, simTileScale, simEnabled; // 波動方程式の波紋テクスチャ用
+        float octaveFalloff;                         // 細かい波の弱め方(SeaPS.hlslのseaHeight)
     };
     // 上のBackgroundSettingsをGPUへ送る形。HLSL側と並びを合わせること
     struct BackgroundBuffer
@@ -337,6 +340,41 @@ public:
         UINT indexCount,
         ID3D11ShaderResourceView* texture,
         ID3D11SamplerState* sampler
+    );
+
+    // ---- 太陽光で照らすモデル(自機) ----
+    // 調整値。ImGuiから触れるようpublicに置く
+    struct ModelLightSettings
+    {
+        float sunIntensity = 1.2f;       // 日なたの明るさ
+        DirectX::XMFLOAT3 skyAmbient    = { 0.38f, 0.46f, 0.58f }; // 上向きの面に入る空の光
+        DirectX::XMFLOAT3 groundAmbient = { 0.16f, 0.20f, 0.24f }; // 下向きの面に入る海からの照り返し
+        float specularPower = 32.0f;     // ツヤの絞り
+        float specularStrength = 0.35f;  // ツヤの強さ
+    };
+    ModelLightSettings modelLight;
+
+    // GPUへ送る形。LitModelPS.hlslと並びを合わせること
+    struct ModelLightBuffer
+    {
+        float sunX, sunY, sunZ, sunIntensity;
+        float sunR, sunG, sunB, specularPower;
+        float skyR, skyG, skyB, specularStrength;
+        float groundR, groundG, groundB, padding0;
+        float camX, camY, camZ, padding1;
+    };
+
+    void LoadLitModelShader();
+    // 毎フレーム、照らすモデルを描く前に呼ぶ。太陽の向きは空(skyProc)と同じものを使う
+    void SetModelLight(const DirectX::XMFLOAT3& cameraPos);
+    // DrawTexturedMeshと同じ描き方に、太陽光の陰影を足したもの。頂点の法線が必要
+    void DrawLitMesh(
+        ID3D11Buffer* vertexBuffer,
+        ID3D11Buffer* indexBuffer,
+        UINT indexCount,
+        ID3D11ShaderResourceView* texture,
+        ID3D11SamplerState* sampler,
+        UINT startIndex = 0
     );
 
     // 裏面カリングの切替。厚みのないメッシュを両面から見せたいときにfalseにする
@@ -539,6 +577,12 @@ public:
     // 海上の岩(霧つき)。入力レイアウトはモデルと共用
     ID3D11VertexShader* rockVertexShader = nullptr;
     ID3D11PixelShader*  rockPixelShader = nullptr;
+
+    // 太陽光で照らすモデル(自機)
+    ID3D11VertexShader* litModelVertexShader = nullptr;
+    ID3D11PixelShader*  litModelPixelShader = nullptr;
+    ID3D11InputLayout*  litModelInputLayout = nullptr;  // 位置・UV・法線
+    ID3D11Buffer*       modelLightCB = nullptr;         // PSのb3(b2は霧が使っている)
 
     // 空・海をワールドUV+フレネルで描くためのパイプライン
     ID3D11VertexShader* worldUVVertexShader = nullptr;

@@ -7,7 +7,8 @@ bool Model::LoadFromFile(Renderer& renderer, const std::string& objPath,
 {
     std::vector<Renderer::ModelVertex> verts;
     std::vector<uint32_t> idx;
-    if (!LoadObjModel(objPath, verts, idx, &excludeShapes, &parts, uScale)) return false;
+    if (!LoadObjModel(objPath, verts, idx, &excludeShapes, &parts, uScale, &subMeshes)) return false;
+    subTextures.assign(subMeshes.size(), nullptr);
 
     // 頂点の範囲を測っておく
     if (!verts.empty())
@@ -43,19 +44,88 @@ bool Model::LoadFromFile(Renderer& renderer, const std::string& objPath,
     return true;
 }
 
+ID3D11ShaderResourceView* Model::LoadTextureView(Renderer& renderer, const wchar_t* texturePath)
+{
+    ID3D11ShaderResourceView* srv = nullptr;
+    ID3D11SamplerState* smp = nullptr;
+    bool ok = renderer.LoadTexture(texturePath, &srv, &smp);
+
+    // サンプラーの設定はどのテクスチャでも同じなので、最初の1つだけ残す
+    if (smp)
+    {
+        if (sampler) smp->Release();
+        else         sampler = smp;
+    }
+    if (!ok && srv)
+    {
+        srv->Release();
+        srv = nullptr;
+    }
+    return srv;
+}
+
 bool Model::LoadTexture(Renderer& renderer, const wchar_t* texturePath)
 {
-    return renderer.LoadTexture(texturePath, &texture, &sampler);
+    ID3D11ShaderResourceView* srv = LoadTextureView(renderer, texturePath);
+    if (!srv) return false;
+    if (texture) texture->Release();
+    texture = srv;
+    return true;
+}
+
+bool Model::SetMaterialTexture(Renderer& renderer, const std::string& material, const wchar_t* texturePath)
+{
+    for (size_t i = 0; i < subMeshes.size(); ++i)
+    {
+        if (subMeshes[i].material != material) continue;
+
+        ID3D11ShaderResourceView* srv = LoadTextureView(renderer, texturePath);
+        if (!srv) return false;
+        if (subTextures[i]) subTextures[i]->Release();
+        subTextures[i] = srv;
+        return true;
+    }
+
+    OutputDebugStringA(("マテリアルが見つかりません: " + material + "\n").c_str());
+    return false;
+}
+
+bool Model::HasTexture() const
+{
+    if (texture) return true;
+    for (auto* t : subTextures)
+        if (t) return true;
+    return false;
 }
 
 void Model::Draw(Renderer& renderer, const MatrixBuffer& mb)
 {
     renderer.SetMatrix(mb);
-    renderer.DrawTexturedMesh(vertexBuffer, indexBuffer, indexCount, texture, sampler);
+    // マテリアルごとにテクスチャを差し替えて、インデックスバッファの一部ずつ描く
+    for (size_t i = 0; i < subMeshes.size(); ++i)
+    {
+        ID3D11ShaderResourceView* tex = subTextures[i] ? subTextures[i] : texture;
+        renderer.DrawTexturedMesh(vertexBuffer, indexBuffer,
+                                  subMeshes[i].indexCount, tex, sampler,
+                                  subMeshes[i].startIndex);
+    }
+}
+
+void Model::DrawLit(Renderer& renderer, const MatrixBuffer& mb)
+{
+    renderer.SetMatrix(mb);
+    for (size_t i = 0; i < subMeshes.size(); ++i)
+    {
+        ID3D11ShaderResourceView* tex = subTextures[i] ? subTextures[i] : texture;
+        renderer.DrawLitMesh(vertexBuffer, indexBuffer,
+                             subMeshes[i].indexCount, tex, sampler,
+                             subMeshes[i].startIndex);
+    }
 }
 
 void Model::DrawWithFog(Renderer& renderer, const MatrixBuffer& mb)
 {
+    // 岩は.mtlが同梱されておらずマテリアルが1つなので、全体を1回で描く
     renderer.SetMatrix(mb);
     renderer.DrawRockMesh(vertexBuffer, indexBuffer, indexCount, texture, sampler);
 }
@@ -65,5 +135,7 @@ Model::~Model()
     if (vertexBuffer) vertexBuffer->Release();
     if (indexBuffer)  indexBuffer->Release();
     if (texture)      texture->Release();
+    for (auto* t : subTextures)
+        if (t) t->Release();
     if (sampler)      sampler->Release();
 }

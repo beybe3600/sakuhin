@@ -738,6 +738,8 @@ void GameScene::DrawBackgroundDebugUI()
         ImGui::SliderAngle(u8"うねりの交差角", &renderer.seaWave.crossAngle, 0.0f, 80.0f);
         ImGui::SetItemTooltip(u8"風向きの左右に振る2本の波列の開き。0で一方向の縞、大きいほど菱形");
         ImGui::DragFloat(u8"峰の尖り", &renderer.seaWave.sharpness, 0.02f, 0.3f, 6.0f);
+        ImGui::SliderFloat(u8"細かい波の弱め方", &renderer.seaWave.octaveFalloff, 0.5f, 0.9f);
+        ImGui::SetItemTooltip(u8"波を1本重ねるごとに強さを掛ける倍率。小さいほど細かい波が弱く、大きなうねりが主役になる。0.82より大きいと細かい峰の線が浮き彫りに見える");
         ImGui::DragFloat(u8"直線崩し", &renderer.seaWave.warpAmount, 0.05f, 0.0f, 8.0f);
         ImGui::SetItemTooltip(u8"0だと定規で引いた縞になる。大きいほど不規則");
         ImGui::DragFloat(u8"白波の量", &renderer.seaWave.foamIntensity, 0.01f, 0.0f, 1.0f);

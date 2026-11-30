@@ -301,8 +301,10 @@ private:
     bool CheckClearCondition() const;
     void SpawnWingVapor(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
                         const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);
-    static const XMFLOAT3 engineOffsets[3];
-    static const XMFLOAT3 gunOffsets[2];
+    static constexpr int engineCount = 1;      // F-16は単発
+    static constexpr int gunCount    = 1;      // 機銃は機首左側の1門
+    static const XMFLOAT3 engineOffsets[engineCount];
+    static const XMFLOAT3 gunOffsets[gunCount];
     static const XMFLOAT3 missileOffsets[2];   // 翼下のパイロン
     static const XMFLOAT3 wingVaporOffsets[2];
     Model enemyModel;
@@ -310,7 +312,8 @@ private:
     Model playerModel;
     Model missileModel;
 
-    static constexpr float modelScale = 0.005f;  // 自機・敵モデルの描画倍率
+    static constexpr float modelScale = 0.005f;  // 敵モデル(StarSparrow)の描画倍率
+    static constexpr float playerModelScale = 0.2f;    // 自機(F-16)の描画倍率。全長28.25→5.65
 
     // 機体・岩・エフェクトを描く射影のfar。これより遠い物はGPUが切り捨てる。
     // 岩を遠くから描いて「ポッと出る」のを目立たなくするため、1000から広げた。
