@@ -2,9 +2,9 @@
 
 enum class SceneID
 {
+    // タイトル・プレイ・リザルトはすべてGameSceneの中のPhaseで切り替える。
+    // シーンを作り直すのは最初の起動とリトライ(GameSceneを新しく作ってタイトルから始める)だけ
     Title,
-    Game,
-    Result,
     None // 遷移なし（このシーンを継続）
 };
 

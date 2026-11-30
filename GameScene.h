@@ -45,6 +45,8 @@ public:
     void DrawBloomDebugUI();
     void DrawRadarDebugUI();
     void DrawBackgroundDebugUI();
+    // 自機・敵・武器の速度の前提(コメントでしか守られていなかったもの)が崩れていたら赤字で出す
+    void DrawTuningWarnings();
 private:
     // 海の波を動かすための経過秒。フェーズに関係なく積み続ける
     float sceneTime = 0.0f;

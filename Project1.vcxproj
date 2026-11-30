@@ -156,10 +156,8 @@
     <ClCompile Include="Profiler.cpp" />
     <ClCompile Include="Radar.cpp" />
     <ClCompile Include="Renderer.cpp" />
-    <ClCompile Include="ResultScene.cpp" />
     <ClCompile Include="RockField.cpp" />
     <ClCompile Include="SceneManager.cpp" />
-    <ClCompile Include="TitleScene.cpp" />
     <ClCompile Include="TitlePilot.cpp" />
     <ClCompile Include="WaveSim.cpp" />
     <ClCompile Include="Weapon.cpp" />
@@ -199,11 +197,9 @@
     <ClInclude Include="Profiler.h" />
     <ClInclude Include="Radar.h" />
     <ClInclude Include="Renderer.h" />
-    <ClInclude Include="ResultScene.h" />
     <ClInclude Include="Scene.h" />
     <ClInclude Include="SceneManager.h" />
     <ClInclude Include="tiny_obj_loader.h" />
-    <ClInclude Include="TitleScene.h" />
     <ClInclude Include="Weapon.h" />
     <ClInclude Include="WICTextureLoader.h" />
     <ClInclude Include="Window.h" />

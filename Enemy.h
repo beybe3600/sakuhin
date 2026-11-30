@@ -47,7 +47,6 @@ public:
     bool explosionSpawned = false;
     XMFLOAT3 halfExtent = { 3.4f, 1.0f, 2.7f };
     int hp = 10;
-    int maxHp = 100;
 
     // ===== 巡回エリア設定 =====
     XMFLOAT3 patrolCenter = { 0.0f, 10.0f, 80.0f }; // 巡回の中心点

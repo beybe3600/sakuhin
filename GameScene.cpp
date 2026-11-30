@@ -155,7 +155,6 @@ void GameScene::Init()
 
     // タイトルの戦闘デモ。戦場の中心は敵の巡回中心の平均にして、自機が敵から離れすぎないようにする
     titlePilot.Reset();
-    titlePilot.params.bulletSpeed = weapon.bulletSpeed;
     if (!enemies.empty())
     {
         XMFLOAT3 c = { 0.0f, 0.0f, 0.0f };
@@ -1213,6 +1212,11 @@ void GameScene::UpdateTitle(float dt)
         const float tti = FindMissileThreat(threatPos);
         XMFLOAT3 aim;
         XMStoreFloat3(&aim, plane.GetAimDirection());
+        // デモの速度は自機の速度そのもの。手で写すとImGuiで自機を変えたときにずれる
+        titlePilot.params.cruiseSpeed = plane.idleSpeed;
+        titlePilot.params.attackSpeed = plane.baseSpeed;
+        titlePilot.params.boostSpeed  = plane.baseSpeed * plane.boostMultiplier;
+        titlePilot.params.bulletSpeed = weapon.bulletSpeed;
         const TitlePilotOutput out = titlePilot.Update(
             dt, plane.GetPosition(), plane.GetVelocity(), aim, enemies, tti, threatPos);
         plane.UpdateTitleCombat(dt, out.desiredDir, out.speed, out.startRoll);
@@ -1987,7 +1991,15 @@ void GameScene::UpdatePlaying(float dt)
     const float wdt = dt * worldTimeScale;
 
     PROFILE_BEGIN(u8"自機・カメラ");
-    plane.Update(wdt);
+    // 自機はキーボードを直接読まない。入力の作り方(キーボード・コントローラー)はここだけが知っている
+    auto held = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
+    PlaneInput input;
+    input.forward   = held('W');
+    input.boost     = held(VK_SHIFT);
+    input.bankLeft  = held('A');
+    input.bankRight = held('D');
+    input.roll      = held(VK_SPACE);
+    plane.Update(wdt, input);
     // 右クリックを押している間だけ後方確認。調整モード中はマウスをUIに使うので無効
     const bool lookBack = !adjustMode && (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
     // カメラは照準の向きだけを見る。入力がマウスでもコントローラーでも同じように動く

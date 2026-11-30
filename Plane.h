@@ -1,9 +1,18 @@
 ﻿#pragma once
 #include <DirectXMath.h>
-#include <Windows.h>
-#include "Particle.h"
-#include <vector>
+#include <cmath>
 using namespace DirectX;
+
+// 自機を操縦する入力。Planeはキーボードを直接読まず、これを受け取る。
+// コントローラーに対応するときは、GameScene側でこれを作る部分だけを差し替える
+struct PlaneInput
+{
+    bool forward   = false;   // W
+    bool boost     = false;   // Shift
+    bool bankLeft  = false;   // A
+    bool bankRight = false;   // D
+    bool roll      = false;   // Space。押している間true。押した瞬間はPlaneが見分ける
+};
 
 class Plane
 {
@@ -18,7 +27,7 @@ public:
     // 機首の目標を回す入口(rad)。入力の種類に依存しない。
     // コントローラーではスティック量 × 旋回速度 × dt をここへ渡せば、マウスと同じ制限(溜め・角速度)がかかる
     void AddAimInput(float dYaw, float dPitch);
-    void Update(float dt);
+    void Update(float dt, const PlaneInput& input);
 
     // クリア後・開始演出の直進(UpdateFlyOff)で最終的に向く水平方向。
     // 見た目の姿勢は目標の向きより遅れているので、GetRotationから取ると曲がり切る前の向きになる
@@ -122,12 +131,12 @@ public:
     float fallNoseDownSpeed = 1.5f;   // 機首を進行方向へ向ける速さ(rad/s)
 
 private:
-    void UpdateBarrelRoll(float dt);
+    void UpdateBarrelRoll(float dt, bool rollHeld);
     void AdvanceBarrelRoll(float dt);   // ロール中の回転角を進める。入力は読まない
-    void UpdateBank(float dt);
+    void UpdateBank(float dt, bool bankLeft, bool bankRight);
     void ApplyBankTurn(float dt);
     void UpdateOrientation(float dt);
-    void UpdateMovement(float dt);
+    void UpdateMovement(float dt, bool forward, bool boost);
 
 private:
     XMFLOAT3 position = { 0.0f, 0.0f, 0.0f };
@@ -137,10 +146,6 @@ private:
     float pitch = 0.0f;
     float rollDirection = 1.0f;
     XMVECTOR steeringRotation = XMQuaternionIdentity();
-    std::vector<SmokeParticle> smokeParticles;
-    float smokeSpawnTimer = 0.0f;
-    const float smokeSpawnInterval = 0.03f;
-    const std::vector<SmokeParticle>& GetSmokeParticles() const { return smokeParticles; }
 
     float tiltRoll = 0.0f;        // 左右移動による現在の傾き
 
@@ -158,7 +163,7 @@ private:
     bool isRolling = false;
     float rollTimer = 0.0f;
     float rollAngle = 0.0f;
-    bool prevSpaceDown = false;
+    bool prevSpaceDown = false;   // 前フレームのPlaneInput::roll。押した瞬間を見分ける
     float rollCooldownTimer = 0.0f;
 
     float boostBlurIntensity = 0.0f;

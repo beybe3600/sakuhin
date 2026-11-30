@@ -1,5 +1,6 @@
 ﻿#include "Plane.h"
-#include <xpolymorphic_allocator.h>
+#include <algorithm>
+#include <cmath>
 
 void Plane::OnMouseDelta(int dx, int dy)
 {
@@ -41,13 +42,12 @@ bool Plane::TryStartRoll()
     return true;
 }
 
-void Plane::UpdateBarrelRoll(float dt)
+void Plane::UpdateBarrelRoll(float dt, bool rollHeld)
 {
     if (rollCooldownTimer > 0.0f) rollCooldownTimer -= dt;
 
-    bool spaceDown = (GetAsyncKeyState(VK_SPACE) & 0x8000) != 0;
-    if (spaceDown && !prevSpaceDown) TryStartRoll();
-    prevSpaceDown = spaceDown;
+    if (rollHeld && !prevSpaceDown) TryStartRoll();
+    prevSpaceDown = rollHeld;
 
     AdvanceBarrelRoll(dt);
 }
@@ -67,18 +67,15 @@ void Plane::AdvanceBarrelRoll(float dt)
     }
 }
 
-void Plane::UpdateBank(float dt)
+void Plane::UpdateBank(float dt, bool bankLeft, bool bankRight)
 {
     // バレルロール中は傾きを凍結する(既存の仕様通り)。
     // 凍結された値はApplyBankTurnがそのまま使うので、ロール中も旋回は継続する。
     if (isRolling) return;
 
-    const bool moveLeft = (GetAsyncKeyState('A') & 0x8000) != 0;
-    const bool moveRight = (GetAsyncKeyState('D') & 0x8000) != 0;
-
     float targetTilt = 0.0f;
-    if (moveLeft)  targetTilt = bankSign * tiltMax;
-    if (moveRight) targetTilt = -bankSign * tiltMax;
+    if (bankLeft)  targetTilt = bankSign * tiltMax;
+    if (bankRight) targetTilt = -bankSign * tiltMax;
 
     const float t = 1.0f - expf(-tiltSmooth * dt);
     tiltRoll += (targetTilt - tiltRoll) * t;
@@ -133,14 +130,14 @@ void Plane::UpdateOrientation(float dt)
     // カメラはロールの影響を受けない（操縦部分のみを使う）
     cameraRotation = steeringRotation;
 }
-void Plane::UpdateMovement(float dt)
+void Plane::UpdateMovement(float dt, bool forwardHeld, bool boost)
 {
     XMMATRIX rotMat = XMMatrixRotationQuaternion(currentRotation);
     XMVECTOR forwardV = XMVector3TransformNormal(XMVectorSet(0, 0, 1, 0), rotMat);
     XMFLOAT3 forward;
     XMStoreFloat3(&forward, forwardV);
 
-    isBoosting = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+    isBoosting = boost;
 
     const float fadeInSpeed = 6.0f;
     const float fadeOutSpeed = 3.0f;
@@ -151,41 +148,6 @@ void Plane::UpdateMovement(float dt)
         boostBlurIntensity = (std::max)(boostBlurIntensity - dt * fadeOutSpeed, 0.0f);
 
     speedLineTime += dt * (isBoosting ? 1.0f : 0.4f);
-
-    if (isBoosting)
-    {
-        smokeSpawnTimer += dt;
-        while (smokeSpawnTimer >= smokeSpawnInterval)
-        {
-            smokeSpawnTimer -= smokeSpawnInterval;
-
-            XMMATRIX rotMat = XMMatrixRotationQuaternion(currentRotation);
-            XMVECTOR backwardLocal = XMVectorSet(0.0f, -0.1f, -0.6f, 0.0f);
-            XMVECTOR backwardWorld = XMVector3TransformNormal(backwardLocal, rotMat);
-
-            XMFLOAT3 offset;
-            XMStoreFloat3(&offset, backwardWorld);
-
-            SmokeParticle sp;
-            sp.pos = { position.x + offset.x, position.y + offset.y, position.z + offset.z };
-            sp.life = 0.0f;
-            sp.maxLife = 0.6f;
-            sp.size = 0.25f;
-            smokeParticles.push_back(sp);
-        }
-    }
-    else
-    {
-        smokeSpawnTimer = 0.0f;
-    }
-
-    for (auto& p : smokeParticles)
-        p.life += dt;
-
-    smokeParticles.erase(
-        std::remove_if(smokeParticles.begin(), smokeParticles.end(),
-            [](const SmokeParticle& p) { return p.life >= p.maxLife; }),
-        smokeParticles.end());
 
     float speed = baseSpeed;
     if (isBoosting) speed *= boostMultiplier;
@@ -198,7 +160,7 @@ void Plane::UpdateMovement(float dt)
     XMFLOAT3 moveDelta = { 0.0f, 0.0f, 0.0f };
 
     // Shift中はWを押していなくてもブースト速度で前進する
-    if (isBoosting || (GetAsyncKeyState('W') & 0x8000)) {
+    if (isBoosting || forwardHeld) {
         moveDelta.x += forward.x * moveAmount;
         moveDelta.y += forward.y * moveAmount;
         moveDelta.z += forward.z * moveAmount;
@@ -390,11 +352,11 @@ void Plane::UpdateFalling(float dt)
     currentRotation = XMQuaternionNormalize(XMQuaternionMultiply(spin, rot));
 }
 
-void Plane::Update(float dt)
+void Plane::Update(float dt, const PlaneInput& input)
 {
-    UpdateBarrelRoll(dt);
-    UpdateBank(dt);       // A/Dから傾きを作る
+    UpdateBarrelRoll(dt, input.roll);
+    UpdateBank(dt, input.bankLeft, input.bankRight);   // A/Dから傾きを作る
     ApplyBankTurn(dt);    // 傾きを旋回へ還元する。オートパイロットからは呼ばない
     UpdateOrientation(dt);
-    UpdateMovement(dt);
+    UpdateMovement(dt, input.forward, input.boost);
 }

@@ -44,8 +44,47 @@ void GameScene::DrawPerfDebugUI()
     Profiler::Get().DrawImGui();
 }
 
+// 速度・旋回の前提。いずれもコメントでしか守られていなかったので、崩れたら目に見えるようにする。
+// 敵の値は個別に調整したいので自動では合わせず、警告だけを出す
+void GameScene::DrawTuningWarnings()
+{
+    const float boost = plane.baseSpeed * plane.boostMultiplier;
+    bool any = false;
+    auto warn = [&any](bool broken, const char* text)
+    {
+        if (!broken) return;
+        ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), u8"【注意】%s", text);
+        any = true;
+    };
+
+    // 敵は1機ずつ見るが、同じ警告を機体の数だけ並べないよう、どれか1機でも崩れていたら1回だけ出す
+    bool enemyTooFast = false, enemyTooSlow = false, enemyTurnTooFast = false;
+    bool enemyMissileTooSlow = false, enemyBulletTooSlow = false, playerMissileTooSlow = false;
+    for (const auto& e : enemies)
+    {
+        const float breakawaySpeed = e.combatSpeed * e.breakawaySpeedMul;
+        enemyTooFast        |= e.combatSpeed > boost;
+        enemyTooSlow        |= e.combatSpeed <= plane.baseSpeed;
+        enemyTurnTooFast    |= e.combatTurnRate >= plane.maxTurnRate;
+        enemyMissileTooSlow |= (e.weapon == EnemyWeapon::GunAndMissile) && e.missileSpeed <= boost;
+        enemyBulletTooSlow  |= e.bulletSpeed <= breakawaySpeed;
+        playerMissileTooSlow |= missiles.missileSpeed <= breakawaySpeed;
+    }
+
+    warn(enemyTooFast,         u8"敵の追尾速度が自機のブーストを超えている(振り切れない)");
+    warn(enemyTooSlow,         u8"敵の追尾速度が自機の巡航以下(追いつけない)");
+    warn(enemyTurnTooFast,     u8"敵の旋回が自機の旋回上限以上(張り付かれる)");
+    warn(enemyMissileTooSlow,  u8"敵ミサイルが自機のブースト以下(ロールで避ける意味がない)");
+    warn(enemyBulletTooSlow,   u8"敵弾が敵自身の離脱速度以下(自分の弾を追い越す)");
+    warn(playerMissileTooSlow, u8"自機のミサイルが敵の離脱速度以下(追いつけない)");
+    warn(weapon.bulletSpeed <= boost, u8"機銃の弾速が自機のブースト以下(自分の弾を追い越す)");
+
+    if (any) ImGui::Separator();
+}
+
 void GameScene::DrawPlaneDebugUI()
 {
+    DrawTuningWarnings();
     ImGui::SeparatorText(u8"現在の状態");
     ImGui::Text(u8"実速度   : %.1f", plane.GetCurrentSpeed());
     ImGui::Text(u8"巡航 / ブースト : %.1f / %.1f",
@@ -184,6 +223,7 @@ void GameScene::DrawPlaneDebugUI()
 
 void GameScene::DrawEnemyDebugUI()
 {
+    DrawTuningWarnings();
     for (size_t i = 0; i < enemies.size(); i++)
     {
         auto& e = enemies[i];

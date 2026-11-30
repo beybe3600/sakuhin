@@ -8,7 +8,13 @@
 class Model
 {
 public:
+    Model() = default;
     ~Model();
+
+    // 生のCOMポインタを持ち、デストラクタでReleaseするので、コピーすると二重に解放する。
+    // ExhaustConeと同じくコピーを禁止する
+    Model(const Model&) = delete;
+    Model& operator=(const Model&) = delete;
 
     // excludeShapes: OBJの中で読み込まないオブジェクト名(シーンごと書き出されたモデルから海の板などを除く)
     // uScale       : UVのuに掛ける倍率(テクスチャの一部を切り出した画像を使うとき)

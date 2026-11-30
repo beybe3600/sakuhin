@@ -23,7 +23,7 @@ struct TitlePilotParams
     float attackHalfAngle = 0.17f;   // 約10度。機首がこの角度以内なら撃つ
     float burstOn         = 0.5f;    // 連射する時間(秒)
     float burstOff        = 0.5f;    // 撃ち止める時間(秒)。撃ちっぱなしだとすぐ落としてしまう
-    float bulletSpeed     = 220.0f;  // 偏差の計算用。GameSceneがWeapon::bulletSpeedを入れる
+    float bulletSpeed     = 220.0f;  // 偏差の計算用。GameSceneが毎フレームWeapon::bulletSpeedで上書きする
 
     // ---- 離脱 ----
     float breakawayRange   = 20.0f;  // これより近づいたら横へ抜ける
@@ -35,9 +35,10 @@ struct TitlePilotParams
     float evadeDuration = 0.6f;      // 回避を続ける時間。Plane::rollDurationと同じくらい
 
     // ---- 速度 ----
-    float cruiseSpeed = 50.0f;       // 巡航。プレイ中の未操作時(idleSpeed)
-    float attackSpeed = 60.0f;       // 追尾・攻撃。W押しっぱなし(baseSpeed)
-    float boostSpeed  = 90.0f;       // 遠い目標へ詰めるとき・離脱。ブースト時
+    // GameSceneがPlaneの値で毎フレーム上書きする。ここの初期値は上書き前の仮の値
+    float cruiseSpeed = 50.0f;       // 巡航。Plane::idleSpeed(プレイ中の未操作時)
+    float attackSpeed = 60.0f;       // 追尾・攻撃。Plane::baseSpeed(W押しっぱなし)
+    float boostSpeed  = 90.0f;       // 遠い目標へ詰めるとき・離脱。baseSpeed * boostMultiplier
 
     // ---- 戦場 ----
     XMFLOAT3 arenaCenter = { 5.0f, 10.0f, 75.0f }; // GameScene::Initで敵の巡回中心の平均を入れる
