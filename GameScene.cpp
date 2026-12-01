@@ -580,7 +580,7 @@ void GameScene::DrawOverlayText(const char* mainText, const char* subText,
     ImDrawList* drawList = ImGui::GetWindowDrawList();
     ImFont* font = io.Fonts->Fonts[0];
 
-    // --- 主文字（STAR SPARROW / CLEAR / GAME OVER）---
+    // --- 主文字（BlackImpulse / CLEAR / GAME OVER）---
     const float mainSize = 72.0f;
     ImVec2 mainExtent = font->CalcTextSizeA(mainSize, FLT_MAX, 0.0f, mainText);
     ImVec2 mainPos((io.DisplaySize.x - mainExtent.x) * 0.5f, io.DisplaySize.y * 0.28f);
@@ -2562,7 +2562,7 @@ void GameScene::Render()
     // 文字は3D世界の上に重ねる
     if (phase == Phase::Title || phase == Phase::StartIntro)
     {
-        DrawOverlayText("STAR SPARROW", "PRESS  ENTER", titleTextAlpha, 1.0f, 1.0f, 1.0f);
+        DrawOverlayText("BlackImpulse", "PRESS  ENTER", titleTextAlpha, 1.0f, 1.0f, 1.0f);
     }
     else if (phase == Phase::Result)
     {

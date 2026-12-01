@@ -109,7 +109,7 @@ public:
         float bottom = 0.0f;            // 層の下端(ワールドY)
         float top = 130.0f;             // 層の上端。上限高度(90)より上まで取り、雲の上面を天井にする
         float coverage = 0.40f;         // 雲の量 0(快晴)～1(曇天)
-        float extinction = 0.025f;       // 濃さ。1ワールド長あたりの減衰率
+        float extinction = 0.015f;      // 濃さ。1ワールド長あたりの減衰率
         float shapeScale = 0.004f;      // 1/雲の塊の大きさ。0.004なら250ワールド長で模様が一巡する
         float detailScale = 0.025f;     // 1/縁を削るノイズの大きさ
         float erosion = 0.4f;           // 縁を削る強さ
