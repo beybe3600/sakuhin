@@ -79,18 +79,36 @@ private:
     // ぶつかると海面と同じく墜落になる
     void DrawRockDebugUI();
 
-    // 岩のモデル。差し替えるときはここを書き換える。
-    // このOBJは岩の群れと海の板がシーンごと書き出されたもので、元のテクスチャ(Rock (2).png)は左半分が岩、右半分が海。
+    // 岩のモデル。マスに岩を置くとき、ここに並べたモデルからweightの比で1つを乱数で選ぶ。
+    // 増やすときはこの表に1行足す。
+    //
+    // Rock (1).objは岩の群れと海の板がシーンごと書き出されたもので、元のテクスチャ(Rock (2).png)は左半分が岩、右半分が海。
     // 海はシェーダーで描いているので、OBJの中の海の板(オブジェクト名"sea")は読み込まない。
     // テクスチャも岩の左半分だけを切り出したRockTexture.pngを使い、uを2倍して合わせる。
-    // 元の画像のままだと、u=0.5の境目やミップマップで右半分の海の青が岩ににじむ
-    static constexpr const char*    rockModelPath    = "Assets/Rock/Rock (1).obj";
+    // 元の画像のままだと、u=0.5の境目やミップマップで右半分の海の青が岩ににじむ。
+    // RockArch.objはTools/GenerateArchRock.jsで作った穴あき岩。同じテクスチャ・同じuの倍率で貼れるように作ってある
+    struct RockModelDesc
+    {
+        const char* label;          // デバッグUIの表示名
+        const char* path;
+        const char* excludeShape;   // 読み込まないオブジェクト名。無ければnullptr
+        float       weight;         // 選ばれやすさ(ほかのモデルとの比)
+        float       sizeScale;      // 高さ(RockField::heightMin～heightMax)に掛ける倍率。1で他の岩と同じ大きさ
+    };
+    static constexpr RockModelDesc rockModelDescs[] = {
+        { u8"岩の群れ", "Assets/Rock/Rock (1).obj", "sea",   2.0f, 1.0f },
+        { u8"穴あき岩", "Assets/Rock/RockArch.obj", nullptr, 1.0f, 1.5f },  // 自機が穴を抜けやすいよう大きめ
+    };
+    static constexpr int rockModelCount = (int)(sizeof(rockModelDescs) / sizeof(rockModelDescs[0]));
     static constexpr const wchar_t* rockTexturePath  = L"Assets/Rock/RockTexture.png";
-    static constexpr const char*    rockSeaShapeName = "sea";
     static constexpr float          rockTextureUScale = 2.0f;
 
     RockField rocks;
-    Model rockModel;
+    Model rockModels[rockModelCount];
+    // RockFieldに登録した順のモデル。RockInstance::modelで引く。
+    // 読み込めなかったモデルは登録しないので、rockModelsの添字とはずれることがある
+    std::vector<Model*> rockFieldModels;
+    std::vector<int>    rockFieldDescIndex;   // 同じ順で、rockModelDescsの添字(デバッグUIの表示名用)
     std::vector<RockInstance> visibleRocks;   // 描画用。毎フレームclearして容量を使い回す
 
     // ===== 当たり判定 =====
@@ -211,6 +229,9 @@ private:
     float pressEnterBlinkTime = 0.0f;   // PRESS ENTERの明滅用。タイトル・開始演出・リザルトで進める
     float titleOrbitAngle = 0.0f;   // タイトルカメラの水平角
     float titleTextAlpha = 1.0f;    // 開始演出でカットした直後に文字をフェードアウトさせる
+    float titleFadeInTimer = 0.0f;  // タイトル文字のフェードイン経過時間
+    static constexpr float titleFadeInDelay = 0.5f;  // 画面が出てから文字が出始めるまでの待ち(秒)
+    static constexpr float titleFadeInTime  = 2.5f;  // うっすら→くっきりになるまでの時間(秒)
 
     // タイトルカメラの注視点。自機と、その近くの敵の重心。
     // 機体が動くたびに急変しないよう毎フレーム補間する。
@@ -274,6 +295,16 @@ private:
     // ---- 撃墜後の落下 ----
     float fallTimer = 0.0f;
     float fallMaxTime = 10.0f;   // これを過ぎても着水しなければResultへ進める(重力を0にしたときなどの保険)
+    // 落下中のカメラ。追従カメラのままだと、上昇中に落とされたとき機体がカメラへ落ちてきて
+    // 近すぎるので、離れた斜め上から見下ろす
+    float fallCamRadius = 40.0f;      // 機体からの水平距離
+    float fallCamHeight = 25.0f;      // 機体より上にとる高さ(約32度の見下ろし)
+    float fallCamBlendTime = 1.0f;    // 撃墜時のカメラからこの位置へ寄るまでの時間(秒)
+    float fallCamOrbitSpeed = 0.15f;  // ゆっくり回り込む速さ(rad/s)
+    float fallCamAngle = 0.0f;        // 水平角。撃墜時のカメラがいた側から始める
+    XMFLOAT3 fallCamStartEye    = { 0.0f, 0.0f, 0.0f };
+    XMFLOAT3 fallCamStartLookAt = { 0.0f, 0.0f, 0.0f };
+    XMFLOAT3 fallCamStartUp     = { 0.0f, 1.0f, 0.0f };
 
     std::vector<Renderer::BulletVertex> modelVerts;
     std::vector<uint32_t> modelIdx;

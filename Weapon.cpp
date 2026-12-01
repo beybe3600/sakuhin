@@ -50,12 +50,15 @@ void Weapon::UpdateMovement(float dt, const std::vector<Enemy>& enemies)
         const Enemy* target = nullptr;
         float nearestDistSq = homingRadius * homingRadius;
 
+        XMVECTOR moveDir = XMVector3Normalize(velV);
         for (const auto& e : enemies)
         {
             if (e.isDestroyed) continue;
 
             XMVECTOR enemyPos = XMLoadFloat3(&e.position);
             XMVECTOR diff = enemyPos - bulletPos;
+            // 通り過ぎた敵(弾の後ろ)は追わない。強い追尾でUターンして戻るのを防ぐ
+            if (XMVectorGetX(XMVector3Dot(diff, moveDir)) <= 0.0f) continue;
             float distSq = XMVectorGetX(XMVector3LengthSq(diff));
 
             if (distSq < nearestDistSq)

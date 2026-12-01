@@ -769,15 +769,33 @@ void GameScene::DrawBackgroundDebugUI()
 
 void GameScene::DrawRockDebugUI()
 {
-    if (!rockModel.IsReady())
+    if (!rocks.HasModel())
     {
-        ImGui::TextDisabled(u8"岩モデルが読み込まれていません(%s)", rockModelPath);
+        ImGui::TextDisabled(u8"岩モデルが1つも読み込まれていません");
         return;
     }
 
     ImGui::Checkbox(u8"岩を置く", &rocks.enabled);
     ImGui::SetItemTooltip(u8"切ると描画も当たり判定も無くなる");
     ImGui::Text(u8"描いている岩: %d 個", (int)visibleRocks.size());
+
+    ImGui::SeparatorText(u8"モデルの割合");
+    for (int i = 0; i < rocks.ModelCount(); i++)
+    {
+        ImGui::DragFloat(rockModelDescs[rockFieldDescIndex[i]].label, &rocks.ModelWeight(i), 0.05f, 0.0f, 10.0f);
+    }
+    ImGui::SetItemTooltip(u8"ほかのモデルとの比。岩を置くマスごとに、この比で乱数でモデルを選ぶ");
+
+    ImGui::SeparatorText(u8"モデルの大きさ");
+    for (int i = 0; i < rocks.ModelCount(); i++)
+    {
+        ImGui::PushID(i);
+        ImGui::SliderFloat(rockModelDescs[rockFieldDescIndex[i]].label, &rocks.ModelSizeScale(i), 0.5f, 3.0f, u8"%.2f 倍");
+        ImGui::PopID();
+    }
+    ImGui::SetItemTooltip(u8"高さ(最小～最大)に掛ける倍率。1で他の岩と同じ大きさ");
+    if (rocks.ModelCount() < rockModelCount)
+        ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), u8"【注意】読み込めなかった岩モデルがあります(出力ウィンドウを参照)");
 
     ImGui::SeparatorText(u8"配置");
     ImGui::DragFloat(u8"マスの大きさ", &rocks.cellSize, 1.0f, 40.0f, 600.0f);

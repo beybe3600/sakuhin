@@ -105,7 +105,7 @@ public:
     // ===== 攻撃用の弾 =====
     std::vector<Bullet> bullets;
     float fireCooldown = 0.0f;
-    float fireInterval = 0.2f;    // 1パス内の連射間隔
+    float fireInterval = 0.35f;   // 1パス内の連射間隔
     float bulletSpeed = 200.0f;   // 敵自身の離脱速度(combatSpeed*breakawaySpeedMul=126)を大きく上回ること
     float bulletLifeTime = 4.0f;
     int bulletDamage = 1;

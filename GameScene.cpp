@@ -23,8 +23,8 @@ static const XMFLOAT3 missileModelCenter = { -2.101f, 7.146f, 10.873f };
 
 // 翼下のパイロン。FBXに付いていたAIM-120の中心
 const XMFLOAT3 GameScene::missileOffsets[2] = {
-    { 1.06f, -0.275f, -0.313f },
-    {-1.06f, -0.275f, -0.313f },
+    { 1.06f, -0.35f, -0.313f },
+    {-1.06f, -0.35f, -0.313f },
 };
 
 // 翼端(ミサイルレールの付け根あたり)
@@ -49,7 +49,8 @@ void GameScene::Init()
     adjustMode = false;
     pressEnterBlinkTime = 0.0f;
     titleOrbitAngle = 0.0f;
-    titleTextAlpha = 1.0f;
+    titleTextAlpha = 0.0f;
+    titleFadeInTimer = 0.0f;
     titleFramingInitialized = false;
     titleFlybyTimer = titleFlybyIntervalMin;
     titleLookYaw = 0.0f;
@@ -104,19 +105,33 @@ void GameScene::Init()
 
     // 海上の岩。モデルが読めなかったときは岩を置かない(見えない岩にぶつかることがないように)
     rocks.seaLevel = seaLevel;
-    if (rockModel.LoadFromFile(renderer, rockModelPath, { rockSeaShapeName }, rockTextureUScale))
+    rockFieldModels.clear();
+    rockFieldDescIndex.clear();
+    for (int i = 0; i < rockModelCount; i++)
     {
-        rockModel.LoadTexture(renderer, rockTexturePath);
+        const RockModelDesc& desc = rockModelDescs[i];
+        Model& model = rockModels[i];
 
-        // 当たり判定は岩1つずつの箱にする。群れ全体を1つの箱にすると、岩の間の海面でもぶつかってしまう
+        std::vector<std::string> exclude;
+        if (desc.excludeShape) exclude.push_back(desc.excludeShape);
+        if (!model.LoadFromFile(renderer, desc.path, exclude, rockTextureUScale) || !model.IsReady())
+        {
+            OutputDebugStringA("岩モデルの読み込みに失敗しました: ");
+            OutputDebugStringA(desc.path);
+            OutputDebugStringA("\n");
+            continue;
+        }
+        model.LoadTexture(renderer, rockTexturePath);
+
+        // 当たり判定は岩1つずつの箱にする。群れ全体を1つの箱にすると、岩の間の海面でもぶつかってしまう。
+        // 穴あき岩は穴の上・左・右が別の部品になっているので、穴の所には箱ができない
         std::vector<RockField::Box> boxes;
-        for (const ObjPartBounds& part : rockModel.GetParts())
+        for (const ObjPartBounds& part : model.GetParts())
             boxes.push_back({ part.min, part.max });
-        rocks.SetModel(rockModel.GetBoundsMin(), rockModel.GetBoundsMax(), boxes);
-    }
-    else
-    {
-        OutputDebugStringA("岩モデルの読み込みに失敗しました\n");
+        if (rocks.AddModel(model.GetBoundsMin(), model.GetBoundsMax(), boxes, desc.weight, desc.sizeScale) < 0) continue;
+
+        rockFieldModels.push_back(&model);
+        rockFieldDescIndex.push_back(i);
     }
 
     // 波動方程式の波紋。256x256で600ワールドのタイル(1マス約2.3ワールド)
@@ -876,6 +891,22 @@ void GameScene::EnterFalling()
 
     // 落下中は弾を更新しないので、残すと空中で静止したまま描かれ続ける
     ClearProjectiles();
+
+    // 撃墜時のカメラを起点にする。入った瞬間に視点が飛ばない
+    fallCamStartEye    = camera.position;
+    fallCamStartLookAt = camera.GetFollowLookAt();
+    fallCamStartUp     = camera.GetFollowUp();
+
+    // カメラがいた側から見下ろす。真下・真上にいて水平の向きが取れないときは、進行方向の後ろ側にする
+    const XMFLOAT3 pp = plane.GetPosition();
+    float dx = fallCamStartEye.x - pp.x, dz = fallCamStartEye.z - pp.z;
+    if (dx * dx + dz * dz < 1.0f)
+    {
+        const XMFLOAT3 v = plane.GetVelocity();
+        dx = -v.x; dz = -v.z;
+        if (dx * dx + dz * dz < 1e-4f) { dx = 0.0f; dz = -1.0f; }
+    }
+    fallCamAngle = atan2f(dx, dz);
 }
 
 // 最後の1機を落とした直後。Fallingと同じく独立したフェーズで、終わるとResultへ進む。
@@ -1192,6 +1223,14 @@ void GameScene::UpdateTitle(float dt)
     pressEnterBlinkTime += dt;
     titleOrbitAngle += titleOrbitSpeed * dt;
 
+    // タイトル文字のフェードイン。最初はうっすら、後半ほど早く濃くなる(2乗カーブ)
+    titleFadeInTimer += dt;
+    {
+        const float t = (std::min)(1.0f, (std::max)(0.0f,
+            (titleFadeInTimer - titleFadeInDelay) / titleFadeInTime));
+        titleTextAlpha = t * t;
+    }
+
     // 自機は思考役(TitlePilot)が決めた方向へ飛ぶ。Updateではなく専用の関数を使うことで、
     // タイトル中にキー入力が効いてしまうのを防いでいる。
     // 射撃(fire)はまだ武器へつないでいない。タイトルで当たり判定を回す段階でつなぐ
@@ -1363,7 +1402,7 @@ void GameScene::UpdateStartIntro(float dt)
         lookAt = pp;
         camera.SetPose(eye, lookAt);
         // カットした直後にタイトル文字を消す
-        titleTextAlpha = 1.0f - (std::min)(1.0f, s.timer / p.textFadeTime);
+        titleTextAlpha = (std::min)(titleTextAlpha, 1.0f - (std::min)(1.0f, s.timer / p.textFadeTime));
         break;
     }
     case StartIntroState::Step::Settle:
@@ -2194,9 +2233,22 @@ void GameScene::UpdateFalling(float dt)
     fallTimer += dt;
 
     plane.UpdateFalling(dt);
-    // 照準の向きは撃墜時の値で止まっている(UpdateFallingは操縦を更新しない)ので、
-    // カメラは撃墜時の向きのまま後ろから追う
-    camera.FollowTarget(plane.GetPosition(), plane.GetAimDirection(), dt, false);
+    // 斜め上の離れた位置から機体を見下ろす。撃墜時のカメラから寄せていく
+    {
+        fallCamAngle += fallCamOrbitSpeed * dt;
+        const XMFLOAT3 pp = plane.GetPosition();
+        XMFLOAT3 eye = { pp.x + sinf(fallCamAngle) * fallCamRadius,
+                         pp.y + fallCamHeight,
+                         pp.z + cosf(fallCamAngle) * fallCamRadius };
+        const float t = (std::min)(1.0f, fallTimer / (std::max)(fallCamBlendTime, 0.001f));
+        const float ease = t * t * (3.0f - 2.0f * t);
+        auto lerp3 = [ease](const XMFLOAT3& a, const XMFLOAT3& b) {
+            return XMFLOAT3{ a.x + (b.x - a.x) * ease, a.y + (b.y - a.y) * ease, a.z + (b.z - a.z) * ease };
+        };
+        eye = lerp3(fallCamStartEye, eye);
+        eye.y = (std::max)(eye.y, seaLevel + 3.0f);   // 海に潜らない
+        camera.SetPose(eye, lerp3(fallCamStartLookAt, pp), lerp3(fallCamStartUp, { 0.0f, 1.0f, 0.0f }));
+    }
 
     // 敵は巡回だけ続けさせる(UpdateAIではないので撃ってこない)。Resultと同じ
     for (auto& e : enemies)
@@ -2221,7 +2273,12 @@ void GameScene::UpdateFalling(float dt)
     prevPlanePos = planePos;
 
     if (hitSea || hitRock || fallTimer >= fallMaxTime)
+    {
         EnterResult(ResultKind::GameOver);
+        // 落下中は追従カメラを使っていないので、Resultへの補間は今の見下ろし視点から始める
+        resultStartUp = { 0.0f, 1.0f, 0.0f };
+        resultStartLookAt = plane.GetPosition();
+    }
 }
 
 void GameScene::Render()
@@ -2312,7 +2369,7 @@ void GameScene::Render()
     }
 
     // 海上の岩。カメラの周りだけ集め、カメラの後ろにある岩は描かない
-    if (rockModel.IsReady())
+    if (rocks.HasModel())
     {
         // このOBJは面の向き(頂点の並び順)が逆向きで、てっぺんの蓋だけ正しい向きと混ざっている。
         // 裏面を省くと外側の面が消えて空洞に見えるので、岩だけ両面を描く。
@@ -2331,7 +2388,7 @@ void GameScene::Render()
             rmb.world = XMMatrixTranspose(rocks.WorldMatrix(r));
             rmb.view = XMMatrixTranspose(view);
             rmb.proj = XMMatrixTranspose(proj);
-            rockModel.DrawWithFog(renderer, rmb);
+            rockFieldModels[r.model]->DrawWithFog(renderer, rmb);
         }
         renderer.SetBackfaceCulling(true);
     }

@@ -19,7 +19,7 @@ public:
 
     // ===== 調整用パラメータ =====
     // デバッグウィンドウから実行中に触るため公開している(Enemyと同じ流儀)
-    float fireInterval = 0.12f;
+    float fireInterval = 0.07f;
     // 自機のブースト(90)を大きく上回ること。弾は機体の速度を引き継がないので、
     // ここが近いとダッシュ中に自分の弾を追い越してしまう
     float bulletSpeed = 220.0f;
@@ -29,8 +29,8 @@ public:
     // ホーミングは「照準補正」の域にとどめる。
     // 強くするとミサイルとの差別化が消えるので旋回率は低く抑える。
     // 逆に半径を削ると「近いのに曲がらない」不連続な体感になるため、半径は残す。
-    float homingRadius = 30.0f;
-    float homingTurnRate = XM_PI * 0.3f;
+    float homingRadius = 40.0f;
+    float homingTurnRate = XM_PI * 1.0f;   // 180度/秒
 
 private:
     void Fire(const std::vector<XMFLOAT3>& origins, XMVECTOR forwardDir);
