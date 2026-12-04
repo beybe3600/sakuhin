@@ -1,9 +1,45 @@
 ﻿#include "Model.h"
 #include "ModelLoader.h"
+#include "MeshLod.h"
 #include <algorithm>
 
+namespace
+{
+    // 頂点・インデックスバッファを作る。どちらかが失敗したら両方とも作らない
+    bool CreateMeshBuffers(Renderer& renderer,
+                           const std::vector<Renderer::ModelVertex>& verts,
+                           const std::vector<uint32_t>& idx,
+                           ID3D11Buffer** outVB, ID3D11Buffer** outIB)
+    {
+        *outVB = nullptr;
+        *outIB = nullptr;
+        if (verts.empty() || idx.empty()) return false;
+
+        D3D11_BUFFER_DESC vbd{};
+        vbd.Usage = D3D11_USAGE_DEFAULT;
+        vbd.ByteWidth = (UINT)(sizeof(Renderer::ModelVertex) * verts.size());
+        vbd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+        D3D11_SUBRESOURCE_DATA vinit{ verts.data() };
+        if (FAILED(renderer.device->CreateBuffer(&vbd, &vinit, outVB))) return false;
+
+        D3D11_BUFFER_DESC ibd{};
+        ibd.Usage = D3D11_USAGE_DEFAULT;
+        ibd.ByteWidth = (UINT)(sizeof(uint32_t) * idx.size());
+        ibd.BindFlags = D3D11_BIND_INDEX_BUFFER;
+        D3D11_SUBRESOURCE_DATA iinit{ idx.data() };
+        if (FAILED(renderer.device->CreateBuffer(&ibd, &iinit, outIB)))
+        {
+            (*outVB)->Release();
+            *outVB = nullptr;
+            return false;
+        }
+        return true;
+    }
+}
+
 bool Model::LoadFromFile(Renderer& renderer, const std::string& objPath,
-                         const std::vector<std::string>& excludeShapes, float uScale)
+                         const std::vector<std::string>& excludeShapes, float uScale,
+                         const std::vector<int>& lodGridResolutions)
 {
     std::vector<Renderer::ModelVertex> verts;
     std::vector<uint32_t> idx;
@@ -26,22 +62,32 @@ bool Model::LoadFromFile(Renderer& renderer, const std::string& objPath,
     }
 
     indexCount = (UINT)idx.size();
+    CreateMeshBuffers(renderer, verts, idx, &vertexBuffer, &indexBuffer);
 
-    D3D11_BUFFER_DESC vbd{};
-    vbd.Usage = D3D11_USAGE_DEFAULT;
-    vbd.ByteWidth = (UINT)(sizeof(Renderer::ModelVertex) * verts.size());
-    vbd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-    D3D11_SUBRESOURCE_DATA vinit{ verts.data() };
-    renderer.device->CreateBuffer(&vbd, &vinit, &vertexBuffer);
+    // 遠くで使う粗いメッシュ(LOD1以降)。細かい順に並べて渡す。
+    // 前のLODより減らなかったものは作っても意味がないので登録しない
+    UINT prevCount = indexCount;
+    for (int grid : lodGridResolutions)
+    {
+        std::vector<Renderer::ModelVertex> lodVerts;
+        std::vector<uint32_t> lodIdx;
+        SimplifyMeshByClustering(verts, idx, grid, lodVerts, lodIdx);
+        if (lodIdx.empty() || lodIdx.size() >= prevCount) continue;
 
-    D3D11_BUFFER_DESC ibd{};
-    ibd.Usage = D3D11_USAGE_DEFAULT;
-    ibd.ByteWidth = (UINT)(sizeof(uint32_t) * idx.size());
-    ibd.BindFlags = D3D11_BIND_INDEX_BUFFER;
-    D3D11_SUBRESOURCE_DATA iinit{ idx.data() };
-    renderer.device->CreateBuffer(&ibd, &iinit, &indexBuffer);
+        LodMesh lod;
+        if (!CreateMeshBuffers(renderer, lodVerts, lodIdx, &lod.vb, &lod.ib)) continue;
+        lod.indexCount = (UINT)lodIdx.size();
+        extraLods.push_back(lod);
+        prevCount = lod.indexCount;
+    }
 
     return true;
+}
+
+UINT Model::GetLodIndexCount(int lod) const
+{
+    if (lod <= 0 || lod > (int)extraLods.size()) return indexCount;
+    return extraLods[lod - 1].indexCount;
 }
 
 ID3D11ShaderResourceView* Model::LoadTextureView(Renderer& renderer, const wchar_t* texturePath)
@@ -123,15 +169,26 @@ void Model::DrawLit(Renderer& renderer, const MatrixBuffer& mb)
     }
 }
 
-void Model::DrawWithFog(Renderer& renderer, const MatrixBuffer& mb)
+void Model::DrawWithFog(Renderer& renderer, const MatrixBuffer& mb, int lod)
 {
     // 岩は.mtlが同梱されておらずマテリアルが1つなので、全体を1回で描く
     renderer.SetMatrix(mb);
+    if (lod > 0 && lod <= (int)extraLods.size())
+    {
+        const LodMesh& m = extraLods[lod - 1];
+        renderer.DrawRockMesh(m.vb, m.ib, m.indexCount, texture, sampler);
+        return;
+    }
     renderer.DrawRockMesh(vertexBuffer, indexBuffer, indexCount, texture, sampler);
 }
 
 Model::~Model()
 {
+    for (LodMesh& m : extraLods)
+    {
+        if (m.vb) m.vb->Release();
+        if (m.ib) m.ib->Release();
+    }
     if (vertexBuffer) vertexBuffer->Release();
     if (indexBuffer)  indexBuffer->Release();
     if (texture)      texture->Release();

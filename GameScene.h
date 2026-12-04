@@ -113,6 +113,16 @@ private:
     std::vector<int>    rockFieldDescIndex;   // 同じ順で、rockModelDescsの添字(デバッグUIの表示名用)
     std::vector<RockInstance> visibleRocks;   // 描画用。毎フレームclearして容量を使い回す
 
+    // ---- 岩のLOD ----
+    // 岩は1つ7～9万ポリゴンあり、描画距離の中に何十個も並ぶので、遠い岩は粗いメッシュで描く。
+    // 粗いメッシュは読み込み時に頂点クラスタリングで作る(MeshLod.h)。
+    // LOD1, LOD2 の格子の細かさ = モデルの高さを何マスに切るか。読み込み時に使うので実行中は変えられない
+    static constexpr int rockLodGrids[] = { 24, 10 };
+    bool  rockLodEnabled = true;
+    float rockLodDistance[2] = { 450.0f, 1100.0f };   // これより遠い岩をLOD1 / LOD2で描く
+    int   rockTrianglesDrawn = 0;                     // デバッグ表示用。このフレームに描いた岩の三角形の数
+    int   rockLodDrawnCount[3] = {};                  // デバッグ表示用。LODごとに描いた岩の数
+
     // ===== 当たり判定 =====
     // 判定は弾・ミサイルの「前フレームの位置→今の位置」の線分で行い、結果をhitEventsへ記録する。
     // 水しぶき・火花・爆発などの見た目はHandleHitEventsがhitEventsを読んで出す

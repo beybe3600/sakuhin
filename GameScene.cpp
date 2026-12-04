@@ -115,7 +115,8 @@ void GameScene::Init()
 
         std::vector<std::string> exclude;
         if (desc.excludeShape) exclude.push_back(desc.excludeShape);
-        if (!model.LoadFromFile(renderer, desc.path, exclude, rockTextureUScale) || !model.IsReady())
+        const std::vector<int> lodGrids(std::begin(rockLodGrids), std::end(rockLodGrids));
+        if (!model.LoadFromFile(renderer, desc.path, exclude, rockTextureUScale, lodGrids) || !model.IsReady())
         {
             OutputDebugStringA("岩モデルの読み込みに失敗しました: ");
             OutputDebugStringA(desc.path);
@@ -2398,6 +2399,8 @@ void GameScene::Render()
         renderer.SetBackfaceCulling(false);
         const XMMATRIX view = camera.GetViewMatrix();
         rocks.Gather(camera.position, rocks.drawDistance, visibleRocks);
+        rockTrianglesDrawn = 0;
+        for (int& n : rockLodDrawnCount) n = 0;
         for (const RockInstance& r : visibleRocks)
         {
             // ビュー空間の奥行き(z)がマイナスならカメラの後ろ。岩(群れ)の大きさのぶん余裕を見る
@@ -2409,7 +2412,22 @@ void GameScene::Render()
             rmb.world = XMMatrixTranspose(rocks.WorldMatrix(r));
             rmb.view = XMMatrixTranspose(view);
             rmb.proj = XMMatrixTranspose(proj);
-            rockFieldModels[r.model]->DrawWithFog(renderer, rmb);
+            // 遠い岩ほど粗いメッシュ(LOD)で描く。遠くは霧で薄くなるので形の差は目立たない
+            Model* m = rockFieldModels[r.model];
+            int lod = 0;
+            if (rockLodEnabled)
+            {
+                const float dx = r.pos.x - camera.position.x;
+                const float dy = r.pos.y - camera.position.y;
+                const float dz = r.pos.z - camera.position.z;
+                const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+                if      (dist > rockLodDistance[1]) lod = 2;
+                else if (dist > rockLodDistance[0]) lod = 1;
+            }
+            lod = (std::min)(lod, m->GetLodCount() - 1);
+            m->DrawWithFog(renderer, rmb, lod);
+            rockTrianglesDrawn += (int)(m->GetLodIndexCount(lod) / 3);
+            rockLodDrawnCount[lod]++;
         }
         renderer.SetBackfaceCulling(true);
     }

@@ -18,8 +18,11 @@ public:
 
     // excludeShapes: OBJの中で読み込まないオブジェクト名(シーンごと書き出されたモデルから海の板などを除く)
     // uScale       : UVのuに掛ける倍率(テクスチャの一部を切り出した画像を使うとき)
+    // lodGridResolutions: 遠くで使う粗いメッシュ(LOD1, LOD2, …)を作るときの格子の細かさ。
+    //                     モデルの高さを何マスに切るか。細かい(大きい値の)順に並べる。空ならLODは作らない
     bool LoadFromFile(Renderer& renderer, const std::string& objPath,
-                      const std::vector<std::string>& excludeShapes = {}, float uScale = 1.0f);
+                      const std::vector<std::string>& excludeShapes = {}, float uScale = 1.0f,
+                      const std::vector<int>& lodGridResolutions = {});
     bool LoadTexture(Renderer& renderer, const wchar_t* texturePath);
     // 指定したマテリアル(.mtlのnewmtl名)の部分だけに貼るテクスチャ。
     // 指定しなかった部分はLoadTextureの画像で描く
@@ -29,7 +32,12 @@ public:
     // 太陽光の陰影つきで描く(自機用)。光の設定は先にRenderer::SetModelLightで渡しておく
     void DrawLit(Renderer& renderer, const MatrixBuffer& mb);
     // 距離の霧つきで描く(海上の岩用)。霧の設定は先にRenderer::SetRockFogで渡しておく
-    void DrawWithFog(Renderer& renderer, const MatrixBuffer& mb);
+    // lodは0が元のメッシュ、1以降がLoadFromFileで作った粗いメッシュ。範囲外なら元のメッシュで描く
+    void DrawWithFog(Renderer& renderer, const MatrixBuffer& mb, int lod = 0);
+
+    // LODの数(元のメッシュを含む)と、各LODのインデックス数(三角形の数×3)
+    int  GetLodCount() const { return 1 + (int)extraLods.size(); }
+    UINT GetLodIndexCount(int lod) const;
 
     // 読み込み結果の確認用。
     // LoadFromFile()はCreateBufferの失敗を見ていないので、trueを返しても
@@ -54,6 +62,16 @@ private:
     ID3D11Buffer* vertexBuffer = nullptr;
     ID3D11Buffer* indexBuffer = nullptr;
     UINT indexCount = 0;
+
+    // LOD1以降の粗いメッシュ。LOD0は上のvertexBuffer/indexBuffer。
+    // マテリアルを分けずに描く(DrawWithFog専用)
+    struct LodMesh
+    {
+        ID3D11Buffer* vb = nullptr;
+        ID3D11Buffer* ib = nullptr;
+        UINT indexCount = 0;
+    };
+    std::vector<LodMesh> extraLods;
 
     ID3D11ShaderResourceView* texture = nullptr;
     ID3D11SamplerState* sampler = nullptr;

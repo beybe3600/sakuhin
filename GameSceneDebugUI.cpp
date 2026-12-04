@@ -779,6 +779,26 @@ void GameScene::DrawRockDebugUI()
     ImGui::SetItemTooltip(u8"切ると描画も当たり判定も無くなる");
     ImGui::Text(u8"描いている岩: %d 個", (int)visibleRocks.size());
 
+    ImGui::SeparatorText(u8"LOD(遠い岩を粗く描く)");
+    ImGui::Checkbox(u8"LODを使う", &rockLodEnabled);
+    ImGui::SetItemTooltip(u8"切ると全部の岩を元のメッシュで描く。見た目と重さを比べる用");
+    ImGui::DragFloat(u8"LOD1にする距離", &rockLodDistance[0], 5.0f, 0.0f, rocks.drawDistance);
+    ImGui::DragFloat(u8"LOD2にする距離", &rockLodDistance[1], 5.0f, 0.0f, rocks.drawDistance);
+    if (rockLodDistance[1] < rockLodDistance[0]) rockLodDistance[1] = rockLodDistance[0];
+    ImGui::Text(u8"描いた三角形: %d", rockTrianglesDrawn);
+    ImGui::Text(u8"LOD0: %d 個 / LOD1: %d 個 / LOD2: %d 個",
+                rockLodDrawnCount[0], rockLodDrawnCount[1], rockLodDrawnCount[2]);
+    for (int i = 0; i < rocks.ModelCount(); i++)
+    {
+        const Model* m = rockFieldModels[i];
+        ImGui::BulletText(u8"%s: LOD0 %u", rockModelDescs[rockFieldDescIndex[i]].label, m->GetLodIndexCount(0) / 3);
+        for (int l = 1; l < m->GetLodCount(); l++)
+        {
+            ImGui::SameLine();
+            ImGui::Text(u8"/ LOD%d %u", l, m->GetLodIndexCount(l) / 3);
+        }
+    }
+
     ImGui::SeparatorText(u8"モデルの割合");
     for (int i = 0; i < rocks.ModelCount(); i++)
     {

@@ -149,6 +149,7 @@
     <ClCompile Include="imgui\imgui_tables.cpp" />
     <ClCompile Include="imgui\imgui_widgets.cpp" />
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="MeshLod.cpp" />
     <ClCompile Include="Model.cpp" />
     <ClCompile Include="ModelLoader.cpp" />
     <ClCompile Include="Missile.cpp" />
@@ -195,6 +196,7 @@
     <ClInclude Include="TitlePilot.h" />
     <ClInclude Include="WaveSim.h" />
     <ClInclude Include="RockField.h" />
+    <ClInclude Include="MeshLod.h" />
     <ClInclude Include="Model.h" />
     <ClInclude Include="ModelLoader.h" />
     <ClInclude Include="Particle.h" />
