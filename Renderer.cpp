@@ -669,13 +669,17 @@ bool Renderer::CreateDeviceAndSwapChain(HWND hwnd)
     sd.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
     sd.Flags = 0;
 
-    UINT flags = D3D11_CREATE_DEVICE_DEBUG;
+    UINT flags = 0;
+#ifdef _DEBUG
+    // デバッグレイヤー(SDK Layers)は VS 環境にしか無い。Release で付けると
+    // 配布先でデバイス作成が失敗して起動できなくなるので Debug 時だけにする。
+    flags |= D3D11_CREATE_DEVICE_DEBUG;
+#endif
 
+    // シェーダーは SM5.0 なので 11_0 必須。対応GPUが無ければ下の WARP(CPU描画)へ回る。
     D3D_FEATURE_LEVEL levels[] =
     {
         D3D_FEATURE_LEVEL_11_0,
-        D3D_FEATURE_LEVEL_10_1,
-        D3D_FEATURE_LEVEL_10_0,
     };
     D3D_FEATURE_LEVEL obtained{};
 

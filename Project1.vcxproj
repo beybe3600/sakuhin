@@ -385,6 +385,14 @@
     <None Include="packages.config" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <!-- 配布先で VC++ 再頒布パッケージを入れずに済むよう、ランタイム DLL を exe の隣に置く(app-local 配置) -->
+  <Target Name="CopyVCRuntimeAppLocal" AfterTargets="Build" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ItemGroup>
+      <VCRuntimeDll Include="$(VCToolsRedistInstallDir)x64\Microsoft.VC*.CRT\msvcp140.dll;$(VCToolsRedistInstallDir)x64\Microsoft.VC*.CRT\vcruntime140.dll;$(VCToolsRedistInstallDir)x64\Microsoft.VC*.CRT\vcruntime140_1.dll" />
+    </ItemGroup>
+    <Error Condition="'@(VCRuntimeDll)'==''" Text="VC++ ランタイム DLL が見つかりません: $(VCToolsRedistInstallDir)" />
+    <Copy SourceFiles="@(VCRuntimeDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
   <ImportGroup Label="ExtensionTargets">
     <Import Project="packages\directxtk_desktop_win10.2026.5.8.1\build\native\directxtk_desktop_win10.targets" Condition="Exists('packages\directxtk_desktop_win10.2026.5.8.1\build\native\directxtk_desktop_win10.targets')" />
   </ImportGroup>
