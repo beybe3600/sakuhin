@@ -158,6 +158,8 @@
     <ClCompile Include="Renderer.cpp" />
     <ClCompile Include="RockField.cpp" />
     <ClCompile Include="SceneManager.cpp" />
+    <ClCompile Include="SoundSystem.cpp" />
+    <ClCompile Include="GameAudio.cpp" />
     <ClCompile Include="TitlePilot.cpp" />
     <ClCompile Include="WaveSim.cpp" />
     <ClCompile Include="Weapon.cpp" />
@@ -168,6 +170,9 @@
     <ClInclude Include="Collision.h" />
     <ClInclude Include="EffectSystem.h" />
     <ClInclude Include="HitEvent.h" />
+    <ClInclude Include="SoundIds.h" />
+    <ClInclude Include="SoundSystem.h" />
+    <ClInclude Include="GameAudio.h" />
     <ClInclude Include="Camera.h" />
     <ClInclude Include="KillCam.h" />
     <ClInclude Include="StartIntro.h" />

@@ -11,6 +11,8 @@ void Enemy::UpdatePatrolOnly(float dt)
 
 void Enemy::UpdateAI(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& playerVel)
 {
+    missileFiredThisFrame = false;
+
     // 撃墜済みでも残弾は飛ばし続ける。
     // ここで即returnすると弾のlifeTimeが進まず、空中で静止したまま
     // 永久に残って被弾判定だけが生き続ける。
@@ -392,6 +394,7 @@ void Enemy::TryFireMissile(const XMFLOAT3& aimPoint, float distToPlayer)
     m.damage = missileDamage;
     m.targetsPlayer = true;
     missiles.push_back(m);
+    missileFiredThisFrame = true;
 }
 
 void Enemy::UpdateMissiles(float dt, const XMFLOAT3& playerPos, const XMFLOAT3& playerVel)

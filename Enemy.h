@@ -114,6 +114,7 @@ public:
     // 機銃とは別に数え、射程も分ける。1パスにmissilesPerPass発まで、missileFireRange内で機首が向いたら撃つ
     EnemyWeapon weapon = EnemyWeapon::Gun;
     std::vector<Missile> missiles;
+    bool  missileFiredThisFrame = false;   // UpdateAIの頭で下ろし、撃ったら立てる。発射音の合図用(Enemy自身は音を知らない)
     float missileCooldown = 0.0f;
     float missileInterval = 3.0f;          // 発射間隔
     int   missileMaxInFlight = 1;          // 飛翔中の上限。重なって回避が成立しなくなるのを防ぐ

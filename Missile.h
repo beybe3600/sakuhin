@@ -32,8 +32,9 @@ public:
     // ここを止めると、武器を切り替えた瞬間にミサイルが空中で静止する。
     void UpdateMissiles(float dt, const std::vector<Enemy>& enemies);
 
-    // triggerPressedは「押した瞬間」。Lockedなら追尾、そうでなければ直進で撃つ
-    void TryFire(bool triggerPressed, const std::vector<XMFLOAT3>& origins, XMVECTOR forwardDir);
+    // triggerPressedは「押した瞬間」。Lockedなら追尾、そうでなければ直進で撃つ。
+    // 撃てたらtrue(弾切れ・クールダウン中はfalse)。発射音の合図に使う
+    bool TryFire(bool triggerPressed, const std::vector<XMFLOAT3>& origins, XMVECTOR forwardDir);
 
     // 機銃へ切り替えたときに呼ぶ。確定済みロックは残し、進行中のものだけ捨てる
     void AbortAcquiring();

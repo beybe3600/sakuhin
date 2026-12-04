@@ -1,8 +1,8 @@
 ﻿#include "SceneManager.h"
 #include "GameScene.h"
 
-SceneManager::SceneManager(Renderer& renderer)
-    : renderer(renderer)
+SceneManager::SceneManager(Renderer& renderer, SoundSystem& sound)
+    : renderer(renderer), sound(sound)
 {
     ChangeScene(SceneID::Title);
 }
@@ -13,7 +13,7 @@ std::unique_ptr<Scene> SceneManager::CreateScene(SceneID id)
     {
     // タイトルはGameScene内のPhase::Titleが担当する。
     // 世界を作り直さずにカメラだけを動かしたいので、同じシーンで扱っている。
-    case SceneID::Title:  return std::make_unique<GameScene>(renderer);
+    case SceneID::Title:  return std::make_unique<GameScene>(renderer, sound);
     default:              return nullptr;
     }
 }

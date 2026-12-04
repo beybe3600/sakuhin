@@ -19,11 +19,13 @@
 #include "KillCam.h"
 #include "StartIntro.h"
 #include "TitlePilot.h"
+#include "GameAudio.h"
 
 class GameScene : public Scene
 {
 public:
-    explicit GameScene(Renderer& renderer) : renderer(renderer) {}
+    // SoundSystemはリトライをまたいで使い回すので、main.cppが持ち、参照だけを受け取る
+    GameScene(Renderer& renderer, SoundSystem& sound) : renderer(renderer), audio(sound) {}
     // カーソルの閉じ込めはOS全体に効くので、シーンを抜けるときに必ず外す
     ~GameScene() override { ClipCursor(nullptr); }
 
@@ -422,6 +424,13 @@ private:
 
     // 左クリックの「押した瞬間」。ミサイルは押しっぱなしで連射させない
     bool triggerPressed = false;
+
+    // ===== 音 =====
+    // 音はGameAudioがまとめて決める。GameSceneは出来事(hitEvents)と状態(AudioFrameState)を渡すだけ
+    GameAudio audio;
+    void UpdateAudio();                      // Updateの最後に呼ぶ。今フレームの状態を集めてaudioへ渡す
+    bool playerMissileFiredThisFrame = false; // Updateの頭で下ろし、撃ったら立てる
+    bool enemyMissileFiredThisFrame  = false;
 
     // プレイ中にEnterで切り替える調整モード。
     // カーソルを出してImGuiのデバッグウィンドウを触れるようにし、その間は機首操作と射撃を止める

@@ -3,11 +3,12 @@
 #include <Windows.h>
 #include "Scene.h"
 #include "Renderer.h"
+#include "SoundSystem.h"
 
 class SceneManager
 {
 public:
-    explicit SceneManager(Renderer& renderer);
+    SceneManager(Renderer& renderer, SoundSystem& sound);
 
     void Update(float dt);
     void Render();
@@ -20,5 +21,6 @@ private:
     std::unique_ptr<Scene> CreateScene(SceneID id);
 
     Renderer& renderer;
+    SoundSystem& sound;
     std::unique_ptr<Scene> currentScene;
 };

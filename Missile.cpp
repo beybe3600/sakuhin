@@ -87,12 +87,12 @@ void MissileLauncher::UpdateLockOn(float dt, const XMFLOAT3& selfPos, XMVECTOR f
     lockState = (lockTimer >= lockTime) ? LockState::Locked : LockState::Acquiring;
 }
 
-void MissileLauncher::TryFire(bool triggerPressed, const std::vector<XMFLOAT3>& origins,
+bool MissileLauncher::TryFire(bool triggerPressed, const std::vector<XMFLOAT3>& origins,
                               XMVECTOR forwardDir)
 {
-    if (!triggerPressed) return;
-    if (fireCooldown > 0.0f) return;
-    if (origins.empty()) return;
+    if (!triggerPressed) return false;
+    if (fireCooldown > 0.0f) return false;
+    if (origins.empty()) return false;
 
     // 残っているパイロンを左右交互に探す。両方空なら撃てない
     int slot = -1;
@@ -101,7 +101,7 @@ void MissileLauncher::TryFire(bool triggerPressed, const std::vector<XMFLOAT3>& 
         int i = (hardpointIndex + n) % hardpointCount;
         if (hardpointLoaded[i] && i < (int)origins.size()) { slot = i; break; }
     }
-    if (slot < 0) return;
+    if (slot < 0) return false;
 
     XMFLOAT3 dir;
     XMStoreFloat3(&dir, XMVector3Normalize(forwardDir));
@@ -122,6 +122,7 @@ void MissileLauncher::TryFire(bool triggerPressed, const std::vector<XMFLOAT3>& 
     fireCooldown = fireInterval;
 
     // 発射してもロックは解除しない。解除すると連射のたびに再ロックを待たされる
+    return true;
 }
 
 void MissileLauncher::Home(Missile& m, const Enemy& target, float dt) const

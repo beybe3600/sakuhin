@@ -68,6 +68,7 @@ void GameScene::Init()
     ceilingDanger = 0.0f;
     damageFlash = 0.0f;
     ResetDodge();
+    audio.Reset();
 
     // 自機はF-16。マテリアル名は.mtlのnewmtl名(Blenderのマテリアル名)と同じ
     if (playerModel.LoadFromFile(renderer, "Assets/F16/F-16.obj"))
@@ -777,6 +778,8 @@ void GameScene::Update(float dt)
                    : (phase == Phase::Playing) ? debugWorldTimeScale * dodge.scale
                    : 1.0f;
     const float wdt = dt * worldTimeScale;
+    playerMissileFiredThisFrame = false;
+    enemyMissileFiredThisFrame = false;
 
     sceneTime += wdt;
     UpdateWaveSim(wdt);
@@ -815,6 +818,19 @@ void GameScene::Update(float dt)
 
     // 自機が移動した後で記録する
     UpdateCloudTrail();
+
+    // フェーズの切り替えもこのフレームの出来事も出そろった後で、音へ渡す
+    UpdateAudio();
+}
+
+void GameScene::UpdateAudio()
+{
+    AudioFrameState s;
+    s.playing            = (phase == Phase::Playing);
+    s.playerMissileFired = playerMissileFiredThisFrame;
+    s.enemyMissileFired  = enemyMissileFiredThisFrame;
+    s.boosting           = plane.IsBoosting();
+    audio.Update(s);
 }
 
 void GameScene::UpdateCloudTrail()
@@ -1278,6 +1294,7 @@ void GameScene::UpdateTitle(float dt)
         {
             e.EngagePlayer(planePos);
             e.UpdateAI(dt, planePos, planeVel);
+            enemyMissileFiredThisFrame |= e.missileFiredThisFrame;
         }
         ResolveEnemyOverlap();
     }
@@ -1871,6 +1888,9 @@ void GameScene::UpdateCeilingDamage(float dt)
 // 今フレームの出来事に見た目を付ける
 void GameScene::HandleHitEvents()
 {
+    // 音は見た目と同じ出来事から鳴らす。何を鳴らすかはGameAudioが決める
+    audio.OnHitEvents(hitEvents);
+
     for (const HitEvent& ev : hitEvents)
     {
         switch (ev.kind)
@@ -2103,7 +2123,7 @@ void GameScene::UpdatePlaying(float dt)
     if (currentWeapon == WeaponType::Missile)
     {
         missiles.UpdateLockOn(wdt, planePos, forwardV, enemies);
-        missiles.TryFire(triggerPressed, missileWorldPositions, forwardV);
+        playerMissileFiredThisFrame = missiles.TryFire(triggerPressed, missileWorldPositions, forwardV);
     }
     PROFILE_END();
 
@@ -2175,6 +2195,7 @@ void GameScene::UpdatePlaying(float dt)
     for (auto& e : enemies)
     {
         e.UpdateAI(wdt, planePos, plane.GetVelocity());
+        enemyMissileFiredThisFrame |= e.missileFiredThisFrame;
     }
     ResolveEnemyOverlap();
     PROFILE_END();

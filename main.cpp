@@ -9,6 +9,7 @@
 #include "imgui_impl_win32.h"
 #include "imgui_impl_dx11.h"
 #include "Profiler.h"
+#include "SoundSystem.h"
 
 namespace
 {
@@ -77,7 +78,12 @@ namespace
         Profiler::Get().Init(renderer.device, renderer.context);
         Profiler::Get().vsyncFlag = &renderer.vsync;   // 性能タブからVSyncを切り替えられるようにする
 
-        SceneManager sceneManager(renderer);
+        // 音はシーンより長生きさせる。リトライでGameSceneが作り直されてもwavを読み直さない。
+        // sceneManagerより先に宣言しておくと、破棄はsceneManager(音を参照するGameScene)の後になる
+        SoundSystem sound;
+        sound.Init();
+
+        SceneManager sceneManager(renderer, sound);
         window.BindSceneManager(&sceneManager);
 
         while (window.ProcessMessage())
@@ -95,7 +101,7 @@ namespace
             float dt = Profiler::Get().GetLastFrameSeconds();
             if (dt > 0.1f) dt = 0.1f;
 
-            { PROFILE_SCOPE(u8"Update"); sceneManager.Update(dt); }
+            { PROFILE_SCOPE(u8"Update"); sceneManager.Update(dt); sound.Update(); }
             { PROFILE_SCOPE(u8"Render"); sceneManager.Render(); }
 
             Profiler::Get().EndFrame();
@@ -117,6 +123,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int nCmdShow)
     GetModuleFileNameW(nullptr, path, MAX_PATH);
     PathRemoveFileSpecW(path);
     SetCurrentDirectoryW(path);
+
+    // XAudio2(DirectXTKのAudio)はCOMの初期化を前提にしている
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
     // .cso などが欠けていると LoadFile が例外を投げる。捕まえずに落ちると
     // クラッシュダイアログになるので、原因を表示してから終了する。
