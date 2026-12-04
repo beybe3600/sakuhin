@@ -38,8 +38,7 @@ void GameScene::Init()
     prevPlanePos = { 0.0f, 0.0f, 0.0f };
     if (!exhaust.Create(renderer))
         OutputDebugStringA("噴射炎メッシュの作成に失敗しました\n");
-    vaporParticles.clear();
-    splashParticles.clear();
+    water.Clear();
     effects.Clear();
     enemies.clear();
 
@@ -61,8 +60,6 @@ void GameScene::Init()
     resultTimer = 0.0f;
     resultTextAlpha = 0.0f;
     resultOrbitAngle = 0.0f;
-
-    firstVaporUpdate = true;
 
     ceilingTimer = 0.0f;
     ceilingDanger = 0.0f;
@@ -628,141 +625,6 @@ void GameScene::DrawOverlayText(const char* mainText, const char* subText,
     ImGui::PopStyleColor();
 }
 
-void GameScene::UpdateVaporParticles(float dt)
-{
-    for (auto& p : vaporParticles)
-    {
-        p.pos.x += p.vel.x * dt;
-        p.pos.y += p.vel.y * dt;
-        p.pos.z += p.vel.z * dt;
-
-        p.life -= dt;
-    }
-
-    vaporParticles.erase(
-        std::remove_if(vaporParticles.begin(), vaporParticles.end(),
-            [](const SmokeParticle& p) { return p.life <= 0; }),
-        vaporParticles.end()
-    );
-}
-
-void GameScene::SpawnWingVapor(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
-                               const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir)
-{
-    // 細く・薄く・少なめに。後方へ真っ直ぐ流れる線状の蒸気にする
-    for (int i = 0; i < vaporSpawnCount; i++)
-    {
-        SmokeParticle p;
-
-        // 線状に見せたいので、区間への分散が特に効く
-        float u = (vaporSpawnCount > 1) ? (float)i / (float)(vaporSpawnCount - 1) : 1.0f;
-        p.pos = {
-            fromPos.x + (toPos.x - fromPos.x) * u,
-            fromPos.y + (toPos.y - fromPos.y) * u,
-            fromPos.z + (toPos.z - fromPos.z) * u
-        };
-
-        const float exhaustSpeed = 2.0f; // 後方へ流す速さ。速めにして線状に見せる
-        p.vel = {
-            planeVelocity.x * 0.5f + backwardDir.x * exhaustSpeed + (rand() % 100 - 50) * 0.003f,
-            planeVelocity.y * 0.5f + backwardDir.y * exhaustSpeed + (rand() % 100 - 50) * 0.003f,
-            planeVelocity.z * 0.5f + backwardDir.z * exhaustSpeed
-        };
-
-        p.life = p.maxLife = 0.4f; // 短命(長く尾を引きすぎないように)
-        p.size = 0.06f;            // 非常に小さい
-        vaporParticles.push_back(p);
-    }
-}
-
-void GameScene::SpawnSplash(const XMFLOAT3& pos, float scale)
-{
-    auto rnd = [](float lo, float hi) { return lo + (hi - lo) * (rand() / (float)RAND_MAX); };
-
-    // 弾は海面を少し越えてから検出されるので、発生位置を海面に揃える
-    const XMFLOAT3 base = { pos.x, seaLevel, pos.z };
-
-    // 大きい発生源ほど高く上がるが、比例させると墜落の水柱が高すぎるので平方根で抑える
-    const float speedScale = sqrtf(scale);
-
-    auto push = [&](SplashParticle::Kind kind, const XMFLOAT3& vel,
-                    float size, float life, float drag)
-    {
-        SplashParticle p;
-        p.kind = kind;
-        p.pos = base;
-        p.vel = vel;
-        p.size = size;
-        p.life = p.maxLife = life;
-        p.drag = drag;
-        splashParticles.push_back(p);
-    };
-
-    // 水柱。ほぼ真上へ、わずかに横へぶれる
-    for (int i = 0; i < splashColumnCount; i++)
-    {
-        push(SplashParticle::Kind::Column,
-             { rnd(-0.5f, 0.5f), splashColumnSpeed * speedScale * rnd(0.7f, 1.1f), rnd(-0.5f, 0.5f) },
-             splashColumnSize * scale * rnd(0.8f, 1.2f), rnd(0.5f, 0.8f), 1.5f);
-    }
-
-    // 飛沫。全方位へ散り、放物線を描いて落ちる
-    for (int i = 0; i < splashDropletCount; i++)
-    {
-        const float a = rnd(0.0f, XM_2PI);
-        const float h = splashDropletSpread * speedScale * rnd(0.3f, 1.0f);
-        push(SplashParticle::Kind::Droplet,
-             { cosf(a) * h, splashDropletSpeed * speedScale * rnd(0.5f, 1.2f), sinf(a) * h },
-             splashDropletSize * scale * rnd(0.7f, 1.3f), rnd(0.8f, 1.4f), 0.3f);
-    }
-
-    // 霧。根元でゆっくり広がって消える
-    for (int i = 0; i < splashMistCount; i++)
-    {
-        const float a = rnd(0.0f, XM_2PI);
-        push(SplashParticle::Kind::Mist,
-             { cosf(a) * 1.5f * speedScale, 1.0f * speedScale, sinf(a) * 1.5f * speedScale },
-             splashMistSize * scale * rnd(0.8f, 1.2f), rnd(1.0f, 1.6f), 3.0f);
-    }
-
-    // 上限を超えたぶんは古い粒(先頭)から捨てる
-    if (splashParticles.size() > splashParticleLimit)
-    {
-        const size_t over = splashParticles.size() - splashParticleLimit;
-        splashParticles.erase(splashParticles.begin(), splashParticles.begin() + over);
-    }
-}
-
-void GameScene::UpdateSplashParticles(float dt)
-{
-    for (auto& p : splashParticles)
-    {
-        // 霧は空気に浮くので重力をほとんど受けない
-        const float g = (p.kind == SplashParticle::Kind::Mist) ? splashGravity * 0.05f : splashGravity;
-        p.vel.y -= g * dt;
-
-        // 指数減衰の近似。dtが大きくても符号が反転しない形にしてある
-        const float k = 1.0f / (1.0f + p.drag * dt);
-        p.vel.x *= k;
-        p.vel.y *= k;
-        p.vel.z *= k;
-
-        p.pos.x += p.vel.x * dt;
-        p.pos.y += p.vel.y * dt;
-        p.pos.z += p.vel.z * dt;
-
-        p.life -= dt;
-    }
-
-    // 寿命切れか、落ちてきて海に戻った粒を消す
-    splashParticles.erase(
-        std::remove_if(splashParticles.begin(), splashParticles.end(),
-            [](const SplashParticle& p) {
-                return p.life <= 0.0f || (p.pos.y < seaLevel && p.vel.y < 0.0f);
-            }),
-        splashParticles.end());
-}
-
 bool GameScene::CheckClearCondition() const
 {
     for (const auto& e : enemies)
@@ -785,7 +647,7 @@ void GameScene::Update(float dt)
     sceneTime += wdt;
     UpdateWaveSim(wdt);
     // 着水はPlayingでもResultでも起きるので、フェーズの外で回す
-    UpdateSplashParticles(wdt);
+    water.UpdateSplash(wdt);
     // 撃墜の直後にResultへ入っても爆発が止まらないよう、エフェクトもフェーズの外で回す。
     // 生成より先に進めておくと、このフレームに生まれた粒は生まれた位置のまま描かれる
     effects.Update(wdt);
@@ -961,7 +823,7 @@ void GameScene::UpdateKillCam(float dt)
     killCam.spin += 2.5f * wdt;
     effects.EmitBurningTrail(killCam.prevPos, killCam.pos, killCam.vel);
 
-    UpdateVaporParticles(wdt);
+    water.UpdateVapor(wdt);
     exhaust.Update(wdt, 0.0f);
 
     // カメラ：残骸の周りを回り込みながら寄る。終盤ほどゆっくりになるease-out
@@ -1096,7 +958,7 @@ void GameScene::UpdateResult(float dt)
 
     // ★残った翼端の水蒸気は更新を回して自然に消えるようにする。
     //   止めると空中で固まったまま残り続ける。
-    UpdateVaporParticles(dt);
+    water.UpdateVapor(dt);
 
     if (resultKind == ResultKind::Clear)
     {
@@ -1896,8 +1758,8 @@ void GameScene::HandleHitEvents()
     {
         switch (ev.kind)
         {
-        case HitEvent::Kind::BulletHitSea:  SpawnSplash(ev.pos, 1.0f);               break;
-        case HitEvent::Kind::MissileHitSea: SpawnSplash(ev.pos, splashMissileScale); break;
+        case HitEvent::Kind::BulletHitSea:  water.SpawnSplash(ev.pos, 1.0f);                     break;
+        case HitEvent::Kind::MissileHitSea: water.SpawnSplash(ev.pos, water.splash.missileScale); break;
         case HitEvent::Kind::BulletHitEnemy:
             effects.SpawnImpact(ev.pos, ev.dir, ev.vel, 1.0f, false);
             break;
@@ -1919,7 +1781,7 @@ void GameScene::HandleHitEvents()
             break;
         case HitEvent::Kind::PlayerHitSea:
         {
-            SpawnSplash(ev.pos, splashCrashScale);
+            water.SpawnSplash(ev.pos, water.splash.crashScale);
             camera.AddShake(shakeOnPlayerHitSea);
             waveSim.AddImpulse(ev.pos.x, ev.pos.z, waveRippleRadius * 1.5f, waveRippleStrength * 2.0f);
 
@@ -1942,7 +1804,7 @@ void GameScene::HandleHitEvents()
         case HitEvent::Kind::EnemyMissileEvaded:
             dodge.successTimer = dodgeParams.successTextTime;
             break;
-        case HitEvent::Kind::EnemyMissileHitSea: SpawnSplash(ev.pos, splashMissileScale); break;
+        case HitEvent::Kind::EnemyMissileHitSea: water.SpawnSplash(ev.pos, water.splash.missileScale); break;
         case HitEvent::Kind::EnemyMissileHitPlayer:
             effects.SpawnImpact(ev.pos, ev.dir, ev.vel, effects.missileImpactScale, true);
             camera.AddShake(shakeOnPlayerHit);
@@ -2169,26 +2031,14 @@ void GameScene::UpdatePlaying(float dt)
             XMStoreFloat3(&currentWingPos[i], planePosV + worldOffset);
         }
 
-        // 初回は前フレーム位置が無いので、今の位置で埋めて補間を無効化する
         // エンジンの煙は廃止した(噴射炎はHDRの発光とブルームで見せる)。翼端の水蒸気だけ出す
-        if (firstVaporUpdate)
-        {
-            for (int i = 0; i < 2; i++) prevWingPos[i] = currentWingPos[i];
-            firstVaporUpdate = false;
-        }
-
-        for (int i = 0; i < 2; i++)
-        {
-            SpawnWingVapor(prevWingPos[i], currentWingPos[i], planeVel, backwardDir);
-        }
-
-        for (int i = 0; i < 2; i++) prevWingPos[i] = currentWingPos[i];
+        water.EmitWingVapor(currentWingPos, planeVel, backwardDir);
     }
     else
     {
         // ★ブーストを切って移動したあと再開したときに、
         //   離れた2点を結んで長い線が出てしまわないようリセットする
-        firstVaporUpdate = true;
+        water.ResetWingVapor();
     }
 
     PROFILE_BEGIN(u8"敵AI");
@@ -2226,7 +2076,7 @@ void GameScene::UpdatePlaying(float dt)
     firstPlaneUpdate = false;
 
     PROFILE_BEGIN(u8"水蒸気パーティクル更新");
-    UpdateVaporParticles(wdt);
+    water.UpdateVapor(wdt);
     PROFILE_END();
 
     // 炎はパーティクルではなく1つの円錐メッシュ。長さだけを更新する
@@ -2276,7 +2126,7 @@ void GameScene::UpdateFalling(float dt)
     for (auto& e : enemies)
         e.UpdatePatrolOnly(dt);
 
-    UpdateVaporParticles(dt);
+    water.UpdateVapor(dt);
     exhaust.Update(dt, 0.0f);
 
     const XMFLOAT3 planePos = plane.GetPosition();
@@ -2598,17 +2448,8 @@ void GameScene::Render()
     }
     PROFILE_END();
 
-    PROFILE_BEGIN(u8"水蒸気パーティクル描画");
-    renderer.DrawVaporParticles(
-        vaporParticles,
-        camera.GetViewMatrix(),
-        proj
-    );
-    PROFILE_END();
-
-    PROFILE_BEGIN(u8"水しぶき描画");
-    renderer.DrawSplashParticles(splashParticles, seaLevel, splashDropletStretch,
-                                 camera.GetViewMatrix(), proj);
+    PROFILE_BEGIN(u8"水蒸気・水しぶき描画");
+    water.Draw(renderer, camera.GetViewMatrix(), proj);
     PROFILE_END();
 
     PROFILE_BEGIN(u8"エフェクト描画");

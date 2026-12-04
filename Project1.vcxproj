@@ -138,6 +138,7 @@
     <ClCompile Include="Camera.cpp" />
     <ClCompile Include="Enemy.cpp" />
     <ClCompile Include="EffectSystem.cpp" />
+    <ClCompile Include="WaterFx.cpp" />
     <ClCompile Include="ExhaustCone.cpp" />
     <ClCompile Include="GameScene.cpp" />
     <ClCompile Include="GameSceneDebugUI.cpp" />
@@ -170,6 +171,7 @@
     <ClInclude Include="Bullet.h" />
     <ClInclude Include="Collision.h" />
     <ClInclude Include="EffectSystem.h" />
+    <ClInclude Include="WaterFx.h" />
     <ClInclude Include="HitEvent.h" />
     <ClInclude Include="SoundIds.h" />
     <ClInclude Include="SoundSystem.h" />

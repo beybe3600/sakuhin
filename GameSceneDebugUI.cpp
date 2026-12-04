@@ -877,44 +877,13 @@ void GameScene::DrawWaveSimDebugUI()
 
 void GameScene::DrawSplashDebugUI()
 {
-    ImGui::Text(u8"粒の数: %d / %d", (int)splashParticles.size(), (int)splashParticleLimit);
-
-    ImGui::DragFloat(u8"重力", &splashGravity, 0.5f, 0.0f, 100.0f);
-
-    ImGui::SeparatorText(u8"水柱");
-    ImGui::DragInt(u8"数##column", &splashColumnCount, 0.1f, 0, 20);
-    ImGui::DragFloat(u8"初速##column", &splashColumnSpeed, 0.1f, 0.0f, 50.0f);
-    ImGui::DragFloat(u8"大きさ##column", &splashColumnSize, 0.02f, 0.0f, 10.0f);
-
-    ImGui::SeparatorText(u8"飛沫");
-    ImGui::DragInt(u8"数##droplet", &splashDropletCount, 0.2f, 0, 100);
-    ImGui::DragFloat(u8"上向きの初速", &splashDropletSpeed, 0.1f, 0.0f, 50.0f);
-    ImGui::DragFloat(u8"横向きの初速", &splashDropletSpread, 0.1f, 0.0f, 50.0f);
-    ImGui::DragFloat(u8"大きさ##droplet", &splashDropletSize, 0.005f, 0.0f, 2.0f);
-    ImGui::DragFloat(u8"引き伸ばし", &splashDropletStretch, 0.002f, 0.0f, 1.0f, "%.3f");
-    ImGui::SetItemTooltip(u8"速さ1あたりに縦へ伸ばす割合。0で丸い粒のまま");
-
-    ImGui::SeparatorText(u8"霧");
-    ImGui::DragInt(u8"数##mist", &splashMistCount, 0.1f, 0, 20);
-    ImGui::DragFloat(u8"大きさ##mist", &splashMistSize, 0.05f, 0.0f, 20.0f);
-
-    ImGui::SeparatorText(u8"発生源ごとの倍率");
-    ImGui::DragFloat(u8"墜落", &splashCrashScale, 0.05f, 0.1f, 10.0f);
-    ImGui::DragFloat(u8"ミサイル", &splashMissileScale, 0.05f, 0.1f, 10.0f);
-
     // 自機の前方の海面に出す。着弾させなくても見た目を確かめられるようにする
     XMFLOAT3 pp = plane.GetPosition();
     XMFLOAT3 fwd;
     XMStoreFloat3(&fwd, XMVector3Rotate(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), plane.GetRotation()));
     const XMFLOAT3 testPos = { pp.x + fwd.x * 40.0f, seaLevel, pp.z + fwd.z * 40.0f };
 
-    ImGui::SeparatorText(u8"テスト");
-    if (ImGui::Button(u8"弾"))       SpawnSplash(testPos, 1.0f);
-    ImGui::SameLine();
-    if (ImGui::Button(u8"墜落"))     SpawnSplash(testPos, splashCrashScale);
-    ImGui::SameLine();
-    if (ImGui::Button(u8"ミサイル")) SpawnSplash(testPos, splashMissileScale);
-    ImGui::SetItemTooltip(u8"自機の前方40の海面にしぶきを出す");
+    water.DrawSplashDebugUI(testPos);
 }
 
 void GameScene::DrawRadarDebugUI()

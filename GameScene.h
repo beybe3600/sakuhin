@@ -20,6 +20,7 @@
 #include "StartIntro.h"
 #include "TitlePilot.h"
 #include "GameAudio.h"
+#include "WaterFx.h"
 
 class GameScene : public Scene
 {
@@ -157,30 +158,12 @@ private:
     DodgeState  dodge;
     void DrawEffectDebugUI();
 
-    // ===== 着水の水しぶき =====
-    // 弾・ミサイル・自機が海面に落ちた瞬間に粒を打ち上げる。
+    // ===== 着水の水しぶき・翼端の水蒸気 =====
+    // 粒の生成・更新・描画はWaterFxが持つ。GameSceneは「いつ・どこに」出すかだけを決める。
     // 海面の変形(WaveSim)は航跡と自機の墜落だけに使い、弾やミサイルの着弾では使わない。
-    // scaleは発生源の大きさ。弾=1、墜落・ミサイルはそれより大きくする
-    void SpawnSplash(const XMFLOAT3& pos, float scale);
-    void UpdateSplashParticles(float dt);
+    // フェーズに関係なく残し、消すのはInit(最初の起動とリトライ)だけ
+    WaterFx water{ seaLevel };
     void DrawSplashDebugUI();
-
-    std::vector<SplashParticle> splashParticles;
-    static constexpr size_t splashParticleLimit = 1024;   // 超えたら古い粒から捨てる
-
-    float splashGravity       = 20.0f;
-    int   splashColumnCount   = 3;       // 真上に上がる太い水柱
-    float splashColumnSpeed   = 9.0f;
-    float splashColumnSize    = 1.2f;
-    int   splashDropletCount  = 14;      // 放射状に散る細かい飛沫
-    float splashDropletSpeed  = 8.0f;    // 上向きの初速
-    float splashDropletSpread = 4.0f;    // 横向きの初速
-    float splashDropletSize   = 0.15f;
-    float splashDropletStretch = 0.08f;  // 速さ1あたりの引き伸ばし
-    int   splashMistCount     = 3;       // 根元に残る薄い霧
-    float splashMistSize      = 2.5f;
-    float splashCrashScale    = 4.0f;
-    float splashMissileScale  = 2.5f;                                                                                           
 
     // ===== ゲーム進行フェーズ ====
     // タイトルとゲームを1つのシーンで扱うことで、世界を作り直さずに
@@ -322,7 +305,6 @@ private:
     std::vector<uint32_t> modelIdx;
     ExhaustCone exhaust;   // 噴射炎。円錐メッシュ1つをスケールで伸縮させる
     Renderer::SpeedBlurSettings speedBlurSettings;  // ダッシュ時のズームブラー(旧集中線)の調整値
-    std::vector<SmokeParticle> vaporParticles;
 
     // ---- 自機が雲を掘った跡 ----
     // GameSceneが持ち、描画のたびにRendererへ渡す。Rendererはシーンをまたいで使い回すので、
@@ -331,19 +313,7 @@ private:
     void UpdateCloudTrail();
     float GetCloudSightStrength() const; // カメラから自機までを掘る強さ。タイトル中など、カメラが離れているときは0
 
-   
-    // 前フレームの翼端位置。水蒸気の生成をこの点と現在位置の間に散らすことで、
-    // 高速移動時に粒が数珠つなぎになるのを防ぐ。
-    XMFLOAT3 prevWingPos[2] = {};
-    bool firstVaporUpdate = true;
-
-    // ---- 噴射エフェクトの調整 ----
-    static constexpr int   vaporSpawnCount = 2;
-
-    void UpdateVaporParticles(float dt);
     bool CheckClearCondition() const;
-    void SpawnWingVapor(const XMFLOAT3& fromPos, const XMFLOAT3& toPos,
-                        const XMFLOAT3& planeVelocity, const XMFLOAT3& backwardDir);
     static constexpr int engineCount = 1;      // F-16は単発
     static constexpr int gunCount    = 1;      // 機銃は機首左側の1門
     static const XMFLOAT3 engineOffsets[engineCount];
