@@ -16,6 +16,7 @@
 #include "RockField.h"
 #include "HitEvent.h"
 #include "EffectSystem.h"
+#include "GunEffects.h"
 #include "KillCam.h"
 #include "StartIntro.h"
 #include "TitlePilot.h"
@@ -362,6 +363,8 @@ private:
     float ceilingIntervalFast = 0.4f;   // 最も深い所のダメージ間隔(秒)
     Plane plane;
     Weapon weapon;
+    GunEffects gunFx;                               // 機銃の発射炎と曳光弾
+    std::vector<GunEffects::Tracer> tracerList;     // 描画のたびに使い回す
     MissileLauncher missiles;
 
     // ===== 武器切替 =====

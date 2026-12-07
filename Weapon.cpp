@@ -6,10 +6,12 @@ void Weapon::Update(float dt, bool triggerHeld, const std::vector<XMFLOAT3>& ori
 {
     if (fireCooldown > 0.0f) fireCooldown -= dt;
 
+    firedThisFrame = false;
     if (triggerHeld && fireCooldown <= 0.0f)
     {
         Fire(origins, forwardDir);
         fireCooldown = fireInterval;
+        firedThisFrame = true;
     }
 
     UpdateMovement(dt, enemies);

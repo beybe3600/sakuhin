@@ -11,6 +11,8 @@ public:
     void Update(float dt, bool triggerHeld, const std::vector<XMFLOAT3>& origins,
         XMVECTOR forwardDir, const std::vector<Enemy>& enemies);
     const std::vector<Bullet>& GetBullets() const { return bullets; }
+    // このフレームに弾を撃ったか。見た目(発射炎・煙)を出すためにGameSceneが読む
+    bool FiredThisFrame() const { return firedThisFrame; }
     void RemoveBulletAt(size_t index);
 
     // 決着時に飛んでいる弾を消す。
@@ -37,4 +39,5 @@ private:
     void UpdateMovement(float dt, const std::vector<Enemy>& enemies);
     std::vector<Bullet> bullets;
     float fireCooldown = 0.0f;
+    bool firedThisFrame = false;
 };

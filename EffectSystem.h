@@ -33,6 +33,10 @@ public:
     void EmitBurningTrail(const DirectX::XMFLOAT3& from, const DirectX::XMFLOAT3& to,
                           const DirectX::XMFLOAT3& planeVel);
 
+    // 機銃の発射煙。撃つたびに銃口へ小さな煙を置く。dirは銃口の向き、planeVelは機体の速度
+    void EmitGunSmoke(const DirectX::XMFLOAT3& pos, const DirectX::XMFLOAT3& dir,
+                      const DirectX::XMFLOAT3& planeVel);
+
     int GetParticleCount() const { return (int)particles.size(); }
 
     // ===== 調整値。ImGuiから触れるようpublicに置く =====
@@ -100,6 +104,16 @@ public:
         DirectX::XMFLOAT3 color = { 0.86f, 0.87f, 0.90f };
     };
     TrailSettings trail;
+
+    struct GunSmokeSettings
+    {
+        float size    = 0.15f;
+        float grow    = 4.0f;
+        float life    = 0.5f;
+        float alpha   = 0.35f;
+        float inherit = 0.6f;   // 機体の速度を何割引き継ぐか。0だと煙がその場に置き去りになる
+    };
+    GunSmokeSettings gunSmoke;
 
     int maxParticles = 4000;   // これを超える生成は捨てる
 

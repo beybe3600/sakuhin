@@ -353,6 +353,27 @@ void EffectSystem::EmitMissileTrail(const XMFLOAT3& from, const XMFLOAT3& to, co
     }
 }
 
+void EffectSystem::EmitGunSmoke(const XMFLOAT3& pos, const XMFLOAT3& dir, const XMFLOAT3& planeVel)
+{
+    const GunSmokeSettings& s = gunSmoke;
+    Particle p;
+    p.pos = pos;
+    p.vel = Add3(Add3(Scale3(planeVel, s.inherit), Scale3(dir, 4.0f)), Scale3(RandUnit(), 0.8f));
+    p.life = s.life * RandRange(0.8f, 1.2f);
+    p.sizeStart = s.size;
+    p.sizeEnd = s.size * s.grow;
+    p.colorStart = { 0.80f, 0.80f, 0.82f, s.alpha };
+    p.colorEnd = { 0.70f, 0.70f, 0.72f, 0.0f };
+    p.drag = 3.0f;
+    p.gravity = -0.2f;
+    p.fadeIn = 0.05f;
+    p.rotation = RandRange(0.0f, XM_2PI);
+    p.spin = RandRange(-1.0f, 1.0f);
+    p.shape = Shape::Smoke;
+    p.additive = false;
+    Add(p);
+}
+
 void EffectSystem::EmitBurningTrail(const XMFLOAT3& from, const XMFLOAT3& to, const XMFLOAT3& planeVel)
 {
     const BurnSettings& s = burn;

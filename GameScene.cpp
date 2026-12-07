@@ -749,6 +749,7 @@ float GameScene::GetCloudSightStrength() const
 void GameScene::ClearProjectiles()
 {
     weapon.Clear();
+    gunFx.Clear();
     missiles.Clear();
     for (auto& e : enemies)
     {
@@ -1978,6 +1979,19 @@ void GameScene::UpdatePlaying(float dt)
     PROFILE_BEGIN(u8"武器");
     weapon.Update(wdt, firing, gunWorldPositions, forwardV, enemies);
 
+    // 機銃の見た目。銃口の位置と向き、撃ったかどうかの数値だけを渡す
+    {
+        XMFLOAT3 aimDir;
+        XMStoreFloat3(&aimDir, XMVector3Normalize(forwardV));
+        const bool fired = weapon.FiredThisFrame();
+        gunFx.Update(wdt, gunWorldPositions[0], aimDir, fired);   // 機銃は1門(gunCount)
+        if (fired)
+        {
+            for (const auto& muzzle : gunWorldPositions)
+                effects.EmitGunSmoke(muzzle, aimDir, plane.GetVelocity());
+        }
+    }
+
     // 飛翔中のミサイルは、選択中かどうかに関わらず進める。
     // ここを分岐の中に入れると、武器を切り替えた瞬間に空中で静止する
     missiles.UpdateMissiles(wdt, enemies);
@@ -2330,16 +2344,7 @@ void GameScene::Render()
     }
 
     PROFILE_BEGIN(u8"弾");
-    for (const auto& bullet : weapon.GetBullets())
-    {
-        MatrixBuffer bm;
-        bm.world = XMMatrixTranslation(bullet.position.x, bullet.position.y, bullet.position.z);
-        bm.world = XMMatrixTranspose(bm.world);
-        bm.view = XMMatrixTranspose(camera.GetViewMatrix());
-        bm.proj = XMMatrixTranspose(proj);
-        renderer.SetMatrix(bm);
-        renderer.DrawBullet();
-    }
+    // 自機の弾は半透明の最後(GunEffects)で光の筋として描く
 
     // ミサイル
     auto drawMissile = [&](const Missile& m)
@@ -2454,6 +2459,23 @@ void GameScene::Render()
 
     PROFILE_BEGIN(u8"エフェクト描画");
     effects.Draw(renderer, camera.GetViewMatrix(), proj);
+    PROFILE_END();
+
+    // 機銃の曳光弾と発射炎。弾の型はGunEffectsへ渡さず、位置・向き・飛んだ距離に変換する
+    PROFILE_BEGIN(u8"機銃の光");
+    tracerList.clear();
+    for (const auto& b : weapon.GetBullets())
+    {
+        XMVECTOR v = XMLoadFloat3(&b.velocity);
+        const float speed = XMVectorGetX(XMVector3Length(v));
+        if (speed < 0.0001f) continue;
+        GunEffects::Tracer t;
+        t.head = b.position;
+        XMStoreFloat3(&t.dir, v / speed);
+        t.traveled = speed * b.lifeTime;
+        tracerList.push_back(t);
+    }
+    gunFx.Draw(renderer, tracerList, IsPlaneVisible(), camera.GetViewMatrix(), proj);
     PROFILE_END();
 
     // 3Dはここまで。外周を放射状に流しながらバックバッファへ移し、以降のHUDは流さない。
