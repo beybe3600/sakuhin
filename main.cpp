@@ -44,6 +44,26 @@ namespace
         io.Fonts->AddFontDefault();
     }
 
+    // タイトル・リザルトの大きな文字の書体。2つめのフォント(Fonts[1])として読み込む。
+    // Bahnschrift(角ばったDIN系)はWindows 10以降に標準で入っているので配布先でも使える。
+    // どれも無ければ読み込まず、GameSceneはUIフォント(Fonts[0])で描く
+    void LoadDisplayFont(ImGuiIO& io)
+    {
+        const char* candidates[] =
+        {
+            "C:\\Windows\\Fonts\\bahnschrift.ttf",
+            "C:\\Windows\\Fonts\\segoeuib.ttf",
+            "C:\\Windows\\Fonts\\arialbd.ttf",
+        };
+
+        for (const char* fontPath : candidates)
+        {
+            if (!PathFileExistsA(fontPath)) continue;
+            if (io.Fonts->AddFontFromFileTTF(fontPath, 64.0f))
+                return;
+        }
+    }
+
     int RunGame(HINSTANCE hInstance, int nCmdShow)
     {
         Window window;
@@ -70,6 +90,7 @@ namespace
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
         ImGui::StyleColorsDark();
         LoadUIFont(io);
+        LoadDisplayFont(io);   // UIフォントより後。最初に読んだフォントがImGuiの既定になるため
         ImGui_ImplWin32_Init(window.GetHWND());
         ImGui_ImplDX11_Init(renderer.device, renderer.context);
 

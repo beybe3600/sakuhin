@@ -202,9 +202,15 @@ private:
     void GetResultCameraPose(float radius, float height,
                              XMFLOAT3& outEye, XMFLOAT3& outLookAt) const;
 
-    // タイトルとリザルトで共用する文字描画。色はimgui.hをヘッダに持ち込まないようRGBで受ける
-    void DrawOverlayText(const char* mainText, const char* subText,
-                         float alpha, float r, float g, float b);
+    // タイトルとリザルトの文字。シーンに合わせて色・飾りを描き分ける。
+    // 色の指定はimgui.hをヘッダに持ち込まないよう、種類だけを受けて.cpp側で決める
+    enum class OverlayStyle
+    {
+        Title,     // BLACK IMPULSE
+        Clear,     // CLEAR
+        GameOver   // GAME OVER
+    };
+    void DrawOverlayText(OverlayStyle style, float alpha);
 
     // ---- キルカメラ ----
     // 世界側(敵・爆発・煙・波)だけをスローにし、カメラとシェイクは実時間で動かす。
@@ -304,7 +310,11 @@ private:
 
     std::vector<Renderer::BulletVertex> modelVerts;
     std::vector<uint32_t> modelIdx;
-    ExhaustCone exhaust;   // 噴射炎。円錐メッシュ1つをスケールで伸縮させる
+    ExhaustCone exhaust;          // 自機の噴射炎の形と見た目の設定。状態は planeExhaust
+    ExhaustState planeExhaust;    // 自機の噴射炎の今の状態
+    ExhaustCone enemyExhaust;     // 敵機の噴射炎の形と見た目の設定。状態は各Enemy::exhaust
+    float titlePlaneMinThrottle = 0.35f;  // タイトルで自機の炎を巡航中も見せるための下限
+    float enemyMinThrottle      = 0.35f;  // 敵機の炎の下限(追尾の速度のとき)
     Renderer::SpeedBlurSettings speedBlurSettings;  // ダッシュ時のズームブラー(旧集中線)の調整値
 
     // ---- 自機が雲を掘った跡 ----
@@ -318,6 +328,7 @@ private:
     static constexpr int engineCount = 1;      // F-16は単発
     static constexpr int gunCount    = 1;      // 機銃は機首左側の1門
     static const XMFLOAT3 engineOffsets[engineCount];
+    static const XMFLOAT3 enemyEngineOffset;   // 敵機(StarSparrow)のノズル
     static const XMFLOAT3 gunOffsets[gunCount];
     static const XMFLOAT3 missileOffsets[2];   // 翼下のパイロン
     static const XMFLOAT3 wingVaporOffsets[2];

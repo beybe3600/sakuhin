@@ -6,11 +6,101 @@
 #include "Profiler.h"
 #include "Collision.h"
 #include <cstdlib>
+
+namespace
+{
+    // 字間を空けて1文字ずつ描く。ImGuiのAddTextには字間の指定がないため。
+    // 英字(ASCII)だけを想定し、1バイトを1文字として扱う
+    float SpacedTextWidth(ImFont* font, float size, const char* text, float tracking)
+    {
+        float w = 0.0f;
+        int count = 0;
+        for (const char* p = text; *p; ++p, ++count)
+            w += font->CalcTextSizeA(size, FLT_MAX, 0.0f, p, p + 1).x;
+        return (count > 1) ? w + tracking * (count - 1) : w;
+    }
+
+    void DrawSpacedText(ImDrawList* dl, ImFont* font, float size, ImVec2 pos, ImU32 col,
+                        const char* text, float tracking)
+    {
+        for (const char* p = text; *p; ++p)
+        {
+            dl->AddText(font, size, pos, col, p, p + 1);
+            pos.x += font->CalcTextSizeA(size, FLT_MAX, 0.0f, p, p + 1).x + tracking;
+        }
+    }
+
+    // 縁取り。周囲8方向へずらして縁の色で描いてから、本体を重ねる。
+    // 明るい空の上でも暗い海の上でも文字の形が読めるようにする
+    void DrawOutlinedText(ImDrawList* dl, ImFont* font, float size, ImVec2 pos,
+                          ImU32 fill, ImU32 outline, float thickness, const char* text, float tracking)
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            const float a = i * XM_PIDIV4;
+            DrawSpacedText(dl, font, size,
+                ImVec2(pos.x + cosf(a) * thickness, pos.y + sinf(a) * thickness), outline, text, tracking);
+        }
+        DrawSpacedText(dl, font, size, pos, fill, text, tracking);
+    }
+
+    // 光のにじみ。円周上へ少しずつずらして薄く重ねる。radiusの内側と外側の2周で柔らかくする
+    void DrawGlow(ImDrawList* dl, ImFont* font, float size, ImVec2 pos, ImU32 col,
+                  float radius, const char* text, float tracking)
+    {
+        for (int ring = 1; ring <= 2; ring++)
+        {
+            const float r = radius * ring * 0.5f;
+            for (int i = 0; i < 12; i++)
+            {
+                const float a = i * (XM_2PI / 12.0f);
+                DrawSpacedText(dl, font, size,
+                    ImVec2(pos.x + cosf(a) * r, pos.y + sinf(a) * r), col, text, tracking);
+            }
+        }
+    }
+
+    // 横いっぱいの帯。中心が濃く、上下へ向かって透明になる
+    void DrawBand(ImDrawList* dl, float width, float centerY, float halfHeight, float alpha)
+    {
+        const ImU32 clear = IM_COL32(0, 0, 0, 0);
+        const ImU32 dark  = ImGui::GetColorU32(ImVec4(0.0f, 0.0f, 0.0f, alpha));
+        dl->AddRectFilledMultiColor(ImVec2(0.0f, centerY - halfHeight), ImVec2(width, centerY),
+                                    clear, clear, dark, dark);
+        dl->AddRectFilledMultiColor(ImVec2(0.0f, centerY), ImVec2(width, centerY + halfHeight),
+                                    dark, dark, clear, clear);
+    }
+
+    // 中央が濃く、両端へ向かって消える横線
+    void DrawFadingLine(ImDrawList* dl, float x0, float x1, float y, float thickness, ImVec4 col)
+    {
+        const float mid = (x0 + x1) * 0.5f;
+        const ImU32 edge   = ImGui::GetColorU32(ImVec4(col.x, col.y, col.z, 0.0f));
+        const ImU32 center = ImGui::GetColorU32(col);
+        dl->AddRectFilledMultiColor(ImVec2(x0, y), ImVec2(mid, y + thickness), edge, center, center, edge);
+        dl->AddRectFilledMultiColor(ImVec2(mid, y), ImVec2(x1, y + thickness), center, edge, edge, center);
+    }
+}
+
 // 自機(F-16)の各位置は、Assets/F16/F-16.obj の実測値 × playerModelScale(0.2)
 // ノズルの出口(Thrusterの後端)
 const XMFLOAT3 GameScene::engineOffsets[engineCount] = {
     { 0.0f, -0.121f, -2.422f },
 };
+
+// 敵機(StarSparrow)のノズル。StarSparrow01.obj の後端の円(中心 0,-30,-540 半径約62) × modelScale(0.005)
+const XMFLOAT3 GameScene::enemyEngineOffset = { 0.0f, -0.15f, -2.70f };
+
+// 敵の炎の強さ。追尾の速度(combatSpeed)で下限、離脱の最高速で全開
+static float EnemyExhaustThrottle(const Enemy& e, float minThrottle)
+{
+    const XMFLOAT3& v = e.velocity;
+    const float speed = sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
+    const float lo = e.combatSpeed;
+    const float hi = e.combatSpeed * e.breakawaySpeedMul;
+    const float t = (std::min)(1.0f, (std::max)(0.0f, (speed - lo) / (std::max)(hi - lo, 0.001f)));
+    return minThrottle + (1.0f - minThrottle) * t;
+}
 
 // 機銃の銃口(Gunの前端)。機首の左側
 const XMFLOAT3 GameScene::gunOffsets[gunCount] = {
@@ -38,6 +128,8 @@ void GameScene::Init()
     prevPlanePos = { 0.0f, 0.0f, 0.0f };
     if (!exhaust.Create(renderer))
         OutputDebugStringA("噴射炎メッシュの作成に失敗しました\n");
+    if (!enemyExhaust.Create(renderer))
+        OutputDebugStringA("敵機の噴射炎メッシュの作成に失敗しました\n");
     water.Clear();
     effects.Clear();
     enemies.clear();
@@ -173,6 +265,10 @@ void GameScene::Init()
     e5.position     = { 0.0f, 30.0f, 160.0f };
     e5.patrolCenter = { 0.0f, 30.0f, 180.0f };
     enemies.push_back(e5);
+
+    // 炎のちらつきを機体ごとにずらす
+    for (size_t i = 0; i < enemies.size(); i++)
+        enemies[i].exhaust.flickerPhase = (float)i * 1.7f;
 
     // タイトルの戦闘デモ。戦場の中心は敵の巡回中心の平均にして、自機が敵から離れすぎないようにする
     titlePilot.Reset();
@@ -573,8 +669,7 @@ void GameScene::DrawDodgeHud(const XMMATRIX& view)
     }
 }
 
-void GameScene::DrawOverlayText(const char* mainText, const char* subText,
-                                float alpha, float r, float g, float b)
+void GameScene::DrawOverlayText(OverlayStyle style, float alpha)
 {
     if (alpha <= 0.001f) return;
 
@@ -591,34 +686,91 @@ void GameScene::DrawOverlayText(const char* mainText, const char* subText,
         ImGuiWindowFlags_NoBringToFrontOnFocus |
         ImGuiWindowFlags_NoFocusOnAppearing);
 
-    ImDrawList* drawList = ImGui::GetWindowDrawList();
-    ImFont* font = io.Fonts->Fonts[0];
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    // main.cppが2つめに読み込んだ大きな文字用の書体。無ければUIフォントで描く
+    ImFont* font = (io.Fonts->Fonts.Size > 1) ? io.Fonts->Fonts[1] : io.Fonts->Fonts[0];
 
-    // --- 主文字（BlackImpulse / CLEAR / GAME OVER）---
-    const float mainSize = 72.0f;
-    ImVec2 mainExtent = font->CalcTextSizeA(mainSize, FLT_MAX, 0.0f, mainText);
-    ImVec2 mainPos((io.DisplaySize.x - mainExtent.x) * 0.5f, io.DisplaySize.y * 0.28f);
+    const float W = io.DisplaySize.x;
+    const float H = io.DisplaySize.y;
+    const float s = H / 720.0f;   // 高さ720pxを基準にした倍率。ウィンドウの大きさが変わっても配置を保つ
+    auto col = [alpha](float r, float g, float b, float a) {
+        return ImGui::GetColorU32(ImVec4(r, g, b, a * alpha));
+    };
 
-    ImU32 mainShadow = ImGui::GetColorU32(ImVec4(0.0f, 0.0f, 0.0f, 0.65f * alpha));
-    ImU32 mainColor = ImGui::GetColorU32(ImVec4(r, g, b, alpha));
-    drawList->AddText(font, mainSize, ImVec2(mainPos.x + 3.0f, mainPos.y + 3.0f), mainShadow, mainText);
-    drawList->AddText(font, mainSize, mainPos, mainColor, mainText);
+    ImVec4 subTint = { 0.92f, 0.96f, 1.0f, 1.0f };   // PRESS ENTERの色
 
-    // --- 副文字（PRESS ENTER）---
-    // 入力待ちのときだけ明滅させる。カメラ移動中は止めてそのまま消す
-    bool waitingInput = (phase == Phase::Title || phase == Phase::Result);
-    float blink = waitingInput
-        ? (0.55f + 0.45f * sinf(pressEnterBlinkTime * 3.2f))
-        : 1.0f;
+    if (style == OverlayStyle::Title)
+    {
+        // ---- BLACK IMPULSE ----
+        // 名前の通り「BLACK」は黒、「IMPULSE」はアフターバーナーの炎の色。
+        // 明るい空の上でも読めるよう、黒には白い縁、オレンジには暗い縁を付ける
+        const float size = 92.0f * s;
+        // フェードに合わせて字間をわずかに動かす。現れるときは詰まり、消えるときは広がる
+        const float tracking = size * (0.10f + 0.08f * (1.0f - alpha));
+        const char* left = "BLACK";
+        const char* right = "IMPULSE";
+        const float wl = SpacedTextWidth(font, size, left, tracking);
+        const float wr = SpacedTextWidth(font, size, right, tracking);
+        const float total = wl + tracking + wr;
+        const float x0 = (W - total) * 0.5f;
+        const float y = H * 0.26f;
 
-    const float subSize = 30.0f;
-    ImVec2 subExtent = font->CalcTextSizeA(subSize, FLT_MAX, 0.0f, subText);
-    ImVec2 subPos((io.DisplaySize.x - subExtent.x) * 0.5f, io.DisplaySize.y * 0.62f);
+        DrawOutlinedText(dl, font, size, ImVec2(x0, y),
+            col(0.05f, 0.06f, 0.08f, 1.0f), col(0.85f, 0.92f, 1.0f, 0.9f), 2.0f * s, left, tracking);
 
-    ImU32 subShadow = ImGui::GetColorU32(ImVec4(0.0f, 0.0f, 0.0f, 0.65f * alpha * blink));
-    ImU32 subColor = ImGui::GetColorU32(ImVec4(1.0f, 1.0f, 1.0f, alpha * blink));
-    drawList->AddText(font, subSize, ImVec2(subPos.x + 2.0f, subPos.y + 2.0f), subShadow, subText);
-    drawList->AddText(font, subSize, subPos, subColor, subText);
+        const ImVec2 rp(x0 + wl + tracking, y);
+        DrawGlow(dl, font, size, rp, col(1.0f, 0.45f, 0.10f, 0.10f), 10.0f * s, right, tracking);
+        DrawOutlinedText(dl, font, size, rp,
+            col(1.0f, 0.62f, 0.20f, 1.0f), col(0.05f, 0.06f, 0.08f, 0.8f), 2.0f * s, right, tracking);
+
+        // 下の細い線。炎の色で、両端へ向かって消える
+        DrawFadingLine(dl, x0 - 40.0f * s, x0 + total + 40.0f * s, y + size * 1.08f, 2.0f * s,
+            ImVec4(1.0f, 0.55f, 0.15f, 0.85f * alpha));
+    }
+    else
+    {
+        // ---- CLEAR / GAME OVER ----
+        // 横いっぱいの暗い帯を敷いて、燃える機体や海の上でも文字を浮かせる
+        const bool over = (style == OverlayStyle::GameOver);
+        const char* text = over ? "GAME OVER" : "CLEAR";
+        const float size = 96.0f * s;
+        // 現れるときに広い字間から詰まってくる。決着の一言を印象づける
+        const float tracking = size * (0.08f + 0.35f * (1.0f - alpha));
+        const float w = SpacedTextWidth(font, size, text, tracking);
+        const float y = H * 0.28f;
+        const float centerY = y + size * 0.55f;
+
+        DrawBand(dl, W, centerY, size * 0.95f, 0.55f * alpha);
+
+        // GAME OVERは血の赤、CLEARは空の水色
+        const ImVec4 accent = over ? ImVec4(0.95f, 0.15f, 0.10f, 1.0f) : ImVec4(0.35f, 0.80f, 1.0f, 1.0f);
+        DrawFadingLine(dl, 0.0f, W, centerY - size * 0.80f, 1.5f * s, ImVec4(accent.x, accent.y, accent.z, 0.8f * alpha));
+        DrawFadingLine(dl, 0.0f, W, centerY + size * 0.80f, 1.5f * s, ImVec4(accent.x, accent.y, accent.z, 0.8f * alpha));
+
+        const ImVec2 pos((W - w) * 0.5f, y);
+        DrawGlow(dl, font, size, pos, col(accent.x, accent.y, accent.z, 0.12f), 12.0f * s, text, tracking);
+        if (over)
+            DrawOutlinedText(dl, font, size, pos,
+                col(0.92f, 0.18f, 0.12f, 1.0f), col(0.12f, 0.0f, 0.0f, 0.9f), 2.5f * s, text, tracking);
+        else
+            DrawOutlinedText(dl, font, size, pos,
+                col(0.96f, 0.98f, 1.0f, 1.0f), col(0.02f, 0.08f, 0.18f, 0.9f), 2.0f * s, text, tracking);
+
+        if (over) subTint = { 1.0f, 0.86f, 0.82f, 1.0f };
+    }
+
+    // ---- PRESS ENTER ----
+    // 小さく、字間を大きく空けて静かに置く。入力待ちのときだけ明滅させ、カメラ移動中は止めてそのまま消す
+    const bool waitingInput = (phase == Phase::Title || phase == Phase::Result);
+    const float blink = waitingInput ? (0.55f + 0.45f * sinf(pressEnterBlinkTime * 3.2f)) : 1.0f;
+
+    const char* sub = "PRESS ENTER";
+    const float subSize = 26.0f * s;
+    const float subTracking = subSize * 0.45f;
+    const float sw = SpacedTextWidth(font, subSize, sub, subTracking);
+    DrawOutlinedText(dl, font, subSize, ImVec2((W - sw) * 0.5f, H * 0.66f),
+        col(subTint.x, subTint.y, subTint.z, blink), col(0.0f, 0.0f, 0.0f, 0.6f * blink),
+        1.5f * s, sub, subTracking);
 
     ImGui::End();
     ImGui::PopStyleVar();
@@ -825,7 +977,7 @@ void GameScene::UpdateKillCam(float dt)
     effects.EmitBurningTrail(killCam.prevPos, killCam.pos, killCam.vel);
 
     water.UpdateVapor(wdt);
-    exhaust.Update(wdt, 0.0f);
+    exhaust.Update(planeExhaust, wdt, 0.0f);
 
     // カメラ：残骸の周りを回り込みながら寄る。終盤ほどゆっくりになるease-out
     const float u = (std::min)(1.0f, killCam.timer / p.duration);
@@ -917,7 +1069,7 @@ void GameScene::UpdateClearFlyOff(float dt)
 
     clearFlyOff.speed = (std::min)(p.maxSpeed, clearFlyOff.speed + p.accel * dt);
     plane.UpdateFlyOff(dt, clearFlyOff.speed);
-    exhaust.Update(dt, 1.0f);   // 噴射炎を全開にする
+    exhaust.Update(planeExhaust, dt, 1.0f);   // 噴射炎を全開にする
 
     const XMFLOAT3 pp = plane.GetPosition();
     const float follow = 1.0f - expf(-p.lookSmooth * dt);
@@ -969,7 +1121,7 @@ void GameScene::UpdateResult(float dt)
     else
     {
     // 決着後はスロットルを戻し、炎を通常サイズへ縮める
-    exhaust.Update(dt, 0.0f);
+    exhaust.Update(planeExhaust, dt, 0.0f);
 
     // 決着時の半径・高さから、定常の周回軌道へ螺旋を描いて寄せる
     float t = resultTimer / resultBlendDuration;
@@ -1114,6 +1266,7 @@ void GameScene::UpdateTitle(float dt)
     // 自機は思考役(TitlePilot)が決めた方向へ飛ぶ。Updateではなく専用の関数を使うことで、
     // タイトル中にキー入力が効いてしまうのを防いでいる。
     // 射撃(fire)はまだ武器へつないでいない。タイトルで当たり判定を回す段階でつなぐ
+    float planeThrottle = titlePlaneMinThrottle;
     {
         // ときどき機体をカメラのそばへ通す。カメラの視線の少し先・少し横の点を通らせる
         titleFlybyTimer -= dt;
@@ -1146,6 +1299,12 @@ void GameScene::UpdateTitle(float dt)
         const TitlePilotOutput out = titlePilot.Update(
             dt, plane.GetPosition(), plane.GetVelocity(), aim, enemies, tti, threatPos);
         plane.UpdateTitleCombat(dt, out.desiredDir, out.speed, out.startRoll);
+
+        // 炎の長さはデモの速度に合わせる。巡航でも消えないよう下限を設ける
+        const float lo = titlePilot.params.cruiseSpeed;
+        const float hi = titlePilot.params.boostSpeed;
+        const float t = (std::min)(1.0f, (std::max)(0.0f, (out.speed - lo) / (std::max)(hi - lo, 0.001f)));
+        planeThrottle = titlePlaneMinThrottle + (1.0f - titlePlaneMinThrottle) * t;
     }
 
     // 敵はプレイ中と同じ攻撃ルーチンで自機を狙う。
@@ -1171,7 +1330,9 @@ void GameScene::UpdateTitle(float dt)
     plane.hp = plane.maxHp;   // タイトルでは落とさない。被弾の見た目だけ出す
     HandleHitEvents();
 
-    exhaust.Update(dt, 0.0f);
+    exhaust.Update(planeExhaust, dt, planeThrottle);
+    for (auto& e : enemies)
+        enemyExhaust.Update(e.exhaust, dt, EnemyExhaustThrottle(e, enemyMinThrottle));
 
     // フレーミングは移動後の位置で計算する
     UpdateTitleFraming(dt);
@@ -1262,7 +1423,7 @@ void GameScene::UpdateStartIntro(float dt)
     float throttle = 0.0f;
     if (s.step == StartIntroState::Step::Rush && p.rushSpeed > plane.idleSpeed)
         throttle = (s.speed - plane.idleSpeed) / (p.rushSpeed - plane.idleSpeed);
-    exhaust.Update(dt, throttle);
+    exhaust.Update(planeExhaust, dt, throttle);
 
     const XMFLOAT3 pp = plane.GetPosition();
     auto lerp3 = [](const XMFLOAT3& a, const XMFLOAT3& b, float t)
@@ -2094,7 +2255,7 @@ void GameScene::UpdatePlaying(float dt)
     PROFILE_END();
 
     // 炎はパーティクルではなく1つの円錐メッシュ。長さだけを更新する
-    exhaust.Update(wdt, plane.IsBoosting() ? 1.0f : 0.0f);
+    exhaust.Update(planeExhaust, wdt, plane.IsBoosting() ? 1.0f : 0.0f);
 
 
     // シーンを切り替えず、同じ世界のままResultフェーズへ入る。
@@ -2141,7 +2302,7 @@ void GameScene::UpdateFalling(float dt)
         e.UpdatePatrolOnly(dt);
 
     water.UpdateVapor(dt);
-    exhaust.Update(dt, 0.0f);
+    exhaust.Update(planeExhaust, dt, 0.0f);
 
     const XMFLOAT3 planePos = plane.GetPosition();
 
@@ -2447,9 +2608,22 @@ void GameScene::Render()
     PROFILE_BEGIN(u8"噴射炎");
     if (drawExhaust)
     {
-        exhaust.Draw(renderer, nozzles, engineCount,plane.GetRotation(),
+        exhaust.Draw(renderer, planeExhaust, nozzles, engineCount, plane.GetRotation(),
                      camera.GetViewMatrix(),
                      proj);
+    }
+    // 敵機の炎はタイトル中だけ。状態は各Enemyが持ち、メッシュはenemyExhaustを使い回す
+    if (phase == Phase::Title)
+    {
+        for (const auto& e : enemies)
+        {
+            if (e.isDestroyed) continue;
+            XMFLOAT3 nozzle;
+            XMStoreFloat3(&nozzle, XMLoadFloat3(&e.position) +
+                XMVector3Rotate(XMLoadFloat3(&enemyEngineOffset), e.rotation));
+            enemyExhaust.Draw(renderer, e.exhaust, &nozzle, 1, e.rotation,
+                              camera.GetViewMatrix(), proj);
+        }
     }
     PROFILE_END();
 
@@ -2484,7 +2658,7 @@ void GameScene::Render()
     PROFILE_BEGIN(u8"疾走ブラー");
     renderer.ResolveScene(engineScreenUV.x, engineScreenUV.y,
                           (phase == Phase::Playing && engineOnScreen)
-                              ? exhaust.GetBoostAmount() : 0.0f,
+                              ? exhaust.GetBoostAmount(planeExhaust) : 0.0f,
                           speedBlurSettings);
     PROFILE_END();
 
@@ -2521,14 +2695,12 @@ void GameScene::Render()
     // 文字は3D世界の上に重ねる
     if (phase == Phase::Title || phase == Phase::StartIntro)
     {
-        DrawOverlayText("BlackImpulse", "PRESS  ENTER", titleTextAlpha, 1.0f, 1.0f, 1.0f);
+        DrawOverlayText(OverlayStyle::Title, titleTextAlpha);
     }
     else if (phase == Phase::Result)
     {
-        if (resultKind == ResultKind::Clear)
-            DrawOverlayText("CLEAR", "PRESS  ENTER", resultTextAlpha, 1.0f, 1.0f, 1.0f);
-        else
-            DrawOverlayText("GAME OVER", "PRESS  ENTER", resultTextAlpha, 1.0f, 0.35f, 0.30f);
+        DrawOverlayText(resultKind == ResultKind::Clear ? OverlayStyle::Clear : OverlayStyle::GameOver,
+                        resultTextAlpha);
     }
 
     PROFILE_BEGIN(u8"ImGui描画");

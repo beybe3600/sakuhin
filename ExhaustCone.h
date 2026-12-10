@@ -2,6 +2,7 @@
 #include <d3d11.h>
 #include <DirectXMath.h>
 #include "Renderer.h"
+#include "ExhaustState.h"
 
 using namespace DirectX;
 
@@ -15,6 +16,10 @@ using namespace DirectX;
 //
 // メッシュは半径1・長さ1で作り、実寸はworld行列のスケールで決める。
 // 円錐は -Z 方向へ伸びるので、機体の回転をそのまま掛ければ後方を向く。
+//
+// このクラスは「形と見た目の設定」だけを持ち、炎の今の長さなどの状態は持たない。
+// 状態は機体ごとに ExhaustState として持ち、Update/Draw に渡す。
+// これで1つのメッシュを何機でも使い回せる(enemyModel 1つで全敵機を描くのと同じ)
 class ExhaustCone
 {
 public:
@@ -27,14 +32,14 @@ public:
 
     bool Create(Renderer& renderer);
 
-    // throttle は 0.0(通常) ～ 1.0(ブースト)
-    void Update(float dt, float throttle);
+    // stateを進める。throttle は 0.0(通常) ～ 1.0(ブースト)
+    void Update(ExhaustState& state, float dt, float throttle) const;
 
-    // nozzles に渡したすべてのノズル位置へ、同じメッシュを描く
-    void Draw(Renderer& renderer,
+    // nozzles に渡したすべてのノズル位置へ、stateの長さで同じメッシュを描く
+    void Draw(Renderer& renderer, const ExhaustState& state,
               const XMFLOAT3* nozzles, int nozzleCount,
               XMVECTOR planeRotation,
-              const XMMATRIX& view, const XMMATRIX& proj);
+              const XMMATRIX& view, const XMMATRIX& proj) const;
 
     // ---- 調整用 ----
     float radius = 0.32f;         // 円錐の半径（機体の幅6.74に対する太さ）
@@ -52,18 +57,12 @@ public:
     XMFLOAT3 colorNear = { 0.6f, 0.8f, 1.0f };  // ノズル側（青白）
     XMFLOAT3 colorFar = { 1.0f, 0.45f, 0.1f };  // 先端側（オレンジ）
 
-    float GetCurrentLength() const { return currentLength; }
     // 炎が通常時からブースト時の長さまで、どこまで伸びているか(0〜1)。
     // 疾走ブラーなど、炎と同じタイミングで出したい演出の強さに使う
-    float GetBoostAmount() const;
+    float GetBoostAmount(const ExhaustState& state) const;
 
 private:
     ID3D11Buffer* vertexBuffer = nullptr;
     ID3D11Buffer* indexBuffer = nullptr;
     UINT indexCount = 0;
-
-    float currentLength = 0.0f;
-    float elapsed = 0.0f;
-    float spool = 0.0f;           // エンジンの回り具合 0〜1。throttleを遅れて追う
-    float startHoldTime = 0.0f;   // 炎が消えている状態で入力が続いている時間
 };

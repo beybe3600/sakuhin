@@ -64,63 +64,62 @@ bool ExhaustCone::Create(Renderer& renderer)
     if (FAILED(renderer.device->CreateBuffer(&ibd, &iinit, &indexBuffer)))
         return false;
 
-    currentLength = idleLength;
     return true;
 }
 
-void ExhaustCone::Update(float dt, float throttle)
+void ExhaustCone::Update(ExhaustState& s, float dt, float throttle) const
 {
-    elapsed += dt;
+    s.elapsed += dt;
 
     if (throttle < 0.0f) throttle = 0.0f;
     if (throttle > 1.0f) throttle = 1.0f;
 
     // 入力をそのまま長さにすると、押すたびに炎が飛び出して引っ込む。
     // エンジンの回転のようにspoolを遅れて追わせ、消えている状態からは少し待ってから点ける
-    const bool lit = spool > 0.001f;
-    if (throttle > spool)
+    const bool lit = s.spool > 0.001f;
+    if (throttle > s.spool)
     {
         // 炎が残っているうちの押し直しは待たずに再び上げる
-        if (!lit) startHoldTime += dt;
-        if (lit || startHoldTime >= startDelay)
+        if (!lit) s.startHoldTime += dt;
+        if (lit || s.startHoldTime >= startDelay)
         {
             float rate = (spoolUpTime > 0.0f) ? dt / spoolUpTime : 1.0f;
-            spool = (std::min)(throttle, spool + rate);
+            s.spool = (std::min)(throttle, s.spool + rate);
         }
     }
     else
     {
-        startHoldTime = 0.0f;
+        s.startHoldTime = 0.0f;
         float rate = (spoolDownTime > 0.0f) ? dt / spoolDownTime : 1.0f;
-        spool = (std::max)(throttle, spool - rate);
+        s.spool = (std::max)(throttle, s.spool - rate);
     }
     // 出始めを特にゆっくりにする
-    float eased = spool * spool * (3.0f - 2.0f * spool);
+    float eased = s.spool * s.spool * (3.0f - 2.0f * s.spool);
 
     // 長さはプロジェクト共通のフレームレート非依存な指数補間で寄せる
     float targetLength = idleLength + (boostLength - idleLength) * eased;
-    currentLength += (targetLength - currentLength) * (1.0f - expf(-lengthSmooth * dt));
+    s.currentLength += (targetLength - s.currentLength) * (1.0f - expf(-lengthSmooth * dt));
 }
 
-float ExhaustCone::GetBoostAmount() const
+float ExhaustCone::GetBoostAmount(const ExhaustState& s) const
 {
     // 通常時とブースト時の長さが同じだと割れないので、伸び具合は0とみなす
     float range = boostLength - idleLength;
     if (range <= 0.001f) return 0.0f;
-    float t = (currentLength - idleLength) / range;
+    float t = (s.currentLength - idleLength) / range;
     return (std::max)(0.0f, (std::min)(1.0f, t));
 }
 
-void ExhaustCone::Draw(Renderer& renderer,
+void ExhaustCone::Draw(Renderer& renderer, const ExhaustState& s,
                        const XMFLOAT3* nozzles, int nozzleCount,
                        XMVECTOR planeRotation,
-                       const XMMATRIX& view, const XMMATRIX& proj)
+                       const XMMATRIX& view, const XMMATRIX& proj) const
 {
     if (!vertexBuffer || !indexBuffer || nozzleCount <= 0) return;
 
     // 長さ0付近では円錐が潰れてノズルに円盤が残るので、短いうちは明るさごと落とす。
     // 急に消すとブースト開始時にパッと現れるため、長さに合わせて0から上げる
-    float fade = (fadeInLength > 0.0f) ? currentLength / fadeInLength : 1.0f;
+    float fade = (fadeInLength > 0.0f) ? s.currentLength / fadeInLength : 1.0f;
     if (fade > 1.0f) fade = 1.0f;
     if (fade <= 0.001f) return;
 
@@ -129,14 +128,14 @@ void ExhaustCone::Draw(Renderer& renderer,
     for (int i = 0; i < nozzleCount; i++)
     {
         // ノズルごとに位相をずらし、3基が揃って点滅しないようにする
-        float phase = (float)i * 2.1f;
+        float phase = s.flickerPhase + (float)i * 2.1f;
         float flicker = 1.0f
-            + sinf(elapsed * flickerSpeed + phase) * flickerAmount
-            + sinf(elapsed * (flickerSpeed * 1.8f) + phase * 2.0f) * (flickerAmount * 0.5f);
+            + sinf(s.elapsed * flickerSpeed + phase) * flickerAmount
+            + sinf(s.elapsed * (flickerSpeed * 1.8f) + phase * 2.0f) * (flickerAmount * 0.5f);
 
         MatrixBuffer mb;
         mb.world = XMMatrixTranspose(
-            XMMatrixScaling(radius, radius, currentLength * flicker) * rot *
+            XMMatrixScaling(radius, radius, s.currentLength * flicker) * rot *
             XMMatrixTranslation(nozzles[i].x, nozzles[i].y, nozzles[i].z));
         mb.view = XMMatrixTranspose(view);
         mb.proj = XMMatrixTranspose(proj);

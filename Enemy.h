@@ -4,6 +4,7 @@
 #include <algorithm>
 #include "Bullet.h"
 #include "MissileTypes.h"
+#include "ExhaustState.h"
 using namespace DirectX;
 
 enum class EnemyState
@@ -47,6 +48,10 @@ public:
     bool explosionSpawned = false;
     XMFLOAT3 halfExtent = { 3.4f, 1.0f, 2.7f };
     int hp = 10;
+
+    // 噴射炎の今の状態。値を持つだけで、強さはGameSceneが決め、描画もGameSceneが行う
+    // (Enemy自身は炎の描き方を知らない)
+    ExhaustState exhaust;
 
     // ===== 巡回エリア設定 =====
     XMFLOAT3 patrolCenter = { 0.0f, 10.0f, 80.0f }; // 巡回の中心点

@@ -313,7 +313,7 @@ void GameScene::DrawEnemyDebugUI()
 
 void GameScene::DrawSpeedBlurDebugUI()
 {
-    ImGui::Text(u8"現在の強さ : %.2f", exhaust.GetBoostAmount());
+    ImGui::Text(u8"現在の強さ : %.2f", exhaust.GetBoostAmount(planeExhaust));
     ImGui::TextUnformatted(u8"（噴射炎の伸び具合に連動。出方は「噴射炎」タブの始動で調整）");
 
     ImGui::SeparatorText(u8"流れる範囲");
@@ -432,7 +432,7 @@ void GameScene::DrawWeaponDebugUI()
 void GameScene::DrawExhaustDebugUI()
 {
     // ここが 0.00 のままなら、描画以前にメッシュ生成が失敗している
-    ImGui::Text(u8"現在の長さ : %.2f", exhaust.GetCurrentLength());
+    ImGui::Text(u8"現在の長さ : %.2f", planeExhaust.currentLength);
 
     ImGui::SeparatorText(u8"大きさ");
     ImGui::DragFloat(u8"半径", &exhaust.radius, 0.01f, 0.0f, 3.0f);
