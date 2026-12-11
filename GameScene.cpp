@@ -9,24 +9,70 @@
 
 namespace
 {
+    // ---- 表示用の書体の加工 ----
+    // フォントを同梱せずに、Windows標準のBahnschrift(細めのDIN系)を
+    // 「太く・幅を詰めて・少し前傾した」HUD風の字形に寄せる。
+    // ImGuiでは字形そのものを変えられないため、太さは横へずらした重ね描きで出し、
+    // 幅と傾きは描いた後の頂点を変形して出す
+    constexpr float kDisplayCondense = 0.84f;   // 横幅の倍率。1で元の幅
+    constexpr float kDisplaySlant    = 0.12f;   // 前傾の強さ(文字の高さに対して上端が右へ寄る割合)。0で直立
+    constexpr float kDisplayBold     = 0.035f;  // 太らせる量(文字サイズに対する割合)。0で元の太さ
+    constexpr int   kDisplayBoldMaxSteps = 8;   // 重ね描きの最大枚数-1。大きな画面で描きすぎないための上限
+
+    // 重ね描きしたときに、文字の内側が元の1枚と同じ濃さになるよう1枚あたりの不透明度を下げる。
+    // n枚重ねた不透明度は 1-(1-a)^n なので、その逆を取る。
+    // そのままだとフェードや光のにじみが重ねた枚数ぶん濃くなってしまう
+    ImU32 SplitAlpha(ImU32 col, int copies)
+    {
+        const float a = ((col >> IM_COL32_A_SHIFT) & 0xFF) / 255.0f;
+        const float each = 1.0f - powf(1.0f - a, 1.0f / (float)copies);
+        return (col & ~IM_COL32_A_MASK) | ((ImU32)(each * 255.0f + 0.5f) << IM_COL32_A_SHIFT);
+    }
+
+    // 1文字ぶんの送り幅。太らせたぶんだけ広げる(加工前の幅)
+    float GlyphAdvance(ImFont* font, float size, const char* p)
+    {
+        return font->CalcTextSizeA(size, FLT_MAX, 0.0f, p, p + 1).x + size * kDisplayBold;
+    }
+
     // 字間を空けて1文字ずつ描く。ImGuiのAddTextには字間の指定がないため。
     // 英字(ASCII)だけを想定し、1バイトを1文字として扱う
+    // 返す幅は加工後(幅を詰めた後)の値。中央寄せはこの値で計算する
     float SpacedTextWidth(ImFont* font, float size, const char* text, float tracking)
     {
         float w = 0.0f;
         int count = 0;
         for (const char* p = text; *p; ++p, ++count)
-            w += font->CalcTextSizeA(size, FLT_MAX, 0.0f, p, p + 1).x;
-        return (count > 1) ? w + tracking * (count - 1) : w;
+            w += GlyphAdvance(font, size, p);
+        if (count > 1) w += tracking * (count - 1);
+        return w * kDisplayCondense;
     }
 
     void DrawSpacedText(ImDrawList* dl, ImFont* font, float size, ImVec2 pos, ImU32 col,
                         const char* text, float tracking)
     {
+        const int vtxStart = dl->VtxBuffer.Size;
+
+        // 太らせる。1px刻みで横へずらして重ね、縦の線を太くする(隙間が出ないよう1pxより粗くしない)
+        const float bold = size * kDisplayBold;
+        const int steps = (std::min)(kDisplayBoldMaxSteps, (std::max)(1, (int)ceilf(bold)));
+        const ImU32 each = SplitAlpha(col, steps + 1);
+
+        float x = pos.x;
         for (const char* p = text; *p; ++p)
         {
-            dl->AddText(font, size, pos, col, p, p + 1);
-            pos.x += font->CalcTextSizeA(size, FLT_MAX, 0.0f, p, p + 1).x + tracking;
+            for (int i = 0; i <= steps; i++)
+                dl->AddText(font, size, ImVec2(x + bold * i / steps, pos.y), each, p, p + 1);
+            x += GlyphAdvance(font, size, p) + tracking;
+        }
+
+        // 描いた頂点を変形する。左端を基準に幅を詰め、文字の縦の中ほどを軸に前傾させる。
+        // 縁取りやにじみでずらして描いた分も同じ変形になるので、ずれ幅はそのまま保たれる
+        const float pivotY = pos.y + size * 0.55f;
+        for (int i = vtxStart; i < dl->VtxBuffer.Size; i++)
+        {
+            ImVec2& v = dl->VtxBuffer[i].pos;
+            v.x = pos.x + (v.x - pos.x) * kDisplayCondense + (pivotY - v.y) * kDisplaySlant;
         }
     }
 
@@ -1149,7 +1195,8 @@ void GameScene::UpdateResult(float dt)
     // 文字はカメラが寄り始めてから浮かび上がらせる
     resultTextAlpha = (std::min)(1.0f, resultTimer / resultTextFadeIn);
 
-    bool enterHeld = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
+    // 調整モード中はEnterをImGuiの入力欄(数値の確定など)に使うので、画面を進めない
+    bool enterHeld = !adjustMode && (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
     if (enterHeld && !prevEnterState)
     {
         RequestSceneChange(SceneID::Title); // 新しいGameSceneが作られ、タイトルから始まる
@@ -1342,7 +1389,8 @@ void GameScene::UpdateTitle(float dt)
     GetTitleCameraPose(eye, lookAt);
     camera.SetPose(eye, lookAt);
 
-    bool enterHeld = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
+    // 調整モード中はEnterをImGuiの入力欄(数値の確定など)に使うので、画面を進めない
+    bool enterHeld = !adjustMode && (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
     if (enterHeld && !prevEnterState)
     {
         // デモの攻撃をプレイへ持ち越さない。飛んでいる弾を消し、敵を巡回へ戻す
@@ -1411,7 +1459,8 @@ void GameScene::UpdateStartIntro(float dt)
 
     // 演出中にもう一度Enterを押したら、収まりの段階まで飛ばす。
     // タイトルでの押しっぱなしはprevEnterStateが真のままなので反応しない
-    const bool enterHeld = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
+    // 調整モード中はEnterをImGuiの入力欄(数値の確定など)に使うので、画面を進めない
+    const bool enterHeld = !adjustMode && (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
     const bool skip = enterHeld && !prevEnterState;
     prevEnterState = enterHeld;
 
@@ -1532,8 +1581,9 @@ void GameScene::UpdateWeaponInput()
 
     triggerPressed = KeyPressed(VK_LBUTTON);
 
-    // 調整モードの切り替え。タイトル・リザルトではEnterが別の意味を持つのでプレイ中だけ
-    if (KeyPressed(VK_RETURN) && phase == Phase::Playing)
+    // 調整モードの切り替え。Enterはタイトル・リザルトで画面を進めるのに使うので、別のキーにする。
+    // タイトルからでも調整できるよう、フェーズに関係なく切り替える
+    if (KeyPressed(VK_F1))
     {
         // 入力は相対移動量で、調整モード中の分はOnMouseDeltaで捨てているので、戻っても機首は飛ばない
         adjustMode = !adjustMode;

@@ -426,7 +426,7 @@ private:
     bool playerMissileFiredThisFrame = false; // Updateの頭で下ろし、撃ったら立てる
     bool enemyMissileFiredThisFrame  = false;
 
-    // プレイ中にEnterで切り替える調整モード。
+    // F1で切り替える調整モード(タイトル・プレイ中・リザルトのどこでも)。
     // カーソルを出してImGuiのデバッグウィンドウを触れるようにし、その間は機首操作と射撃を止める
     bool adjustMode = false;
 
