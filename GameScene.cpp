@@ -841,6 +841,7 @@ void GameScene::Update(float dt)
     const float wdt = dt * worldTimeScale;
     playerMissileFiredThisFrame = false;
     enemyMissileFiredThisFrame = false;
+    gunFiringThisFrame = false;
 
     sceneTime += wdt;
     UpdateWaveSim(wdt);
@@ -891,6 +892,7 @@ void GameScene::UpdateAudio()
     s.playerMissileFired = playerMissileFiredThisFrame;
     s.enemyMissileFired  = enemyMissileFiredThisFrame;
     s.boosting           = plane.IsBoosting();
+    s.gunFiring          = gunFiringThisFrame;
     audio.Update(s);
 }
 
@@ -2155,6 +2157,7 @@ void GameScene::UpdatePlaying(float dt)
     // weapon.Update()自体は毎フレーム呼ぶので、切り替えても飛んでいる弾は進み続ける
     bool triggerHeld = !adjustMode && (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
     bool firing = triggerHeld && (currentWeapon == WeaponType::Gun);
+    gunFiringThisFrame = firing;
     XMVECTOR forwardV = plane.GetAimDirection();
 
     XMFLOAT3 planePos = plane.GetPosition();

@@ -23,6 +23,7 @@ namespace
         { L"Assets/Sound/SE/explosion.wav",      1.0f, 4, false },  // Explosion。敵が続けて落ちても重ねて鳴らせるよう多めに
         { L"Assets/Sound/SE/missile_launch.wav", 0.8f, 4, false },  // MissileLaunch。自機と敵の分
         { L"Assets/Sound/SE/boost.wav",          0.6f, 1, true  },  // Boost
+        { L"Assets/Sound/SE/gun_fire.wav",       0.7f, 1, true  },  // GunFire
     };
     static_assert(_countof(seTable) == (size_t)SeId::Count, "seTableをSeIdと同じ数・同じ順に並べる");
 

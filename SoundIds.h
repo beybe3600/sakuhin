@@ -8,6 +8,7 @@ enum class SeId
     Explosion,      // 撃墜(自機・敵)
     MissileLaunch,  // ミサイルの発射(自機・敵)
     Boost,          // 自機のブースト中(ループ)
+    GunFire,        // 自機の機銃を撃っている間(ループ)
 
     Count
 };

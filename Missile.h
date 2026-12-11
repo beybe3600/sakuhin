@@ -71,8 +71,8 @@ public:
 
     // ロック距離は敵のfireRange(45)より少し外に置く。
     // ロック完了までに敵の射程へ入るので、一方的に撃てる作業にならない。
-    float lockRange = 140.0f;
-    float loseLockRange = 180.0f;            // 一度掴んだらここまで粘る(ヒステリシス)
+    float lockRange = 350.0f;
+    float loseLockRange = 400.0f;            // 一度掴んだらここまで粘る(ヒステリシス)
     float lockHalfAngle = XM_PI / 3.0f;      // 60度。真後ろの敵を拾わないための前方条件
     float loseLockHalfAngle = XM_PI * 5.0f / 12.0f;  // 75度
     float lockTime = 1.2f;                   // これだけ捉え続けるとLocked

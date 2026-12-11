@@ -425,6 +425,7 @@ private:
     void UpdateAudio();                      // Updateの最後に呼ぶ。今フレームの状態を集めてaudioへ渡す
     bool playerMissileFiredThisFrame = false; // Updateの頭で下ろし、撃ったら立てる
     bool enemyMissileFiredThisFrame  = false;
+    bool gunFiringThisFrame          = false; // 機銃を選んで左クリックを押している間true
 
     // F1で切り替える調整モード(タイトル・プレイ中・リザルトのどこでも)。
     // カーソルを出してImGuiのデバッグウィンドウを触れるようにし、その間は機首操作と射撃を止める
