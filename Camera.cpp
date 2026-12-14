@@ -244,16 +244,27 @@ void Camera::Zoom(float delta)
     distance = (std::max)(6.0f, (std::min)(40.0f, distance));
 }
 
-void Camera::UpdateFov(float speedRatio, float dt)
+void Camera::UpdateFov(float speedRatio, float dt, bool atTopSpeed)
 {
     speedRatio = (std::max)(0.0f, (std::min)(1.0f, speedRatio));
     float targetFov = fovNormal + (fovBoost - fovNormal) * speedRatio;
     float t = 1.0f - expf(-fovSmoothSpeed * dt);
     fovY += (targetFov - fovY) * t;
+    UpdateFovKick(atTopSpeed, dt);
 }
 
 void Camera::UpdateFovTo(float targetDeg, float dt)
 {
     float t = 1.0f - expf(-fovSmoothSpeed * dt);
     fovY += (targetDeg - fovY) * t;
+    // 演出中は最高速の段を畳む。決着の瞬間に段が残ったまま固まらないようにする
+    UpdateFovKick(false, dt);
+}
+
+void Camera::UpdateFovKick(bool on, float dt)
+{
+    // 広げるときは一気に、戻すときはゆっくり。速さを分けて「ボッ」と広がる感じを出す
+    const float speed = on ? fovKickInSpeed : fovKickOutSpeed;
+    const float target = on ? 1.0f : 0.0f;
+    fovKick01 += (target - fovKick01) * (1.0f - expf(-speed * dt));
 }

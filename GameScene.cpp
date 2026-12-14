@@ -202,6 +202,7 @@ void GameScene::Init()
     ceilingTimer = 0.0f;
     ceilingDanger = 0.0f;
     damageFlash = 0.0f;
+    hitMarkTimer = 0.0f;
     ResetDodge();
     audio.Reset();
 
@@ -712,6 +713,93 @@ void GameScene::DrawDodgeHud(const XMMATRIX& view)
         dl->AddRect(ImVec2(cx - 70.0f, top), ImVec2(cx + 70.0f, top + 52.0f), keyCol, 6.0f, 0, 3.0f);
         const ImVec2 ks = font->CalcTextSizeA(30.0f, FLT_MAX, 0.0f, "SPACE");
         dl->AddText(font, 30.0f, ImVec2(cx - ks.x * 0.5f, top + 11.0f), keyCol, "SPACE");
+    }
+}
+
+// 敵機銃の警告。ミサイル警報(赤い三角)と見分けられるよう、色はオレンジ、形は円周上の弧にする
+void GameScene::DrawGunWarningHud(const XMMATRIX& view, const XMMATRIX& proj)
+{
+    ImGuiIO& io = ImGui::GetIO();
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    const ImVec2 sz = io.DisplaySize;
+    const float time = (float)ImGui::GetTime();   // 点滅は実時間
+    ImFont* font = ImGui::GetFont();
+    const ImVec2 c(sz.x * 0.5f, sz.y * 0.5f);
+    const float R = (std::min)(sz.x, sz.y) * 0.36f;   // ミサイルの三角(0.32)より外側
+    hitMarkTimer = (std::max)(0.0f, hitMarkTimer - io.DeltaTime);
+
+    // 世界の点が、画面中心から見て上を0・右回りを正としたどの角度にあるか
+    auto AngleOf = [&](const XMFLOAT3& p) {
+        const XMVECTOR v = XMVector3TransformCoord(XMLoadFloat3(&p), view);
+        return atan2f(XMVectorGetX(v), XMVectorGetY(v));
+    };
+    // 円周上の弧。ImGuiの角度は右が0・下回りが正なので、上を0にした角度から-90度ずらす
+    auto Arc = [&](float ang, float halfWidth, float radius, ImU32 col, float thickness) {
+        const float a = ang - XM_PIDIV2;
+        dl->PathArcTo(c, radius, a - halfWidth, a + halfWidth, 16);
+        dl->PathStroke(col, 0, thickness);
+    };
+
+    // ---- 狙っている敵 ----
+    const XMFLOAT3 planePos = plane.GetPosition();
+    const XMVECTOR ppos = XMLoadFloat3(&planePos);
+    bool anyAimed = false;
+    for (const auto& e : enemies)
+    {
+        if (e.isDestroyed || e.state != EnemyState::Attack) continue;
+        if (e.GetAttackPhase() != AttackPhase::Engage) continue;
+
+        const XMVECTOR toPlayer = ppos - XMLoadFloat3(&e.position);
+        const float dist = XMVectorGetX(XMVector3Length(toPlayer));
+        const float range = e.fireRange * gunWarnParams.rangeMul;
+        if (dist > range || dist < 0.0001f) continue;
+
+        const XMVECTOR forward = XMVector3Rotate(XMVectorSet(0.0f, 0.0f, 1.0f, 0.0f), e.rotation);
+        const float cosAim = XMVectorGetX(XMVector3Dot(forward, toPlayer / dist));
+        const float cosLimit = cosf(e.fireHalfAngle * gunWarnParams.angleMul);
+        if (cosAim < cosLimit) continue;
+        anyAimed = true;
+
+        // 近いほど・正面に捉えているほど濃くする
+        const float near01 = 1.0f - dist / range;
+        const float aim01  = (cosAim - cosLimit) / (std::max)(1.0f - cosLimit, 0.0001f);
+        const float pulse  = 0.7f + 0.3f * sinf(time * 12.0f);
+        const int alpha = (int)(255.0f * (0.45f + 0.55f * (std::max)(near01, aim01)) * pulse);
+        const ImU32 orange = IM_COL32(255, 150, 30, alpha);
+
+        // 画面内に見えている敵は機体をひし形で囲む。見えていなければ方向の弧を出す
+        const XMVECTOR vp = XMVector3TransformCoord(XMLoadFloat3(&e.position), view);
+        bool drawn = false;
+        if (XMVectorGetZ(vp) > 0.0f)
+        {
+            const XMVECTOR cp = XMVector3TransformCoord(vp, proj);
+            const float sx = (XMVectorGetX(cp) * 0.5f + 0.5f) * sz.x;
+            const float sy = (-XMVectorGetY(cp) * 0.5f + 0.5f) * sz.y;
+            if (sx > 0.0f && sx < sz.x && sy > 0.0f && sy < sz.y)
+            {
+                const float s = 22.0f;
+                dl->AddQuad(ImVec2(sx, sy - s), ImVec2(sx + s, sy), ImVec2(sx, sy + s), ImVec2(sx - s, sy), orange, 2.5f);
+                drawn = true;
+            }
+        }
+        if (!drawn)
+            Arc(AngleOf(e.position), 0.22f, R, orange, 6.0f);
+    }
+
+    if (anyAimed && fmodf(time, 0.5f) < 0.35f)
+    {
+        const char* text = u8"機銃警告";
+        const float fs = 26.0f;
+        const ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, text);
+        // ミサイル警報(画面高さの0.2)と重ならないよう少し上に出す
+        dl->AddText(font, fs, ImVec2((sz.x - ts.x) * 0.5f, sz.y * 0.14f), IM_COL32(255, 150, 30, 255), text);
+    }
+
+    // ---- 被弾方向 ----
+    if (hitMarkTimer > 0.0f)
+    {
+        const float k = hitMarkTimer / gunWarnParams.hitMarkTime;
+        Arc(AngleOf(lastHitFrom), 0.35f, R + 10.0f, IM_COL32(255, 40, 40, (int)(230.0f * k)), 10.0f);
     }
 }
 
@@ -1525,6 +1613,7 @@ void GameScene::UpdateStartIntro(float dt)
             ceilingTimer = 0.0f;
             ceilingDanger = 0.0f;
             damageFlash = 0.0f;
+            hitMarkTimer = 0.0f;
             ResetDodge();
             // 画面のカメラは追従カメラと同じ姿勢になっているので、リセットせずにそのまま引き継ぐ。
             // ResetFollowを呼ぶと、速度ぶんの距離の遅れを捨てた定位置へ飛んでしまう
@@ -2026,6 +2115,9 @@ void GameScene::HandleHitEvents()
         case HitEvent::Kind::PlayerHit:
             // 1フレームに複数発当たっても、上限(shakeMax)があるので揺れすぎない
             camera.AddShake(shakeOnPlayerHit);
+            // 弾の進行方向を逆にたどった点を、被弾方向マーカーの向きに使う
+            lastHitFrom = { ev.pos.x - ev.dir.x * 60.0f, ev.pos.y - ev.dir.y * 60.0f, ev.pos.z - ev.dir.z * 60.0f };
+            hitMarkTimer = gunWarnParams.hitMarkTime;
             break;
         case HitEvent::Kind::PlayerCeilingDamage:
             camera.AddShake(shakeOnCeilingDamage);
@@ -2128,6 +2220,25 @@ void GameScene::EmitMissileTrails()
         for (const Missile& m : e.missiles) emit(m);
 }
 
+Renderer::ShockRing GameScene::MakeSonicBoomRing() const
+{
+    Renderer::ShockRing ring;
+    const SonicBoomParams& p = sonicBoomParams;
+    if (sonicBoomTime < 0.0f || p.duration <= 0.0f) return ring;
+
+    const float t = (std::min)(sonicBoomTime / p.duration, 1.0f);
+    // 半径は出始めが速く、外へ行くほど緩む。「ボッ」と弾けて広がる感じにする
+    const float grow = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
+    // 強さは2乗で減らす。出始めの一瞬をはっきり見せ、消え際は目立たせない
+    const float fade = (1.0f - t) * (1.0f - t);
+
+    ring.radius = p.maxRadius * grow;
+    ring.width = p.widthStart + (p.widthEnd - p.widthStart) * t;
+    ring.distort = p.distort * fade;
+    ring.bright = p.bright * fade;
+    return ring;
+}
+
 void GameScene::UpdatePlaying(float dt)
 {
     // 世界側(自機・敵・弾・煙)はスロー時に遅くなる。カメラ・FOVは実時間のdtのまま
@@ -2150,7 +2261,20 @@ void GameScene::UpdatePlaying(float dt)
     // 巡航速度を0、ブースト速度を1として画角を決める。ImGuiで倍率1にしても0除算しないようガード
     const float boostSpeed = plane.baseSpeed * plane.boostMultiplier;
     const float speedRange = (std::max)(boostSpeed - plane.baseSpeed, 0.001f);
-    camera.UpdateFov((plane.GetCurrentSpeed() - plane.baseSpeed) / speedRange, dt);
+    // ブーストは徐々に加速するので、画角も実速度に沿って広がる。
+    // 最高速に届いた瞬間からは、もう一段広げてその角度を保つ
+    camera.UpdateFov((plane.GetCurrentSpeed() - plane.baseSpeed) / speedRange, dt,
+                     plane.IsAtTopSpeed());
+
+    // 最高速に届いた瞬間にソニックブームを出す。画角の段と同じく実時間で進める
+    const bool atTopSpeed = plane.IsAtTopSpeed();
+    if (atTopSpeed && !wasAtTopSpeed) sonicBoomTime = 0.0f;
+    wasAtTopSpeed = atTopSpeed;
+    if (sonicBoomTime >= 0.0f)
+    {
+        sonicBoomTime += dt;
+        if (sonicBoomTime >= sonicBoomParams.duration) sonicBoomTime = -1.0f;
+    }
     PROFILE_END();
 
     // 機銃はミサイル選択中は撃たない(ミサイルは下のTryFireで押した瞬間に撃つ)。
@@ -2711,8 +2835,12 @@ void GameScene::Render()
     PROFILE_BEGIN(u8"疾走ブラー");
     renderer.ResolveScene(engineScreenUV.x, engineScreenUV.y,
                           (phase == Phase::Playing && engineOnScreen)
-                              ? exhaust.GetBoostAmount(planeExhaust) : 0.0f,
-                          speedBlurSettings);
+                              ? exhaust.GetBoostAmount(planeExhaust)
+                                + camera.GetFovKick01() * topSpeedBlur
+                              : 0.0f,
+                          speedBlurSettings,
+                          (phase == Phase::Playing && engineOnScreen)
+                              ? MakeSonicBoomRing() : Renderer::ShockRing{});
     PROFILE_END();
 
     // ImGui UIを積む(実際の描画はここ)
@@ -2736,6 +2864,7 @@ void GameScene::Render()
         DrawWeaponHud();
         DrawCeilingWarning();
         DrawDodgeHud(camera.GetViewMatrix());
+        DrawGunWarningHud(camera.GetViewMatrix(), proj);
 
         // ロック枠はミサイルを選んでいる間だけ。常時出すと画面が散らかる
         if (currentWeapon == WeaponType::Missile)

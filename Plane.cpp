@@ -149,29 +149,33 @@ void Plane::UpdateMovement(float dt, bool forwardHeld, bool boost)
 
     speedLineTime += dt * (isBoosting ? 1.0f : 0.4f);
 
-    float speed = baseSpeed;
-    if (isBoosting) speed *= boostMultiplier;
-    float moveAmount = speed * dt;
+    // --- ブーストの加速・減速 ---
+    // 押した瞬間にブースト速度へ切り替えると、最高速に届いた瞬間が無くなる。
+    // 進み具合を0〜1で持ち、一定の割合で増減させる。
+    // 直線で寄せるので、最高速に届く瞬間がはっきり1フレームに決まる
+    if (isBoosting)
+    {
+        float rate = (boostAccelTime > 0.0f) ? dt / boostAccelTime : 1.0f;
+        boostSpeed01 = (std::min)(1.0f, boostSpeed01 + rate);
+    }
+    else
+    {
+        float rate = (boostDecelTime > 0.0f) ? dt / boostDecelTime : 1.0f;
+        boostSpeed01 = (std::max)(0.0f, boostSpeed01 - rate);
+    }
 
     // A/Dは旋回専用になったのでここでは読まない(UpdateBankが扱う)
     // Sの後退は廃止。速度が機首方向を向くと排気が前へ飛ぶため
 
-    // --- 移動量の集計 ---
-    XMFLOAT3 moveDelta = { 0.0f, 0.0f, 0.0f };
+    // Shift中はWを押していなくても巡航速度を土台に加速する。
+    // 未操作でも機体は止まらず、低速で前進し続ける
+    const float floorSpeed = (isBoosting || forwardHeld) ? baseSpeed : idleSpeed;
+    const float topSpeed = baseSpeed * boostMultiplier;
+    const float speed = floorSpeed + (topSpeed - floorSpeed) * boostSpeed01;
+    const float moveAmount = speed * dt;
 
-    // Shift中はWを押していなくてもブースト速度で前進する
-    if (isBoosting || forwardHeld) {
-        moveDelta.x += forward.x * moveAmount;
-        moveDelta.y += forward.y * moveAmount;
-        moveDelta.z += forward.z * moveAmount;
-    }
-    else {
-        // 未操作でも機体は止まらず、低速で前進し続ける
-        float idleAmount = idleSpeed * dt;
-        moveDelta.x += forward.x * idleAmount;
-        moveDelta.y += forward.y * idleAmount;
-        moveDelta.z += forward.z * idleAmount;
-    }
+    // --- 移動量の集計 ---
+    XMFLOAT3 moveDelta = { forward.x * moveAmount, forward.y * moveAmount, forward.z * moveAmount };
     position.x += moveDelta.x;
     position.y += moveDelta.y;
     position.z += moveDelta.z;
@@ -232,6 +236,7 @@ void Plane::UpdateAutoPilot(float dt, float scale)
     velocity = { forward.x * speedNow, forward.y * speedNow, forward.z * speedNow };
 
     isBoosting = false; // タイトル中は炎・煙・ズームブラーを出さない
+    boostSpeed01 = 0.0f;  // プレイ以外の速度は呼び出し側が決める。次のプレイは巡航から加速させる
 }
 
 void Plane::UpdateFlyOff(float dt, float speed)
@@ -257,6 +262,7 @@ void Plane::UpdateFlyOff(float dt, float speed)
     velocity = { forward.x * speed, forward.y * speed, forward.z * speed };
 
     isBoosting = false;   // 炎は排気コーンの出力で出す。ズームブラー・煙はプレイ中だけ
+    boostSpeed01 = 0.0f;
     boostBlurIntensity = (std::max)(boostBlurIntensity - dt * 3.0f, 0.0f);
 }
 
@@ -309,12 +315,14 @@ void Plane::UpdateTitleCombat(float dt, const XMFLOAT3& desiredDir, float speed,
     velocity = { forward.x * titleSpeed, forward.y * titleSpeed, forward.z * titleSpeed };
 
     isBoosting = false;   // 炎・煙・ズームブラーはプレイ中だけ(UpdateAutoPilotと同じ)
+    boostSpeed01 = 0.0f;
     boostBlurIntensity = (std::max)(boostBlurIntensity - dt * 3.0f, 0.0f);
 }
 
 void Plane::UpdateFalling(float dt)
 {
     isBoosting = false;
+    boostSpeed01 = 0.0f;
     boostBlurIntensity = (std::max)(boostBlurIntensity - dt * 3.0f, 0.0f);
 
     // 操縦は効かないので、撃墜時の速度に重力と空気抵抗だけを掛ける

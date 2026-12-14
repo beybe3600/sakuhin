@@ -31,6 +31,12 @@ cbuffer SpeedBlurCB : register(b0)
     float  g_BloomScale;    // ブルームは全段の和なので段数で割る
     float  g_Exposure;      // トーンマッピング前に掛ける露出
     float  g_ShoulderStart; // これ以下はそのまま。超えた明るさを1.0へ滑らかに寄せる
+
+    // 最高速に届いた瞬間のソニックブーム。g_Centerから広がる歪みのリング
+    float  g_RingRadius;    // リングの半径(画面の高さを1とした長さ)
+    float  g_RingWidth;     // 帯の半幅。この幅の中だけ歪む
+    float  g_RingDistort;   // 背景を外へ押しずらす量(UV)。0で歪みなし
+    float  g_RingBright;    // 帯の芯に足す白い縁の明るさ。0で縁なし
 };
 
 struct PSInput
@@ -92,9 +98,38 @@ float3 ToneMap(float3 c)
     return lerp(c, compressed, step(s, c));
 }
 
+// ソニックブームの帯の中だけ、サンプル位置を中心側へずらす。
+// 内側の景色が帯へ引き伸ばされるので、空気の壁に押しのけられたように見える。
+// rimには帯の芯ほど強い値(0..1)を返し、白い縁に使う
+float2 ShockRingUV(float2 uv, out float rim)
+{
+    rim = 0.0;
+    float2 result = uv;
+    if (g_RingDistort > 0.0 || g_RingBright > 0.0)
+    {
+        float2 toPixel = uv - g_Center;
+        float2 circ = float2(toPixel.x * g_Aspect, toPixel.y);
+        float  d = length(circ);
+        float  x = (d - g_RingRadius) / max(g_RingWidth, 1e-4);
+        if (abs(x) < 1.0 && d > 1e-4)
+        {
+            float bump = 0.5 + 0.5 * cos(x * 3.14159265);   // 帯の中心で1、端で0
+            float2 dirCirc = circ / d;
+            float2 dirUV = float2(dirCirc.x / g_Aspect, dirCirc.y);
+            result = uv - dirUV * (g_RingDistort * bump);
+            rim = bump * bump * bump;   // 歪みより細く鋭い縁にする
+        }
+    }
+    return result;
+}
+
 float4 main(PSInput input) : SV_TARGET
 {
-    float3 col = SpeedBlur(input.uv);
+    // 歪めてからブラーを掛けるので、リングもズームブラーで外へ流れて景色に馴染む
+    float rim;
+    float2 uv = ShockRingUV(input.uv, rim);
+    float3 col = SpeedBlur(uv);
+    col += rim * g_RingBright;
     float3 b = g_Bloom.Sample(g_Sampler, input.uv).rgb * g_BloomScale;
     col = lerp(col, b, g_BloomStrength);
     return float4(ToneMap(col), 1.0);

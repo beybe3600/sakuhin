@@ -1039,7 +1039,8 @@ void Renderer::RenderBloom()
     SetViewport();
 }
 
-void Renderer::ResolveScene(float centerX, float centerY, float intensity, const SpeedBlurSettings& settings)
+void Renderer::ResolveScene(float centerX, float centerY, float intensity, const SpeedBlurSettings& settings,
+                            const ShockRing& ring)
 {
     sceneResolved = true;
 
@@ -1071,6 +1072,10 @@ void Renderer::ResolveScene(float centerX, float centerY, float intensity, const
     cb.bloomScale = 1.0f / (float)bloomMipCount;   // 全段の和なので段数で割って明るさを戻す
     cb.exposure = bloom.exposure;
     cb.shoulderStart = bloom.shoulderStart;
+    cb.ringRadius = ring.radius;
+    cb.ringWidth = ring.width;
+    cb.ringDistort = ring.distort;
+    cb.ringBright = ring.bright;
 
     D3D11_MAPPED_SUBRESOURCE mapped{};
     context->Map(speedBlurCB, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped);

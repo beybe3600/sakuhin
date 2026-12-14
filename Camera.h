@@ -61,6 +61,14 @@ public:
     float fovSmoothSpeed = 3.0f;   // 画角変化の滑らかさ。半分変わるまで約0.23秒
     float fovY = 45.0f;            // 現在の縦画角(度)。UpdateFovが毎フレーム更新する
 
+    // ---- 最高速の段 ----
+    // 速度に合わせた画角変化はゆっくりなので、最高速に届いた瞬間が分からない。
+    // 届いた瞬間にもう一段だけ一気に広げ、最高速の間はその角度を保つ。
+    // fovYとは別に上乗せとして持つので、速度に合わせた補間には影響しない
+    float fovTopKick = 10.0f;        // 最高速の間に上乗せする画角(度)
+    float fovKickInSpeed = 20.0f;    // 広げる速さ。半分まで約0.035秒で「ボッ」と広がる
+    float fovKickOutSpeed = 4.0f;    // 最高速を外れたときに戻す速さ
+
     // ---- 後方確認 ----
     // 機体の前方上に固定で置き、機体越しに後ろを見る。
     // 注視点を機体ではなく後方に置くので、自機は画面下寄りに映り、中央に追っ手が来る。
@@ -96,10 +104,15 @@ public:
     void ResetFollow() { initialized = false; }
 
     // speedRatio: 0=巡航以下, 1=ブースト最高速。範囲外は内部でクランプする
-    void UpdateFov(float speedRatio, float dt);
+    // atTopSpeed: 最高速に届いている間true。最高速の段を広げる
+    void UpdateFov(float speedRatio, float dt, bool atTopSpeed = false);
     // 速度に関係なく指定の画角へ寄せる。キルカメラで望遠寄りにするときに使う
     void UpdateFovTo(float targetDeg, float dt);
-    float GetFovRadians() const { return XMConvertToRadians(fovY); }
+    // 最高速の段の上乗せ込みの画角。描画・投影は必ずここから取る
+    float GetFovRadians() const { return XMConvertToRadians(fovY + fovTopKick * fovKick01); }
+
+    // 最高速の段の今の開き具合(0..1)。ブラーなど他の演出を段に同期させるときに使う
+    float GetFovKick01() const { return fovKick01; }
 
     // ---- カメラシェイク ----
     // 揺れはビュー空間で作り、GetViewMatrixで最後に一度だけ掛ける。
@@ -135,6 +148,8 @@ private:
     XMVECTOR smoothedRotation = XMQuaternionIdentity(); // 後方確認中のupに使う向き
     bool initialized = false;
     float currentBoostOffset = 0.0f;
+    float fovKick01 = 0.0f;   // 最高速の段の開き具合。UpdateFov/UpdateFovToが更新する
+    void UpdateFovKick(bool on, float dt);
     bool wasLookingBack = false;  // 後方確認を離した瞬間を検出する
 
     // ---- 追従の状態 ----

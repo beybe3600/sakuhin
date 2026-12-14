@@ -254,12 +254,22 @@ public:
         float streakiness = 0.60f;   // 0=霞のようにぼける, 1=明るい筋として残る
         float maxIntensity = 1.0f;   // ブースト最大時の強さ
     };
+    // ソニックブームの歪みリング。中心はResolveSceneの(centerX, centerY)。
+    // 長さは画面の高さを1とする。既定は全部0で、リングは出ない
+    struct ShockRing
+    {
+        float radius = 0.0f;    // リングの半径
+        float width = 0.0f;     // 帯の半幅
+        float distort = 0.0f;   // 背景を外へ押しずらす量(UV)
+        float bright = 0.0f;    // 帯の芯に足す白い縁の明るさ
+    };
     // SpeedBlurSettingsをGPUへ送る形。HLSL側と並びを合わせること
     struct SpeedBlurBuffer
     {
         float centerX, centerY, aspect, intensity;
         float innerRadius, outerRadius, strength, streakiness;
         float bloomStrength, bloomScale, exposure, shoulderStart;
+        float ringRadius, ringWidth, ringDistort, ringBright;
     };
 
     // ブルームとトーンマッピングの調整値。タイトルなど全シーンに掛かるのでRendererが持つ
@@ -440,7 +450,9 @@ public:
     // 3Dの描画が終わった直後、HUDの前に1回だけ呼ぶ。
     // (centerX, centerY)は流れの中心となる自機のスクリーンUV。
     // intensityが0ならブラーなし。ブルームとトーンマッピングは常に掛ける。
-    void ResolveScene(float centerX, float centerY, float intensity, const SpeedBlurSettings& settings);
+    // ringを渡すと同じ中心からソニックブームのリングを歪ませる
+    void ResolveScene(float centerX, float centerY, float intensity, const SpeedBlurSettings& settings,
+                      const ShockRing& ring = ShockRing{});
 
     // 厚みのある雲。ノイズテクスチャの生成もここで行う
     void LoadVolumeCloudShader();

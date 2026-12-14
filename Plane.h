@@ -58,6 +58,10 @@ public:
     // プレイ中はUpdateBarrelRollがSpaceを押した瞬間に、タイトルではUpdateTitleCombatが呼ぶ
     bool TryStartRoll();
     bool IsBoosting() const { return isBoosting; }
+    // ブーストの加速の進み具合。0=巡航, 1=最高速
+    float GetBoostSpeed01() const { return boostSpeed01; }
+    // ブーストを押していて、最高速に届いている
+    bool IsAtTopSpeed() const { return isBoosting && boostSpeed01 >= 1.0f; }
     bool  IsRolling() const { return isRolling; }
     float GetRollCooldownRemaining() const { return rollCooldownTimer; }
     void  ResetRollCooldown() { rollCooldownTimer = 0.0f; }
@@ -92,6 +96,8 @@ public:
     float baseSpeed = 60.0f;        // W押しっぱなしの巡航速度
     float idleSpeed = 50.0f;        // 未操作時に勝手に進む速度。W押下でbaseSpeedに切り替わる
     float boostMultiplier = 1.5f;   // Shift時の倍率。baseSpeedと合わせてブースト時 90.0
+    float boostAccelTime = 1.0f;    // Shiftを押してから最高速に届くまで(秒)
+    float boostDecelTime = 0.8f;    // Shiftを離してから巡航速度に戻るまで(秒)
     float turnSmoothSpeed = 3.5f;   // 目標姿勢へ追従する速さ
 
     // ---- 視点移動の制限 ----
@@ -167,6 +173,7 @@ private:
     float rollCooldownTimer = 0.0f;
 
     float boostBlurIntensity = 0.0f;
+    float boostSpeed01 = 0.0f;   // ブーストの加速の進み具合。UpdateMovementが増減させる
     float speedLineTime = 0.0f;
 
     // 実際に機体へ適用されている角度。yaw/pitchはマウスが積み上げた目標値で、

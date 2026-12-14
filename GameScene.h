@@ -157,6 +157,20 @@ private:
     void DrawDodgeHud(const XMMATRIX& view);
     DodgeParams dodgeParams;
     DodgeState  dodge;
+
+    // ===== 敵機銃の警告 =====
+    // 機首を自機へ向けて射程に入った敵(=今にも撃ってくる敵)を方向マーカーと文字で知らせ、
+    // 被弾したら弾が来た方向を短い間示す
+    struct GunWarnParams
+    {
+        float rangeMul    = 1.3f;   // 敵の射程(fireRange)の何倍から警告するか。撃たれる少し前から出す
+        float angleMul    = 2.0f;   // 敵の射撃角(fireHalfAngle)の何倍まで「狙われている」とみなすか
+        float hitMarkTime = 1.0f;   // 被弾方向マーカーを出す実時間
+    };
+    GunWarnParams gunWarnParams;
+    XMFLOAT3 lastHitFrom = { 0.0f, 0.0f, 0.0f };   // 最後に当たった弾が飛んできた側の点
+    float hitMarkTimer = 0.0f;                      // 被弾方向マーカーの残り実時間
+    void DrawGunWarningHud(const XMMATRIX& view, const XMMATRIX& proj);
     void DrawEffectDebugUI();
 
     // ===== 着水の水しぶき・翼端の水蒸気 =====
@@ -316,6 +330,26 @@ private:
     float titlePlaneMinThrottle = 0.35f;  // タイトルで自機の炎を巡航中も見せるための下限
     float enemyMinThrottle      = 0.35f;  // 敵機の炎の下限(追尾の速度のとき)
     Renderer::SpeedBlurSettings speedBlurSettings;  // ダッシュ時のズームブラー(旧集中線)の調整値
+
+    // 最高速の段(Camera::fovTopKick)が開いている間にブラーへ足す強さ。
+    // 画角の段と同じ開き具合で掛けるので、画角とブラーが同時に「ボッ」と強まる
+    float topSpeedBlur = 0.8f;
+
+    // ---- ソニックブーム ----
+    // 最高速に届いた瞬間に、自機から画面空間の歪みリングを広げる。描画はSpeedBlurPSが行う
+    struct SonicBoomParams
+    {
+        float duration    = 0.45f;   // 広がりきって消えるまでの実時間(秒)
+        float maxRadius   = 1.3f;    // 最後の半径(画面の高さを1)。画面の外まで抜ける大きさ
+        float widthStart  = 0.02f;   // 出始めの帯の半幅。細く鋭く
+        float widthEnd    = 0.12f;   // 消える頃の帯の半幅。太くぼやける
+        float distort     = 0.03f;   // 出始めの歪みの量(UV)
+        float bright      = 0.6f;    // 出始めの白い縁の明るさ
+    };
+    SonicBoomParams sonicBoomParams;
+    float sonicBoomTime = -1.0f;     // 発生してからの実時間。負なら出ていない
+    bool wasAtTopSpeed = false;      // 最高速に届いた瞬間を見分ける
+    Renderer::ShockRing MakeSonicBoomRing() const;
 
     // ---- 自機が雲を掘った跡 ----
     // GameSceneが持ち、描画のたびにRendererへ渡す。Rendererはシーンをまたいで使い回すので、

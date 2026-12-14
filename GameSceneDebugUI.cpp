@@ -90,13 +90,17 @@ void GameScene::DrawPlaneDebugUI()
     ImGui::Text(u8"巡航 / ブースト : %.1f / %.1f",
         plane.baseSpeed, plane.baseSpeed * plane.boostMultiplier);
     ImGui::Text(u8"高度     : %.1f", plane.GetPosition().y);
-    ImGui::Text(u8"ブースト : %s", plane.IsBoosting() ? u8"ON" : u8"OFF");
+    ImGui::Text(u8"ブースト : %s (加速 %.0f%%%s)", plane.IsBoosting() ? u8"ON" : u8"OFF",
+                plane.GetBoostSpeed01() * 100.0f, plane.IsAtTopSpeed() ? u8" 最高速" : "");
 
     ImGui::SeparatorText(u8"移動");
     ImGui::DragFloat(u8"巡航速度", &plane.baseSpeed, 0.5f, 0.5f, 100.0f);
     ImGui::SetItemTooltip(u8"W押しっぱなしのときの速度");
     ImGui::DragFloat(u8"ブースト倍率", &plane.boostMultiplier, 0.05f, 1.0f, 10.0f);
     ImGui::SetItemTooltip(u8"Shift時の倍率。巡航速度×この値がブースト速度になる");
+    ImGui::DragFloat(u8"ブーストの加速時間(秒)", &plane.boostAccelTime, 0.05f, 0.0f, 5.0f);
+    ImGui::SetItemTooltip(u8"Shiftを押してから最高速に届くまで。届いた瞬間に画角がもう一段広がる");
+    ImGui::DragFloat(u8"ブーストの減速時間(秒)", &plane.boostDecelTime, 0.05f, 0.0f, 5.0f);
     ImGui::DragFloat(u8"姿勢追従の速さ", &plane.turnSmoothSpeed, 0.1f, 0.1f, 20.0f);
 
     // 追尾中の敵より速くないと振り切れなくなるので、ここで気づけるようにしておく
@@ -196,6 +200,8 @@ void GameScene::DrawPlaneDebugUI()
     {
         plane.baseSpeed = 12.0f;
         plane.boostMultiplier = 3.5f;
+        plane.boostAccelTime = 1.0f;
+        plane.boostDecelTime = 0.8f;
         plane.turnSmoothSpeed = 3.5f;
         plane.maxTurnRate = 1.6f;
         plane.maxLookAhead = 0.6f;
@@ -333,6 +339,21 @@ void GameScene::DrawSpeedBlurDebugUI()
     {
         speedBlurSettings = Renderer::SpeedBlurSettings{};
     }
+
+    ImGui::SeparatorText(u8"ソニックブーム(最高速に届いた瞬間)");
+    SonicBoomParams& sb = sonicBoomParams;
+    ImGui::DragFloat(u8"広がる時間(秒)", &sb.duration, 0.01f, 0.05f, 3.0f);
+    ImGui::DragFloat(u8"最後の半径", &sb.maxRadius, 0.01f, 0.1f, 3.0f);
+    ImGui::SetItemTooltip(u8"画面の高さを1とした長さ。1.0を超えると画面の外まで抜ける");
+    ImGui::DragFloat(u8"出始めの帯の幅", &sb.widthStart, 0.002f, 0.001f, 0.5f, "%.3f");
+    ImGui::DragFloat(u8"消える頃の帯の幅", &sb.widthEnd, 0.002f, 0.001f, 0.5f, "%.3f");
+    ImGui::DragFloat(u8"歪みの量", &sb.distort, 0.001f, 0.0f, 0.2f, "%.3f");
+    ImGui::SetItemTooltip(u8"背景を外へ押しずらす量。上げすぎると景色がちぎれて見える");
+    ImGui::DragFloat(u8"白い縁の明るさ", &sb.bright, 0.02f, 0.0f, 3.0f);
+    // プレイ中でエンジンが画面に映っているときだけ見える(ブラーと同じ条件)
+    if (ImGui::Button(u8"ソニックブームを試す")) sonicBoomTime = 0.0f;
+    ImGui::SameLine();
+    if (ImGui::Button(u8"既定値に戻す##sonicboom")) sb = SonicBoomParams{};
 }
 
 void GameScene::DrawWeaponDebugUI()
@@ -516,6 +537,15 @@ void GameScene::DrawCameraDebugUI()
     ImGui::DragFloat(u8"ブースト時の画角(度)", &camera.fovBoost, 0.5f, 20.0f, 100.0f);
     ImGui::DragFloat(u8"画角変化の滑らかさ", &camera.fovSmoothSpeed, 0.1f, 0.1f, 20.0f);
 
+    ImGui::SeparatorText(u8"最高速の段");
+    ImGui::DragFloat(u8"上乗せする画角(度)", &camera.fovTopKick, 0.5f, 0.0f, 40.0f);
+    ImGui::SetItemTooltip(u8"最高速に届いた瞬間に足し、最高速の間は保つ");
+    ImGui::DragFloat(u8"広げる速さ", &camera.fovKickInSpeed, 0.5f, 1.0f, 60.0f);
+    ImGui::SetItemTooltip(u8"大きいほど「ボッ」と一気に広がる");
+    ImGui::DragFloat(u8"戻す速さ", &camera.fovKickOutSpeed, 0.1f, 0.5f, 30.0f);
+    ImGui::DragFloat(u8"ブラーの上乗せ", &topSpeedBlur, 0.05f, 0.0f, 3.0f);
+    ImGui::Text(u8"段の開き: %.2f", camera.GetFovKick01());
+
     ImGui::SeparatorText(u8"後方確認(右クリック)");
     ImGui::DragFloat(u8"前方への距離", &camera.lookBackDistance, 0.5f, 4.0f, 40.0f);
     ImGui::DragFloat(u8"後方確認の高さ", &camera.lookBackHeight, 0.1f, 0.0f, 20.0f);
@@ -614,6 +644,10 @@ void GameScene::DrawCameraDebugUI()
         camera.fovNormal = d.fovNormal;
         camera.fovBoost = d.fovBoost;
         camera.fovSmoothSpeed = d.fovSmoothSpeed;
+        camera.fovTopKick = d.fovTopKick;
+        camera.fovKickInSpeed = d.fovKickInSpeed;
+        camera.fovKickOutSpeed = d.fovKickOutSpeed;
+        topSpeedBlur = 0.8f;
         camera.lookBackDistance = d.lookBackDistance;
         camera.lookBackHeight = d.lookBackHeight;
         camera.lookBehindDistance = d.lookBehindDistance;
