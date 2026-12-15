@@ -76,6 +76,8 @@ StyleCopReport.xml
 *.ilk
 *.meta
 *.obj
+# 3D models in Assets share the .obj extension with build outputs; keep them tracked
+!**/Assets/**/*.obj
 *.iobj
 *.pch
 *.pdb
